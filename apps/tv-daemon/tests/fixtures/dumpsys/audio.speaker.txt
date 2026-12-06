@@ -1,0 +1,115 @@
+Stream volumes (device: index)
+- STREAM_VOICE_CALL:
+   Muted: false
+   Min: 1
+   Max: 7
+   streamVolume:1
+   Current: 2 (speaker): 1, 80 (bt_a2dp): 5, 400 (hdmi): 7, 40000000 (default): 3
+   Devices: speaker
+- STREAM_SYSTEM:
+   Muted: false
+   Min: 0
+   Max: 7
+   streamVolume:7
+   Current: 400 (hdmi): 7, 40000000 (default): 7
+   Devices: speaker
+- STREAM_RING:
+   Muted: false
+   Min: 0
+   Max: 7
+   streamVolume:5
+   Current: 400 (hdmi): 5, 40000000 (default): 5
+   Devices: speaker
+- STREAM_MUSIC:
+   Muted: false
+   Min: 0
+   Max: 100
+   streamVolume:5
+   Current: 2 (speaker): 5, 80 (bt_a2dp): 74, 400 (hdmi): 100, 40000000 (default): 30
+   Devices: speaker
+- STREAM_ALARM:
+   Muted: false
+   Min: 1
+   Max: 7
+   streamVolume:1
+   Current: 2 (speaker): 1, 80 (bt_a2dp): 5, 400 (hdmi): 7, 40000000 (default): 3
+   Devices: speaker
+- STREAM_NOTIFICATION:
+   Muted: false
+   Min: 0
+   Max: 7
+   streamVolume:5
+   Current: 400 (hdmi): 5, 40000000 (default): 5
+   Devices: speaker
+- STREAM_BLUETOOTH_SCO:
+   Muted: false
+   Min: 0
+   Max: 15
+   streamVolume:7
+   Current: 400 (hdmi): 7, 40000000 (default): 7
+   Devices: speaker
+- STREAM_SYSTEM_ENFORCED:
+   Muted: false
+   Min: 0
+   Max: 7
+   streamVolume:0
+   Current: 2 (speaker): 0, 80 (bt_a2dp): 5, 400 (hdmi): 7, 40000000 (default): 2
+   Devices: speaker
+- STREAM_DTMF:
+   Muted: false
+   Min: 0
+   Max: 15
+   streamVolume:1
+   Current: 2 (speaker): 1, 80 (bt_a2dp): 11, 400 (hdmi): 15, 40000000 (default): 5
+   Devices: speaker
+- STREAM_TTS:
+   Muted: false
+   Min: 0
+   Max: 15
+   streamVolume:1
+   Current: 2 (speaker): 1, 80 (bt_a2dp): 11, 400 (hdmi): 15, 40000000 (default): 5
+   Devices: speaker
+- STREAM_ACCESSIBILITY:
+   Muted: false
+   Min: 1
+   Max: 15
+   streamVolume:2
+   Current: 2 (speaker): 2, 80 (bt_a2dp): 11, 400 (hdmi): 15, 40000000 (default): 5
+   Devices: speaker
+
+- mute affected streams = 0x6f
+
+Ringer mode: 
+- mode (internal) = NORMAL
+- mode (external) = NORMAL
+- ringer mode affected streams = 0x80 (STREAM_SYSTEM_ENFORCED)
+- ringer mode muted streams = 0x0
+- delegate = ZenModeHelper
+
+Audio routes:
+  mMainType=0x0
+  mBluetoothName=null
+
+Other state:
+  mVolumeController=VolumeController(android.os.BinderProxy@a50baac,mVisible=false)
+  mSafeMediaVolumeState=SAFE_MEDIA_VOLUME_DISABLED
+  mSafeMediaVolumeIndex=100
+  mSafeUsbMediaVolumeIndex=100
+  mSafeUsbMediaVolumeDbfs=-37.0
+  sIndependentA11yVolume=false
+  mPendingVolumeCommand=null
+  mMusicActiveMs=0
+  mMcc=0
+  mCameraSoundForced=false
+  mHasVibrator=false
+  mVolumePolicy=VolumePolicy[volumeDownToEnterSilent=false,volumeUpToExitSilent=false,doNotDisturbWhenSilent=false,vibrateToSilentDebounce=400]
+  mAvrcpAbsVolSupported=false
+  mIsSingleVolume=true
+  mUseFixedVolume=false
+  mFixedVolumeDevices=0x1c00
+  mHdmiCecSink=false
+  mHdmiAudioSystemClient=null
+  mHdmiPlaybackClient=null
+  mHdmiTvClient=android.hardware.hdmi.HdmiTvClient@641e7d5
+  mHdmiSystemAudioSupported=false
+

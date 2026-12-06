@@ -1,0 +1,20 @@
+MEDIA SESSION SERVICE (dumpsys media_session)
+
+6 sessions listeners.
+Global priority session is null
+User Records:
+Record for full_user=0
+  Volume key long-press listener: null
+  Volume key long-press listener package: 
+  Media key listener: null
+  Media key listener package: 
+  Callback: android.media.session.ICallback$Stub$Proxy@9ebc9c1
+  Last MediaButtonReceiver: null
+  Restored MediaButtonReceiver: null
+  Restored MediaButtonReceiverComponentType: 0
+  Media button session is null
+  Sessions Stack - have 0 sessions:
+  Session2Tokens:
+Audio playback (lastly played comes first)
+  uid=10023 packages=com.mitv.tvhome.mitvplus 
+  uid=10062 packages=com.google.android.youtube.tv 

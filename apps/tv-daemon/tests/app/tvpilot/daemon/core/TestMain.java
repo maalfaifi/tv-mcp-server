@@ -30,6 +30,7 @@ public final class TestMain {
             SafetyFloorTest.class,
             NavigatorTest.class,
             FocusToolsTest.class,
+            MediaDumpTest.class,
     };
 
     public static void main(String[] args) throws Exception {
