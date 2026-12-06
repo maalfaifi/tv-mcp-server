@@ -104,7 +104,8 @@ public final class ScreenStill {
         int frames = 1;
         while (true) {
             long now = clock.uptimeMs();
-            if (now >= deadline) return MOVING;
+            // A cancelled call (only possible before its commit point, e.g. tv_wait_for) stops watching.
+            if (now >= deadline || Cancellation.requested()) return MOVING;
             clock.sleep(Math.min(GAP_MS, Math.max(1, deadline - now)));
             long at = clock.uptimeMs();
             int[] cur = source.grab();

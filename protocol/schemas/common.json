@@ -139,7 +139,7 @@
       "additionalProperties": false
     },
     "Playback": {
-      "description": "Active MediaSession state. null when no session is active or the notification-listener permission is missing (see tv_info capabilities).",
+      "description": "Active MediaSession state, read with dumpsys media_session over the daemon's local ADB link. null when no session is active or the link is down (see tv_info capabilities). duration_ms is null when unknown (always, on daemons reading dumpsys).",
       "type": "object",
       "properties": {
         "state": {"type": "string", "enum": ["playing", "paused", "buffering", "stopped", "error", "connecting"]},

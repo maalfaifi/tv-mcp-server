@@ -1,12 +1,12 @@
 {
   "tool": "tv_info",
   "kind": "output",
-  "description": "MiTV with accessibility, local ADB and the IME enabled, but no notification-listener access yet (playback is always null; tv_media seeks fail).",
+  "description": "MiTV with accessibility and the local ADB link up, so keys, screenshots, playback (dumpsys over the link) and the IME all work.",
   "payload": {
     "content": [
       {
         "type": "text",
-        "text": "TVPilot daemon 0.1.0, contract 0.1.0. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session NO (enable notification access for TVPilot to read playback), screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
+        "text": "TVPilot daemon 0.1.0, contract 0.1.0. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session yes, screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
       }
     ],
     "structuredContent": {
@@ -34,7 +34,7 @@
         "accessibility": true,
         "local_adb": true,
         "ime": true,
-        "media_session": false,
+        "media_session": true,
         "screenshot": true,
         "events": false
       },

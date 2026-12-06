@@ -82,7 +82,14 @@ final class FakeTv implements Device {
         return accessibility ? capture().eventPackage : null;
     }
 
-    @Override public void sleep(long ms) { now += ms; }
+    /** Runs on every sleep (tests that act while a tool waits, e.g. cancel it). */
+    Runnable onSleep;
+
+    @Override
+    public void sleep(long ms) {
+        now += ms;
+        if (onSleep != null) onSleep.run();
+    }
     @Override public List<App> launcherApps() { return APPS; }
 
     @Override

@@ -37,9 +37,9 @@
             "type": "object",
             "properties": {
               "accessibility": {"description": "AccessibilityService enabled: tree, focus, click, set_text. Needed by tv_snapshot, tv_focus, tv_select, tv_type, tv_wait_for.", "type": "boolean"},
-              "local_adb": {"description": "Daemon's own ADB link to localhost:5555: key injection (tv_key, D-pad fallback of tv_focus/tv_select) and screenshots.", "type": "boolean"},
-              "ime": {"description": "TVPilot IME enabled in system settings: Unicode (e.g. Arabic) typing in fields without set_text.", "type": "boolean"},
-              "media_session": {"description": "Notification-listener access: playback state and tv_media transport controls.", "type": "boolean"},
+              "local_adb": {"description": "Daemon's own ADB link to localhost:5555: key injection (tv_key, D-pad fallback of tv_focus/tv_select), screenshots, playback, volume and the IME.", "type": "boolean"},
+              "ime": {"description": "Unicode (e.g. Arabic) typing through the TVPilot IME in fields without set_text. The daemon enables and switches to its IME itself over the local ADB link, so this is true when that link is up.", "type": "boolean"},
+              "media_session": {"description": "Playback state (dumpsys media_session over the local ADB link) and tv_media transport controls; true when that link is up.", "type": "boolean"},
               "screenshot": {"description": "A screen capture path is available.", "type": "boolean"},
               "events": {"description": "Server-pushed events (contract 0.2+). Always false in 0.1.", "type": "boolean"}
             },

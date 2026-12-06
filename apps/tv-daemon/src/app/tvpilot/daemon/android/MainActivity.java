@@ -22,10 +22,15 @@ import app.tvpilot.daemon.core.Secrets;
 
 /**
  * The daemon's own screen: server status, LAN URL, the pairing token in large text, and the exact
- * {@code claude mcp add} line. Starts the service. Two buttons keep it D-pad navigable.
+ * {@code claude mcp add} line. Starts the service. A few buttons keep it D-pad navigable. "New token" replaces the
+ * pairing token (protocol/README.md section 5) after a second press, then restarts a running server so the old
+ * token stops working at once and every client must register again.
  */
 public final class MainActivity extends Activity {
     private static final int REFRESH_MS = 1000;
+    /** The second press of "New token" must come within this. */
+    private static final int CONFIRM_MS = 5000;
+    private static final int RESTART_DELAY_MS = 500;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresher = new Runnable() {
@@ -41,6 +46,10 @@ public final class MainActivity extends Activity {
     private TextView tokenView;
     private TextView commandView;
     private Button toggleButton;
+    private Button tokenButton;
+    /** Uptime until which a press of "New token" replaces it; 0 when not armed. */
+    private long tokenArmedUntil;
+    private String tokenNote;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,8 +105,11 @@ public final class MainActivity extends Activity {
             else DaemonService.start(this);
             handler.postDelayed(this::refresh, 300);
         });
+        tokenButton = new Button(this);
+        tokenButton.setOnClickListener(v -> newToken());
         buttons.addView(refresh);
         buttons.addView(toggleButton);
+        buttons.addView(tokenButton);
         col.addView(buttons);
         refresh.requestFocus();
 
@@ -105,6 +117,31 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(col);
         return scroll;
+    }
+
+    /** First press arms, a second press within {@link #CONFIRM_MS} replaces the token and restarts the server. */
+    private void newToken() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now > tokenArmedUntil) {
+            tokenArmedUntil = now + CONFIRM_MS;
+            tokenNote = null;
+            refresh();
+            return;
+        }
+        tokenArmedUntil = 0;
+        try {
+            Secrets.regenerateToken(getFilesDir());
+            tokenNote = "New token created. Register every client again.";
+        } catch (IOException e) {
+            tokenNote = "Could not replace the token: " + e.getMessage();
+        }
+        // The running server checks the token it started with: restart it so only the new one works.
+        if (DaemonService.status().running) {
+            DaemonService.stop(this);
+            handler.postDelayed(() -> DaemonService.start(this), RESTART_DELAY_MS);
+        }
+        handler.postDelayed(this::refresh, RESTART_DELAY_MS + 300);
+        refresh();
     }
 
     private void refresh() {
@@ -125,6 +162,9 @@ public final class MainActivity extends Activity {
         tokenView.setText(token);
         commandView.setText(Pairing.claudeCommand(host, DaemonService.PORT, token));
         toggleButton.setText(s.running ? "Stop server" : "Start server");
+        boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
+        tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
+        if (tokenNote != null) statusView.append("\n" + tokenNote);
     }
 
     private TextView label(String s) {
