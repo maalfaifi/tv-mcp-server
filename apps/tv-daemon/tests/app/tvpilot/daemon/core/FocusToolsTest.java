@@ -298,4 +298,42 @@ public class FocusToolsTest {
         T.check(!call("tv_key", "{\"keys\":[\"DOWN\"]}").containsKey("isError"), "one key");
         T.eq(Arrays.asList("shell:input keyevent 20"), tv.adb.ran);
     }
+
+    // ------------------------------------------------------------------------------------- input focus
+
+    public void testSelectChecksInputFocusRightBeforeThePress() {
+        tv.a11yFocus = true;
+        String a = args("T3", "");
+        // Accessibility focus lands on the target; then (like a player's overlay hiding) focus falls back to the
+        // tab bar before the press.
+        int[] looks = {0};
+        tv.onCapture = () -> {
+            if (++looks[0] == 3) tv.fr = 0;
+        };
+        Map<String, Object> e = error(call("tv_select", a));
+        T.eq("focus-failed", e.get("code"));
+        T.contains((String) e.get("message"), "so CENTER was not pressed");
+        T.contains((String) e.get("message"), "tv_key with keys");
+        T.eq(true, e.get("committed")); // ACTION_FOCUS was performed
+        T.eq(Collections.emptyList(), tv.pressed);
+        T.eq(Collections.emptyList(), tv.adb.ran);
+        T.eq("Home", map(map(e.get("details")).get("focus")).get("label"));
+        // Without the revert the same select presses.
+        tv.onCapture = null;
+        Map<String, Object> r = call("tv_select", args("T3", ""));
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        T.eq(Arrays.asList("T3"), tv.pressed);
+    }
+
+    public void testFocusInAWindowWithoutInputFocusDoesNotCount() {
+        // The home screen's nodes say focused, but another window takes the keys: accessibility focus "works" on
+        // the node, yet it is not input focus, so the navigator does not stop there and select never presses.
+        tv.a11yFocus = true;
+        tv.windowUnfocused = true;
+        String a = args("T3", "");
+        Map<String, Object> e = error(call("tv_select", a));
+        T.eq("focus-failed", e.get("code"));
+        T.eq(Collections.emptyList(), tv.pressed);
+        T.check(!tv.adb.ran.contains("shell:input keyevent 23"), "no CENTER: " + tv.adb.ran);
+    }
 }

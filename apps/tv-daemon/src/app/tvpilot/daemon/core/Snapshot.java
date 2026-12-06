@@ -66,6 +66,8 @@ public final class Snapshot {
         public String windowType;
         public String windowPackage;
         public String windowTitle;
+        /** The element's window has input focus (keys go to it). */
+        public boolean windowFocused;
         /** Device-side source node id, for accessibility actions. */
         public String nodeId;
         public String className;

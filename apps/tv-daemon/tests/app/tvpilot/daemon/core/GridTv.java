@@ -191,15 +191,21 @@ final class GridTv implements Device {
 
     // ------------------------------------------------------------------------------------- the tree
 
+    /** Runs at the start of every capture (a screen that changes by itself, e.g. an overlay hiding). */
+    Runnable onCapture;
+    /** The home screen's window does not have input focus (another window takes the keys). */
+    boolean windowUnfocused;
+
     @Override
     public UiScreen capture() {
+        if (onCapture != null) onCapture.run();
         UiScreen s = new UiScreen();
         s.eventPackage = PKG;
         s.eventActivity = ACTIVITY;
         UiScreen.Window w = new UiScreen.Window();
         w.id = 3;
         w.type = "app";
-        w.focused = true;
+        w.focused = !windowUnfocused;
         w.active = true;
         w.bounds = new int[] {0, 0, 1920, 1080};
         w.packageName = PKG;
@@ -241,6 +247,21 @@ final class GridTv implements Device {
             root.children.add(ch);
         }
         w.root = root;
+        if (windowUnfocused) {
+            // A full-screen surface on top that takes the keys (a player behind its own overlay window, say).
+            UiScreen.Window v = new UiScreen.Window();
+            v.id = 11;
+            v.type = "app";
+            v.layer = 1;
+            v.focused = true;
+            v.bounds = new int[] {0, 0, 1920, 1080};
+            v.packageName = PKG;
+            UiNode surface = SnapshotTest.node("surface", "android.widget.FrameLayout", 0, 0, 1920, 1080);
+            surface.focusable = true;
+            surface.focused = true;
+            v.root = surface;
+            s.windows.add(v);
+        }
         if (menuFor != null) {
             w.focused = false;
             UiScreen.Window m = new UiScreen.Window();

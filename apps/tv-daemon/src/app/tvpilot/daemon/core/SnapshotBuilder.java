@@ -346,6 +346,7 @@ public final class SnapshotBuilder {
             it.windowId = e.win.w.id;
             it.windowType = e.win.type;
             it.windowPackage = e.win.w.packageName;
+            it.windowFocused = e.win.w.focused;
             it.windowTitle = e.win.w.title == null ? null : clip(norm(e.win.w.title), LABEL_MAX);
             it.nodeId = n.id;
             it.className = n.shortClass();

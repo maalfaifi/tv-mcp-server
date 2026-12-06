@@ -267,6 +267,7 @@ public final class FocusTools {
                     run.action = "Clicked [" + t.ref + "]";
                     return true;
                 }
+                if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart);
                 pressCenter(tv, run, focusPart != null);
                 run.action = focusPart == null ? (t == null ? "Pressed CENTER" : "Pressed CENTER on [" + t.ref + "]")
                         : focusPart + ", then pressed CENTER";
@@ -278,6 +279,31 @@ public final class FocusTools {
                 return true;
             }, SELECT_SETTLE, screenshot, null, sc -> sc.put("via", via[0]));
         }
+    }
+
+    /**
+     * Reads the screen once more right before CENTER: input focus must still be on the target, in the window keys
+     * go to. Players hide their control overlay a few seconds after the last key, and accessibility focus does
+     * not count as one: CENTER would then land on the video (play/pause) instead. Fails without pressing.
+     */
+    static void verifyFocus(TvState tv, TvState.Run run, Snapshot.Item t, String focusPart) throws TvState.Failure {
+        Snapshot now = tv.look();
+        Snapshot.Item tt = Navigator.relocate(now, t, t);
+        if (tt != null && Navigator.onTarget(now, tt)) return;
+        boolean moved = focusPart != null && !focusPart.startsWith("Focus was already");
+        Snapshot.Item f = now.focused();
+        run.action = (focusPart == null ? "Select [" + t.ref + "]" : focusPart) + ", CENTER not pressed";
+        String at = f == null ? "nothing has input focus" : "input focus is on [" + f.ref + "]"
+                + (f.windowFocused ? "" : " in a window that does not get keys");
+        ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, "Input focus was not on [" + t.ref + "] right before "
+                + "the press (" + at + (tt == null ? "; the target left the screen" : "") + "), so CENTER was not "
+                + "pressed. A player's control overlay may have hidden. For overlays, use tv_key with keys, e.g. a key "
+                + "that shows the overlay, the moves, then CENTER, in one call.", false, moved);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) err.structured.get("error");
+        error.put("details", Json.obj("epoch", now.epochId, "focus", f == null ? null : f.focusRef(now.rowIndexOf(f)),
+                "presses", tv.lastNavigation == null ? 0 : tv.lastNavigation.presses));
+        throw new TvState.Failure(err, moved);
     }
 
     /** Labels of the launcher card menu's "Open" item (English and Arabic UIs). */

@@ -13,7 +13,9 @@ import java.util.Set;
  * Moves focus to an element (tv_focus, and tv_select before it presses). A ladder of three rungs, cheapest first,
  * each verified by reading the screen:
  * <ol>
- * <li><b>accessibility</b>: ACTION_FOCUS on the node, verified about 150 ms later (Google TV often ignores it).</li>
+ * <li><b>accessibility</b>: ACTION_FOCUS (input focus, not accessibility focus) on the node, verified about 150 ms
+ *     later on a fresh read: the node must have input focus in the window that has input focus (Google TV often
+ *     ignores the action; then the D-pad rungs take over).</li>
  * <li><b>predicted</b>: a D-pad path computed from the row structure, row first (vertical moves to the target's
  *     row, then sideways along it), each leg sent as one batch of keys and verified with one look. A leg that
  *     ends anywhere unexpected hands over to the next rung from where focus is.</li>
@@ -287,13 +289,24 @@ public final class Navigator {
         return f.bounds[0] + "," + f.bounds[1] + "," + f.bounds[2] + "," + f.bounds[3] + "|" + f.label;
     }
 
-    /** Focus is on the target: the same element, or (fixed-focus carousels) the same label in the same row. */
+    /**
+     * Input focus is on the target: the same element, or (fixed-focus carousels) the same label in the same row,
+     * in the window keys go to. A node can report focus inside a window that does not have input focus (an
+     * overlay the app drew over its player, say): CENTER would then land elsewhere, so that does not count.
+     * Screens whose windows report no input focus at all are judged by the node alone.
+     */
     static boolean onTarget(Snapshot s, Snapshot.Item t) {
         Snapshot.Item f = s.focused();
         if (f == null || t == null) return false;
+        if (!f.windowFocused && anyWindowFocused(s)) return false;
         if (f.ref == t.ref) return true;
         if (t.label.isEmpty() || !t.label.equals(f.label)) return false;
         return f.rowKey == null ? t.rowKey == null : f.rowKey.equals(t.rowKey);
+    }
+
+    private static boolean anyWindowFocused(Snapshot s) {
+        for (Snapshot.Item it : s.items.values()) if (it.windowFocused) return true;
+        return false;
     }
 
     /**
