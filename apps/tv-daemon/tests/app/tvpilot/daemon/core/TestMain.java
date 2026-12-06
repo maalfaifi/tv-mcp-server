@@ -17,6 +17,7 @@ public final class TestMain {
             McpServerTest.class,
             HttpServerTest.class,
             SecretsTest.class,
+            ToolsTest.class,
     };
 
     public static void main(String[] args) throws Exception {

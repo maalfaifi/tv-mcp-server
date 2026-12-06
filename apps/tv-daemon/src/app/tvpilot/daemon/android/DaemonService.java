@@ -16,13 +16,13 @@ import java.io.InputStream;
 
 import app.tvpilot.daemon.R;
 import app.tvpilot.daemon.core.BearerAuth;
+import app.tvpilot.daemon.core.Daemon;
 import app.tvpilot.daemon.core.Bundle;
 import app.tvpilot.daemon.core.HttpServer;
 import app.tvpilot.daemon.core.Log;
 import app.tvpilot.daemon.core.McpHttpHandler;
 import app.tvpilot.daemon.core.McpServer;
 import app.tvpilot.daemon.core.Secrets;
-import app.tvpilot.daemon.core.ToolRegistry;
 
 /**
  * Foreground service hosting the MCP server on 0.0.0.0:{@link #PORT}. Started by the launcher activity and on
@@ -96,10 +96,11 @@ public final class DaemonService extends Service {
         if (server != null || destroyed) return;
         try {
             Bundle bundle = Bundle.parse(readAsset(BUNDLE_ASSET));
-            ToolRegistry tools = new ToolRegistry(bundle.tools);
             final String token = Secrets.token(getFilesDir()); // created on first start, reused after
             BearerAuth auth = new BearerAuth(() -> token);
-            McpServer mcp = new McpServer(bundle, versionName(), tools, log);
+            final String version = versionName();
+            final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
+            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);

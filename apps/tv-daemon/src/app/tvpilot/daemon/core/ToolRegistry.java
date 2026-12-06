@@ -37,11 +37,16 @@ public final class ToolRegistry {
         return implemented.containsKey(name);
     }
 
+    /** Names of the implemented tools, sorted. */
+    public java.util.List<String> implementedNames() {
+        return new java.util.ArrayList<>(new java.util.TreeSet<>(implemented.keySet()));
+    }
+
     /** The implementation, or one that reports action-unsupported. Only call for listed names. */
     public Tool get(final String name) {
         Tool t = implemented.get(name);
         if (t != null) return t;
-        final String working = implemented.isEmpty() ? "none" : String.join(", ", new java.util.TreeSet<>(implemented.keySet()));
+        final String working = implemented.isEmpty() ? "none" : String.join(", ", implementedNames());
         return args -> ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, name
                 + " is not implemented in this daemon build yet (tools that work: " + working + ")."
                 + " Do not retry; tell the user the TVPilot daemon on the TV needs an update for this.");
