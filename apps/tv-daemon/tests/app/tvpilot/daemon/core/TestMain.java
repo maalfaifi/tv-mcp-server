@@ -37,6 +37,7 @@ public final class TestMain {
             TypeToolTest.class,
             ScreenStillTest.class,
             ManifestTest.class,
+            MdnsKeeperTest.class,
     };
 
     public static void main(String[] args) throws Exception {

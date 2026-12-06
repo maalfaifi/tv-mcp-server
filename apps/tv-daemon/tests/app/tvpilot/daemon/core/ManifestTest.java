@@ -55,4 +55,9 @@ final class ManifestTest {
     public void testSeesAllPackages() throws Exception {
         T.check(permissions(manifest()).contains("android.permission.QUERY_ALL_PACKAGES"), "QUERY_ALL_PACKAGES");
     }
+
+    /** Discovery's default-network callback throws SecurityException without it. */
+    public void testCanWatchTheNetwork() throws Exception {
+        T.check(permissions(manifest()).contains("android.permission.ACCESS_NETWORK_STATE"), "ACCESS_NETWORK_STATE");
+    }
 }

@@ -13,6 +13,8 @@
          of a set of prerequisites; CHANGE_NETWORK_STATE is the normal (install-time) one that fits a LAN server. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- Discovery watches the default network to redo its mDNS registration. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android 11+ (targetSdk 30+) hides other packages. The daemon needs every one, not just those a <queries>
          intent matches: tv_list_apps/tv_launch, link handlers, the label of whatever app is in front, and the
