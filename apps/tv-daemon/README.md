@@ -147,7 +147,13 @@ back to the previous default (a failed switch-back makes `tv_type` return an err
 default, the previous id is kept in `files/ime_previous` (private storage); a daemon that starts with that file
 present (a crash mid-typing) reconnects its local ADB link and switches back, and `tv_info` does the same when no
 action is running. Before committing, the IME checks the editor it is attached to: never a password/PIN input type,
-never another package than the target field's window. On the MiTV the values before stage 4 were:
+never another package than the target field's window, and the field with input focus must be the target (else
+nothing is typed). Edits that miss their deadline are dropped (`core/Handoff`), so no text arrives after a timeout.
+If the saved keyboard no longer exists, recovery falls back to the best enabled one (system keyboards first, then
+others, keyless helpers last; never ours). On API 28+ the IME also switches itself away when a field starts input
+and no `tv_type` is typing through it, which works without the ADB link. `tv_type` submit sends the field's own
+editor action (search, go...) through the IME, falling back to ENTER (`DumpReceiver --es type_skip ime_submit`
+forces ENTER; this fixed the launcher search overlay closing on ENTER, live task T9). On the MiTV the values before stage 4 were:
 
 ```
 default_input_method  = com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
@@ -201,6 +207,9 @@ build) readable over ADB:
 ```
 adb -s 192.168.8.102:5555 shell run-as app.tvpilot.daemon cat files/auth_token
 ```
+
+To replace it, press **New token** twice within 5 s on the daemon screen: a running server restarts with the new
+token, and every client must be registered again.
 
 ## Register in Claude Code (decision A22)
 
@@ -262,7 +271,16 @@ curl -s -X POST http://192.168.8.102:8765/mcp -H "Authorization: Bearer $TOKEN" 
   changes the value directly and is not classified (arrows are never flagged, spec section 9.2). Only CENTER,
   `tv_select`, `tv_type` submit and links are commit actions.
 
-- Android 14+ devices would need `android:foregroundServiceType` (not in platform 29's `android.jar`); the target
-  TV runs Android 10.
+- Android versions: the service declares `foregroundServiceType="connectedDevice"` (with
+  `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `CHANGE_NETWORK_STATE`) for Android 14+; `QUERY_ALL_PACKAGES` so app
+  lists, launches and snapshot labels work on Android 11+ (sideloaded, so no Play policy applies);
+  `ACCESS_NETWORK_STATE` for mDNS, which retries failed registrations with backoff and re-registers on a network
+  change (`core/MdnsKeeper`). On Android 8.x pane titles and headings are missing (API 28 calls are guarded).
+  Only Android 10 (the MiTV) has been run.
+- Safety floor additions after the external review: Allow on permission prompts and the USB-debugging prompt is
+  `settings`; a bare Continue/OK/متابعة outside Settings asks only when the page shows a price, plan, trial or
+  sign-in; split 4-6 box PIN fields are sensitive; a CENTER confirmation covers one press kind (short or long); a
+  link confirmation is tied to the app that opens it.
+- `notifications/cancelled` stops `tv_wait_for` and actions that have not yet touched the TV (`core/Cancellation`).
 - `android:debuggable="true"` is for development only (it allows `run-as`). Plain HTTP: the token is sniffable on
   the LAN (protocol/README.md section 5 lists the hardening still to do).
