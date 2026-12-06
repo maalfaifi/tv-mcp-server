@@ -18,6 +18,7 @@ public final class TestMain {
             HttpServerTest.class,
             SecretsTest.class,
             ToolsTest.class,
+            UiJsonTest.class,
     };
 
     public static void main(String[] args) throws Exception {
