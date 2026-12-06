@@ -18,9 +18,9 @@ import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
 IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
-               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot", "tv_focus", "tv_select"}
+               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot", "tv_focus", "tv_select", "tv_media"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
-EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args",
+EMPTY_ARGS = {"tv_media": "bad-args", "tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args",
               "tv_focus": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
 SCENARIOS = {
@@ -48,6 +48,10 @@ SCENARIOS = {
     "tv_select.focused": None, "tv_focus.apps-tab": None, "tv_focus.home-tab": None,
     "tv_select.ask-again": "needs-confirmation", "tv_select.target-stale": "target-stale",
     "tv_focus.focus-failed": "focus-failed", "tv_type.policy-blocked": "policy-blocked",
+    # Stage 4: media (real YouTube media_session dumps), volume, typing.
+    "tv_media.pause-session": None, "tv_media.play-session": None, "tv_media.seek-session": None,
+    "tv_media.play-key": None, "tv_media.seek-no-session": "action-unsupported",
+    "tv_media.seek-without-seconds": "bad-args",
 }
 # Errors raised after a key may have been sent.
 COMMITTED = {"tv_key.timeout", "tv_focus.focus-failed"}

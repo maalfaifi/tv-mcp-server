@@ -32,6 +32,7 @@ public final class TestMain {
             FocusToolsTest.class,
             MediaDumpTest.class,
             PlaybackTest.class,
+            MediaToolTest.class,
     };
 
     public static void main(String[] args) throws Exception {

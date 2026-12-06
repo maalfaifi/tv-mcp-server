@@ -98,6 +98,15 @@ public final class KeyTool implements Tool {
                 return new TvState.Settle(120, 800, null);
             case "HOME":
                 return new TvState.Settle(500, 5000, launcher);
+            case "PLAY_PAUSE":
+            case "PLAY":
+            case "PAUSE":
+            case "STOP":
+            case "NEXT":
+            case "PREVIOUS":
+            case "FAST_FORWARD":
+            case "REWIND":
+                return new TvState.Settle(300, 3000, null).freshPlayback();
             default:
                 return new TvState.Settle(300, 3000, null);
         }

@@ -68,6 +68,36 @@ public final class KeyServerClient implements KeyTool.Sender {
         if (!"ok".equals(reply)) throw new AdbException("the key injector refused the key", true, false);
     }
 
+    /**
+     * Sends a transport control to pkg's media session through the helper (cmd as tv_media names it, arg in ms).
+     * Returns the helper's answer ("ok", "error no-session", "error no-seek", ...), or null when the helper is not
+     * running (nothing was sent). Throws like {@link #send} when the helper fails midway.
+     */
+    public synchronized String media(String pkg, String cmd, long argMs) throws IOException {
+        if (!pkg.matches("[A-Za-z0-9._]+") || !cmd.matches("[a-z_]+")) throw new IllegalArgumentException("bad media command");
+        LocalAdb.Pipe p = server();
+        if (p == null) return null;
+        lastPath = "server";
+        try {
+            p.write(("media " + pkg + " " + cmd + " " + argMs + "\n").getBytes(StandardCharsets.UTF_8), KEY_TIMEOUT_MS);
+        } catch (IOException e) {
+            stop();
+            throw new AdbException("the helper went away", false, false);
+        }
+        String reply;
+        try {
+            reply = line(p, KEY_TIMEOUT_MS);
+        } catch (IOException e) {
+            stop();
+            throw new AdbException("no answer from the helper", true, e instanceof AdbException && ((AdbException) e).timedOut);
+        }
+        if (reply == null) {
+            stop();
+            throw new AdbException("the helper exited", true, false);
+        }
+        return reply;
+    }
+
     /** The running injector, starting it if needed; null means use the fallback now. */
     private LocalAdb.Pipe server() throws IOException {
         if (pipe != null && !pipe.isClosed()) return pipe;

@@ -124,6 +124,38 @@ public final class ContractDump {
         g.walls.add("DOWN@1");
         dump(gh, out, "call.tv_focus.focus-failed", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_focus\",\"arguments\":{\"ref\":10}}}");
+        // Stage 4: tv_media on the fake TV with the shell helper, replaying real YouTube media_session dumps.
+        FakeTv mt = new FakeTv();
+        FakeLocalAdb.FakePipe helper = new FakeLocalAdb.FakePipe("ready\n");
+        helper.reply = line -> {
+            if (line.contains(" pause ")) mt.mediaDump = MediaDumpTest.dump("media_session.paused");
+            if (line.contains(" play ")) mt.mediaDump = MediaDumpTest.dump("media_session.playing");
+            return "ok\n";
+        };
+        mt.adb.pipes = sv -> helper;
+        Daemon.Local ml = new Daemon.Local();
+        ml.adb = mt.adb;
+        ml.keyServerApk = "/data/app/app.tvpilot.daemon/base.apk";
+        McpHttpHandler mh = new McpHttpHandler(Daemon.mcpServer(bundle, "0.1.0", RealContract::mitv, mt, ml, Log.NONE),
+                new BearerAuth(() -> Fixtures.TOKEN));
+        mt.mediaDump = MediaDumpTest.dump("media_session.playing");
+        String[][] media = {
+            {"tv_media.pause-session", "tv_media", "{\"cmd\":\"pause\"}"},
+            {"tv_media.play-session", "tv_media", "{\"cmd\":\"play\"}"},
+            {"tv_media.seek-session", "tv_media", "{\"cmd\":\"seek_relative\",\"seconds\":-30}"},
+            {"tv_media.seek-without-seconds", "tv_media", "{\"cmd\":\"seek_to\"}"},
+        };
+        for (String[] c : media) {
+            dump(mh, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
+        }
+        mt.mediaDump = MediaDumpTest.dump("media_session.idle");
+        dump(mh, out, "call.tv_media.seek-no-session", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_media\",\"arguments\":{\"cmd\":\"seek_to\",\"seconds\":60}}}");
+        tv.accessibility = true; // no session and no helper: a media key
+        dump(handler, out, "call.tv_media.play-key", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_media\",\"arguments\":{\"cmd\":\"play\"}}}");
+
         // tv_type is wired in stage 4; its password/PIN refusal comes from the floor's hook already.
         Snapshot.Item field = new Snapshot.Item();
         field.sensitive = true;

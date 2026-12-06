@@ -43,10 +43,13 @@ public final class Daemon {
                     : device::uptimeMs, device::uptimeMs);
             tv.keys = true;
             KeyTool.Sender input = new KeyTool.InputCommand(adb);
-            KeyTool.Sender keys = local.keyServerApk == null ? input
+            KeyServerClient helper = local.keyServerApk == null ? null
                     : new KeyServerClient(adb, local.keyServerApk, input);
+            KeyTool.Sender keys = helper == null ? input : helper;
             tv.keySender = keys;
+            tv.helper = helper;
             registry.implement("tv_key", new KeyTool(tv, keys));
+            registry.implement("tv_media", new MediaTool(tv));
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
         return registry;

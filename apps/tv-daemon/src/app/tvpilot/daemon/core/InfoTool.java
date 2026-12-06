@@ -41,6 +41,9 @@ public final class InfoTool implements Tool {
         LocalAdb.Status adb = tv.adbStatus();
         d.localAdb = adb.connected();
         d.screenshot = tv.capture != null && adb.connected();
+        // Playback state and transport controls come from dumpsys / the shell helper over the local ADB link
+        // (the owner declined the notification-listener permission), so they work exactly when the link does.
+        d.mediaSession = tv.playback != null && adb.connected();
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);

@@ -1,5 +1,12 @@
 package app.tvpilot.daemon.shell;
 
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.media.session.MediaController;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.IBinder;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.InputEvent;
@@ -9,7 +16,9 @@ import android.view.KeyEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.List;
 
 /**
  * A long-lived key injector that the daemon starts in the shell user's context over its local ADB link
@@ -17,7 +26,9 @@ import java.lang.reflect.Method;
  * internally, but started once: each key then costs milliseconds instead of a ~0.7 s app_process start.
  *
  * <p>Protocol on stdin/stdout, one line each: {@code key <keycode> <times> <long 0|1>} answers {@code ok} or
- * {@code error <reason>}; it prints {@code ready} at start. It exits at end of input (the stream closes when
+ * {@code error <reason>}; {@code media <package> <cmd> <arg>} sends a transport control to that package's media
+ * session (cmd play, pause, toggle, stop, next, previous, fast_forward, rewind, seek_to, seek_relative; arg in
+ * ms) and answers {@code ok}, {@code error no-session} or {@code error no-seek}. It prints {@code ready} at start. It exits at end of input (the stream closes when
  * the daemon or the connection goes away). Never logs anything else.
  */
 public final class KeyServer {
@@ -42,6 +53,14 @@ public final class KeyServer {
         String line;
         while ((line = in.readLine()) != null) {
             String[] p = line.trim().split(" ");
+            if (p.length == 4 && "media".equals(p[0])) {
+                try {
+                    out.println(media(p[1], p[2], Long.parseLong(p[3])));
+                } catch (Throwable t) {
+                    out.println("error " + t.getClass().getSimpleName());
+                }
+                continue;
+            }
             if (p.length != 4 || !"key".equals(p[0])) {
                 out.println("error bad-command");
                 continue;
@@ -56,6 +75,92 @@ public final class KeyServer {
                 out.println("error " + t.getClass().getSimpleName());
             }
         }
+    }
+
+    /** The shell's identity for MediaController calls (it holds MEDIA_CONTENT_CONTROL, like the media command). */
+    private static final Context SHELL = new ContextWrapper(null) {
+        @Override
+        public String getPackageName() {
+            return "com.android.shell";
+        }
+
+        @Override
+        public String getOpPackageName() {
+            return "com.android.shell";
+        }
+    };
+
+    /** A transport control to pkg's media session, as the shell's media command reaches sessions. */
+    static String media(String pkg, String cmd, long arg) throws Exception {
+        MediaController c = controller(pkg);
+        if (c == null) return "error no-session";
+        MediaController.TransportControls t = c.getTransportControls();
+        PlaybackState st = c.getPlaybackState();
+        switch (cmd) {
+            case "play": t.play(); break;
+            case "pause": t.pause(); break;
+            case "toggle":
+                if (st != null && (st.getState() == PlaybackState.STATE_PLAYING
+                        || st.getState() == PlaybackState.STATE_BUFFERING)) t.pause();
+                else t.play();
+                break;
+            case "stop": t.stop(); break;
+            case "next": t.skipToNext(); break;
+            case "previous": t.skipToPrevious(); break;
+            case "fast_forward": t.fastForward(); break;
+            case "rewind": t.rewind(); break;
+            case "seek_to":
+            case "seek_relative": {
+                if (st == null || (st.getActions() & PlaybackState.ACTION_SEEK_TO) == 0) return "error no-seek";
+                long target = arg;
+                if ("seek_relative".equals(cmd)) {
+                    long pos = st.getPosition();
+                    if (st.getState() == PlaybackState.STATE_PLAYING && st.getLastPositionUpdateTime() > 0) {
+                        pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime())
+                                * (double) st.getPlaybackSpeed());
+                    }
+                    target = pos + arg;
+                }
+                t.seekTo(Math.max(0, target));
+                break;
+            }
+            default:
+                return "error bad-command";
+        }
+        return "ok";
+    }
+
+    private static MediaController controller(String pkg) throws Exception {
+        IBinder b = (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class)
+                .invoke(null, "media_session");
+        Object sm = Class.forName("android.media.session.ISessionManager$Stub").getMethod("asInterface", IBinder.class)
+                .invoke(null, b);
+        Method getSessions = null;
+        for (Method m : sm.getClass().getMethods()) {
+            if (m.getName().equals("getSessions") && m.getParameterTypes().length == 2) getSessions = m;
+        }
+        if (getSessions == null) throw new IllegalStateException("no getSessions");
+        Object res = getSessions.invoke(sm, (ComponentName) null, 0);
+        if (!(res instanceof List)) res = res.getClass().getMethod("getList").invoke(res); // ParceledListSlice
+        for (Object o : (List<?>) res) {
+            MediaController c = new MediaController(SHELL, token(o));
+            if (pkg.equals(c.getPackageName())) return c;
+        }
+        return null;
+    }
+
+    private static MediaSession.Token token(Object o) throws Exception {
+        if (o instanceof MediaSession.Token) return (MediaSession.Token) o;
+        // Older releases list ISessionController binders: wrap one in a Token.
+        Object controller = Class.forName("android.media.session.ISessionController$Stub")
+                .getMethod("asInterface", IBinder.class).invoke(null, (IBinder) o);
+        for (Constructor<?> k : MediaSession.Token.class.getDeclaredConstructors()) {
+            if (k.getParameterTypes().length == 1 && k.getParameterTypes()[0].isInstance(controller)) {
+                k.setAccessible(true);
+                return (MediaSession.Token) k.newInstance(controller);
+            }
+        }
+        throw new IllegalStateException("no token");
     }
 
     /** Same events as {@code input keyevent [--longpress]}. */

@@ -57,7 +57,7 @@ public final class PlaybackSource {
 
     private synchronized String read(long maxAgeMs) {
         long now = clock.getAsLong();
-        if (have && now - readAt <= maxAgeMs) return dump;
+        if (have && maxAgeMs > 0 && now - readAt <= maxAgeMs) return dump;
         if (!adb.status().connected()) return null; // never wait for the link inside a snapshot
         long t0 = System.nanoTime();
         try {
