@@ -132,7 +132,11 @@ Logs: `adb logcat -s TVPilot` (tokens and tool arguments are never logged).
 
 The daemon ships an input method, **TVPilot keyboard** (`app.tvpilot.daemon/.android.TvPilotIme`). It enables it
 itself the first time `tv_type` needs it (`ime enable`), makes it the default only while it types, and switches
-back to the previous default. On the MiTV the values before stage 4 were:
+back to the previous default (a failed switch-back makes `tv_type` return an error saying so). While it is the
+default, the previous id is kept in `files/ime_previous` (private storage); a daemon that starts with that file
+present (a crash mid-typing) reconnects its local ADB link and switches back, and `tv_info` does the same when no
+action is running. Before committing, the IME checks the editor it is attached to: never a password/PIN input type,
+never another package than the target field's window. On the MiTV the values before stage 4 were:
 
 ```
 default_input_method  = com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
@@ -242,6 +246,10 @@ curl -s -X POST http://192.168.8.102:8765/mcp -H "Authorization: Bearer $TOKEN" 
 ```
 
 ## Caveats
+
+- Known gap in the safety floor: LEFT/RIGHT on a focused Settings slider (volume, brightness, picture settings)
+  changes the value directly and is not classified (arrows are never flagged, spec section 9.2). Only CENTER,
+  `tv_select`, `tv_type` submit and links are commit actions.
 
 - Android 14+ devices would need `android:foregroundServiceType` (not in platform 29's `android.jar`); the target
   TV runs Android 10.
