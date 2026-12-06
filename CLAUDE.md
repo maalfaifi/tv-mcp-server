@@ -15,20 +15,24 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `protocol/`: language-neutral `tv_*` tool contract, contract 0.1.0 (MCP tools as JSON Schema, `guide.md`
   served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the daemon serves.
-- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (stage 3a code done). Java, `core/` (pure Java, tested on
+- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (stage 3a, installed and verified on the TV). Java, `core/` (pure Java, tested on
   the Mac JVM: snapshot pipeline, refs/epochs, change summaries, tools, `core/adb/` ADB client) + `android/`
   (service, activity, boot receiver, AccessibilityService, node capture, Bitmap codec) + `shell/` (KeyServer, a
   key injector the daemon runs in the shell user's context). Working: `tv_guide`, `tv_info`, `tv_snapshot`,
-  `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home`, `tv_wait_for`, and (once the daemon's ADB
-  key is allowed on the TV) `tv_key`, `tv_screenshot`; the other 5 tools return `action-unsupported`.
+  `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home`, `tv_wait_for`, `tv_key`, `tv_screenshot`;
+  the other 5 tools return `action-unsupported`.
   See apps/tv-daemon/README.md.
   - Local ADB (stage 3a): the daemon connects to the TV's own adbd at 127.0.0.1:5555 with its own RSA key
     (`files/adb/` in its private storage). The first connect shows "Allow USB debugging?" on the TV; the owner
-    must accept it with "Always allow" ticked. As of 2026-12-06 15:13 the first prompt was NOT accepted yet:
-    it was up from 15:02 but hidden behind the screensaver (`Sys2023:dream` has focus over
-    `UsbDebuggingActivity`). Wake the TV with the remote to see it. The build installed on the TV is commit
-    9645d40 (link + tv_info only); install the current build once the key is allowed, then verify tv_key and
-    tv_screenshot (latencies, blocked/black on Netflix and Xiaomi TV+).
+    must accept it with "Always allow" ticked. The owner allowed it on 2026-12-06 (key `tvpilot@MiTV-MOOQ0`,
+    alwaysAllow); reinstalls reconnect silently. Prompts open under the screensaver: wake the TV to see them.
+    This adbd never sent CNXN on the connection that waited for the prompt; the daemon notices with silent
+    signature-only probes every 5 s.
+  - Measured on the TV: `tv_key` 0.5-0.6 s per call over HTTP (arrow settle ~0.37 s; keys go through the
+    daemon's KeyServer helper, ~1 s to start once, then milliseconds per key). `tv_screenshot` ~1.0-1.2 s
+    (raw screencap over adbd ~0.7 s of it; 1.2-1.4 s while live video plays). Netflix: `blocked` (screencap
+    returns no data). Xiaomi TV+ live video: sometimes captured (when the channel overlay forces GPU
+    composition), sometimes `black`.
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -42,7 +46,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
-130 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
+131 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
@@ -78,7 +82,7 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
    built with `build.sh` (decisions A5-A7, A19). Stages 1 and 2 done and installed on the TV with the owner's
    approval (transport, auth, `tv_guide`, `tv_info`; AccessibilityService perception, snapshot/launch/deep
    link/back/home/wait tools, the link part of the safety floor). Stage 3a (local ADB, `tv_key`,
-   `tv_screenshot`) is committed but not yet verified on the TV: waiting for the owner to allow the daemon's key.
+   `tv_screenshot`) is done and verified on the TV.
    Next stages: focus/select, IME, the rest of the safety floor (A21; `TvState.commitGuard` is the seam for CENTER). Ask the user before installing new stages, enabling any accessibility service or
    connecting the daemon to local ADB. Never touch the user's `local.tvhelper` app.
 3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:

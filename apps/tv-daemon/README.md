@@ -26,6 +26,15 @@ Netflix; `tv_launch` 1-3.5 s; `tv_open_link` to a YouTube search about 3.4 s; `t
 Measured over adb from the Mac (stage 3a design inputs): `input keyevent` ~0.76 s per call whatever the key
 count (app_process start); `screencap -p` ~2.1 s on the TV, raw `screencap` ~0.3 s.
 
+Measured over HTTP from the Mac (stage 3a, on the MiTV): `tv_key` arrows 0.5-0.6 s per call with the change
+summary (settle ~0.37 s; the KeyServer helper starts once in ~1 s, then a key costs milliseconds); `tv_key HOME`
+from an app 1.4-2 s; `tv_screenshot` 1.0-1.2 s at 960 px (screencap and the 8 MB transfer over adbd ~0.7 s,
+scaling and JPEG ~0.15 s; 1.2-1.5 s while live video plays), ~0.36 s when blocked. Netflix is `blocked`
+(screencap returns no data); YouTube screenshots work; Xiaomi TV+ live video is sometimes captured (when its
+channel overlay forces GPU composition) and sometimes `black` (hardware video overlay). A screenshot attached
+to `tv_launch` of YouTube can be `black`: it settles on YouTube's black splash. Further speed-up left for
+later: capture and scale in the shell-side helper (as scrcpy does) instead of moving 8 MB through adbd.
+
 ## Local ADB and the one-time prompt
 
 The daemon sends keys and takes screenshots through the TV's own adbd on `127.0.0.1:5555` (decision A6), with
@@ -34,7 +43,9 @@ The first connect makes the TV show **"Allow USB debugging?"** with the key's fi
 remote, with **"Always allow from this computer"** ticked; until then `tv_info` reports
 `local_adb: waiting-for-user` and the key/screenshot tools explain this to the model. The daemon keeps that one
 connection waiting and does not ask again; if the prompt is denied or dismissed, a later `tv_info` (after a
-minute) shows it once more. The prompt opens under the screensaver if one is running: wake the TV to see it.
+minute) shows it once more. This TV's adbd never answers the waiting connection after "Allow", so while
+waiting, every `tv_info` (at most every 5 s) also tries a silent probe connection that only signs the token and
+never sends the public key, which cannot show a second prompt. The prompt opens under the screensaver if one is running: wake the TV to see it.
 Network debugging must stay on (it is what the Mac's adb uses too).
 
 To revoke: Settings > Device Preferences > Developer options > **Revoke USB debugging authorizations**. That
