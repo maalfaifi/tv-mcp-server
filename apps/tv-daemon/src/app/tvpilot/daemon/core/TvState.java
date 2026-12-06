@@ -26,11 +26,21 @@ public final class TvState {
         final long maxMs;
         /** Package that must be in front before the quiet period counts, or null. */
         final String untilPackage;
+        /**
+         * Also accept any other app replacing the one in front before the action: launcher entries can be
+         * trampolines into another package (YouTube Music opens YouTube's activity).
+         */
+        boolean handover;
 
         public Settle(long quietMs, long maxMs, String untilPackage) {
             this.quietMs = quietMs;
             this.maxMs = maxMs;
             this.untilPackage = untilPackage;
+        }
+
+        public Settle acceptHandover() {
+            handover = true;
+            return this;
         }
     }
 
@@ -84,26 +94,40 @@ public final class TvState {
 
     /** Waits for the policy; true if it settled before its deadline. */
     public boolean settle(Settle s, long startedAt) throws InterruptedException {
+        return settle(s, startedAt, null);
+    }
+
+    /** awayFrom: the package in front before the action, for {@link Settle#acceptHandover()}. */
+    boolean settle(Settle s, long startedAt, String awayFrom) throws InterruptedException {
         long deadline = startedAt + s.maxMs;
-        boolean arrived = s.untilPackage == null;
+        String target = s.untilPackage;
+        boolean arrived = target == null;
         long arrivedAt = startedAt;
         long lastTopCheck = startedAt; // first window check after TOP_CHECK_MS: give the action time to start
         while (true) {
             long now = device.uptimeMs();
-            if (!arrived && (s.untilPackage.equals(device.foregroundPackage())
-                    || (now - lastTopCheck >= TOP_CHECK_MS && onTop(s.untilPackage)))) {
-                // Events name the new activity; the window check covers screens that send none (HOME on the
-                // home screen, or right after the service reconnected).
-                arrived = true;
-                arrivedAt = now;
+            if (!arrived) {
+                String fg = device.foregroundPackage();
+                if (target.equals(fg)) {
+                    arrived = true;
+                } else if (s.handover && awayFrom != null && fg != null && !fg.equals(awayFrom)
+                        && device.lastChangeMs() >= startedAt) {
+                    target = fg; // a trampoline handed over to another package
+                    arrived = true;
+                } else if (now - lastTopCheck >= TOP_CHECK_MS) {
+                    // Events name the new activity; the window check covers screens that send none (HOME on
+                    // the home screen, or right after the service reconnected).
+                    lastTopCheck = now;
+                    arrived = onTop(target);
+                }
+                if (arrived) arrivedAt = now;
             }
-            if (!arrived && now - lastTopCheck >= TOP_CHECK_MS) lastTopCheck = now;
             if (arrived) {
                 long quietSince = Math.max(device.lastChangeMs(), arrivedAt);
                 if (now - quietSince >= s.quietMs) {
                     // Events can announce the activity while another window (a screensaver, the previous app
                     // animating out) still covers the screen: only settle once the target is on top.
-                    if (s.untilPackage == null || onTop(s.untilPackage)) return true;
+                    if (target == null || onTop(target)) return true;
                     arrivedAt = device.uptimeMs();
                 }
             }
@@ -180,7 +204,7 @@ public final class TvState {
                 return f.result;
             }
             if (!done) return notDone.get();
-            boolean settled = settle(settle, started);
+            boolean settled = settle(settle, started, before.packageName);
             long elapsed = device.uptimeMs() - started;
             Snapshot after;
             try {

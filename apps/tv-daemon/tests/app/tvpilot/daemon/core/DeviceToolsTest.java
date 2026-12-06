@@ -107,6 +107,16 @@ public class DeviceToolsTest {
         T.contains(text(r), "New screen: epoch 1 → 2");
     }
 
+    public void testTrampolineLaunchSettlesOnTheRealPackage() {
+        // YouTube Music's launcher entry opens YouTube's own activity (as recorded on the TV).
+        Map<String, Object> r = call("tv_launch", "{\"app\":\"YouTube Music\"}");
+        Map<String, Object> c = map(sc(r).get("change"));
+        T.eq("com.google.android.youtube.tv", c.get("package_after"));
+        T.eq(true, c.get("settled"));
+        T.check(((Number) c.get("elapsed_ms")).longValue() < 2000, "no 8 s deadline: " + c.get("elapsed_ms"));
+        T.eq("com.google.android.youtube.tvmusic", sc(r).get("package"));
+    }
+
     public void testLaunchErrors() {
         Map<String, Object> r = call("tv_launch", "{\"app\":\"com.example.nothing\"}");
         T.eq("app-not-installed", code(r));
