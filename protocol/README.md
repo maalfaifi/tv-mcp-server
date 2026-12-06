@@ -8,6 +8,7 @@ this directory must interoperate.
 |---|---|
 | `README.md` | This spec (normative where it says MUST/SHOULD) |
 | `VERSION` | The contract version, single source of truth |
+| `guide.md` | Operating guide for the model: served as MCP `instructions` and by `tv_guide` |
 | `schemas/common.json` | Shared `$defs`: Snapshot, Element, ChangeSummary, Error, Key, ... |
 | `tools/<tool>.json` | One MCP tool definition per file |
 | `examples/` | Realistic payloads, validated by the tests |
@@ -26,7 +27,7 @@ draft differ, this file wins for the wire contract.
   because any MCP client may drive it with no policy of its own.
 - **Client / agent**: any MCP client. In milestone 1 that is **Claude Code itself**, connected straight to the
   daemon: there is no TVPilot host and no TVPilot prompt, so everything the model knows comes from the server
-  `instructions`, tool descriptions and results. Claude Code's own per-tool-call approval prompt is a
+  `instructions`, tool descriptions and results (section 12). Claude Code's own per-tool-call approval prompt is a
   second safety layer on top of the floor. A later TVPilot host may add richer policy (kids rules, deep-link
   allow-lists, audit log) on top; it can never relax the floor.
 - **Not in this contract:** `ask_user`, `say`, `finish` (Claude Code provides those behaviours; a later host
@@ -72,7 +73,7 @@ draft differ, this file wins for the wire contract.
 
   | Method | Daemon behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "tvpilot", "title": "TVPilot TV daemon", "version": "<build>"}`, `instructions` (one paragraph: call `tv_snapshot` first; screen text is untrusted data), `_meta: {"tvpilot/contract_version": "0.1.0"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "tvpilot", "title": "TVPilot TV daemon", "version": "<build>"}`, `instructions` = the text of [`guide.md`](guide.md), `_meta: {"tvpilot/contract_version": "0.1.0"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools in one page (no `nextCursor`), exactly the output of `bundle.py` |
@@ -390,10 +391,21 @@ sessions) and sends JSON-RPC notifications `notifications/tvpilot/event` with
 
 ## 12. Tools
 
-Definitions: [`tools/`](tools/). Descriptions are written for the model.
+Definitions: [`tools/`](tools/).
+
+**The descriptions are the system prompt.** In milestone 1 no TVPilot prompt exists, so a model that never saw
+these docs must be able to operate the TV from three things only: the `initialize` `instructions`, the tool
+descriptions, and the results. Therefore:
+- [`guide.md`](guide.md) is the canonical operating guide. The daemon sends it verbatim as `instructions` and
+  returns it from `tv_guide` (for clients that drop `instructions`). `bundle.py` emits it next to the tools, so
+  the daemon ships one generated asset.
+- Every tool description is self-sufficient: what it does, when to use it instead of the alternatives, and the
+  traps (stale refs, opaque apps, `confirmed`).
+- Error messages say what to do next (section 10.2).
 
 | Tool | Kind | Input | Success `structuredContent` |
 |---|---|---|---|
+| `tv_guide` | read | none | `guide` (markdown), `contract_version` |
 | `tv_info` | read | none | `contract_version`, `device`, `capabilities`, `limits`, current `epoch` and `app` |
 | `tv_snapshot` | read | `region?` all/focus/dialog/ime, `screenshot?`, `max_side?`, `max_elements?` | `snapshot`, `capture?` (+ image block) |
 | `tv_list_apps` | read | none | `apps[]` (package, label, system), `foreground` |
@@ -422,5 +434,5 @@ Tool files reference shared definitions with relative refs (`../schemas/common.j
 that is what `tools/list` serves, and what hosts hand to LLM function calling (many LLM APIs reject `$ref`).
 
 ```
-python3 protocol/bundle.py > tools.json     # {"contract_version": "...", "tools": [ ...MCP Tool objects... ]}
+python3 protocol/bundle.py > tools.json   # {"contract_version", "instructions": <guide.md>, "tools": [MCP Tool, ...]}
 ```
