@@ -97,6 +97,11 @@ public final class FocusTools {
 
     /** What the navigator did, for change.action (daemon-authored, refs only). */
     static String describe(Navigator.Result r, int ref) {
+        String d = describeRung(r, ref);
+        return r.closedIme ? d + ", after BACK closed the on-screen keyboard" : d;
+    }
+
+    private static String describeRung(Navigator.Result r, int ref) {
         switch (r.rung) {
             case "already": return "Focus was already on [" + ref + "]";
             case "accessibility": return "Focused [" + ref + "] (accessibility focus)";

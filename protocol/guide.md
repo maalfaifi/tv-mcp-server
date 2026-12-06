@@ -33,6 +33,9 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 - Type with `tv_type` (any language, Arabic included) into text fields the snapshot lists. YouTube's search
   screen has its own on-screen keyboard and no text field, so `tv_type` cannot type there: use the search deep
   link. Use `tv_wait_for` after slow actions (app start, video load) instead of repeated snapshots.
+- While an on-screen keyboard is open over a text field (`ime.visible`), the D-pad moves between its keys, not
+  the app's focus. `tv_focus`/`tv_select` close it with BACK first (BACK closes only the keyboard); with
+  `tv_key`, press BACK (or its Done key) yourself before moving.
 - `BACK` leaves a screen; `tv_home` returns to the launcher and is the reset when lost.
 
 ## Google TV launcher quirks

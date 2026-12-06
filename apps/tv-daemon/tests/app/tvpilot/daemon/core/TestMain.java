@@ -29,6 +29,7 @@ public final class TestMain {
             ScreenshotTest.class,
             SafetyFloorTest.class,
             NavigatorTest.class,
+            SearchNavigationTest.class,
             FocusToolsTest.class,
             MediaDumpTest.class,
             PlaybackTest.class,

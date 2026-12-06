@@ -16,6 +16,8 @@ import java.util.Set;
  * <li><b>accessibility</b>: ACTION_FOCUS (input focus, not accessibility focus) on the node, verified about 150 ms
  *     later on a fresh read: the node must have input focus in the window that has input focus (Google TV often
  *     ignores the action; then the D-pad rungs take over).</li>
+ * <li>Before any key: an on-screen keyboard open over a focused text field takes the D-pad, so BACK closes it
+ *     first (verified: the keyboard is gone, same screen).</li>
  * <li><b>predicted</b>: a D-pad path computed from the row structure, row first (vertical moves to the target's
  *     row, then sideways along it), each leg sent as one batch of keys and verified with one look. A leg that
  *     ends anywhere unexpected hands over to the next rung from where focus is.</li>
@@ -33,6 +35,9 @@ public final class Navigator {
     static final long A11Y_VERIFY_MS = 150;
     static final long ARROW_QUIET_MS = 120;
     static final long ARROW_MAX_MS = 800;
+    /** After BACK closed the on-screen keyboard. */
+    static final long IME_QUIET_MS = 150;
+    static final long IME_MAX_MS = 1000;
     /**
      * Debug only (set over adb through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
      * to skip, e.g. "accessibility" or "accessibility,predicted", to measure the lower rungs on a real TV.
@@ -80,6 +85,8 @@ public final class Navigator {
         public boolean committed;
         /** Whether ACTION_FOCUS was tried and what it did: untried, refused, ignored, worked. */
         public String accessibility = "untried";
+        /** BACK was pressed first to close the on-screen keyboard over a focused text field. */
+        public boolean closedIme;
     }
 
     private final Tv tv;
@@ -122,6 +129,20 @@ public final class Navigator {
         if (!tv.keys()) return fail("accessibility", "no-keys", t);
 
         Snapshot s = res.last;
+        Snapshot.Item f0 = s.focused();
+        if (s.imeVisible && f0 != null && f0.editable) {
+            // An on-screen keyboard over a focused text field takes the D-pad (it moves between its keys): close
+            // it first. BACK closes only the keyboard and leaves focus in the field.
+            send("BACK");
+            res.closedIme = true;
+            tv.settle(IME_QUIET_MS, IME_MAX_MS);
+            s = look();
+            if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
+            t = relocate(s, target, t);
+            if (t == null) return fail("stepped", "target-gone", null);
+            if (onTarget(s, t)) return ok("stepped");
+            if (s.imeVisible) return fail("stepped", "keyboard", t);
+        }
         if (s.focused() == null) {
             // Wake focus on screens that start unfocused.
             send("DOWN");
@@ -257,6 +278,10 @@ public final class Navigator {
                 res.message = "Focus went in circles around [" + f.ref + "] after " + pressed + " without reaching "
                         + target + "." + hint;
                 break;
+            case "keyboard":
+                res.message = "The on-screen keyboard stayed open after BACK, so the D-pad cannot leave the text field; "
+                        + at + ". Call tv_snapshot and close the keyboard (its Done key, or BACK) before moving.";
+                break;
             case "lost-focus":
                 res.message = "Focus disappeared after " + pressed + " while moving to " + target + ". Call "
                         + "tv_snapshot to see the screen.";
@@ -332,13 +357,20 @@ public final class Navigator {
         return best;
     }
 
-    /** Candidate directions from focus toward the target, best first: along a shared row, else row first. */
+    /**
+     * Candidate directions from focus toward the target, best first: along a shared row, else row first. A target
+     * straight below or above (the two overlap horizontally) is reached only vertically, and one straight beside
+     * only horizontally: from a wide search field, LEFT toward a suggestion below-left leaves the area (into a
+     * side or top bar) instead of getting closer.
+     */
     static List<String> directions(Snapshot.Item f, Snapshot.Item t) {
         int dx = t.centerX() - f.centerX();
         int dy = t.centerY() - f.centerY();
         String h = dx > 0 ? "RIGHT" : "LEFT";
         String v = dy > 0 ? "DOWN" : "UP";
         List<String> out = new ArrayList<>();
+        boolean xOverlap = t.bounds[0] < f.bounds[2] && t.bounds[2] > f.bounds[0];
+        boolean yOverlap = t.bounds[1] < f.bounds[3] && t.bounds[3] > f.bounds[1];
         if (f.rowKey != null && f.rowKey.equals(t.rowKey)) {
             if ("horizontal".equals(f.rowOrientation)) {
                 out.add(h);
@@ -348,6 +380,14 @@ public final class Navigator {
                 out.add(v);
                 return out;
             }
+        }
+        if (xOverlap && !yOverlap) {
+            out.add(v);
+            return out;
+        }
+        if (yOverlap && !xOverlap) {
+            out.add(h);
+            return out;
         }
         // Reach the target's row first: TV screens are rows of carousels under a tab bar, and moving sideways in
         // the wrong row scrolls a carousel or, on the tab bar, switches the whole page.
