@@ -90,6 +90,46 @@ public final class ContractDump {
             dump(handler, out, "call." + name + ".accessibility-off", "{\"jsonrpc\":\"2.0\",\"id\":6,"
                     + "\"method\":\"tools/call\",\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}");
         }
+
+        // Stage 3b: tv_focus / tv_select and the safety floor on the fake Google TV home screen (epoch 1: tabs
+        // [1]-[3], Favorite Apps [4]-[8] with "Buy Movie" [7], Recently Added [9]-[14], Trending [15]-[18]).
+        GridTv g = new GridTv();
+        McpHttpHandler gh = new McpHttpHandler(RealContract.server(g, g.adb), new BearerAuth(() -> Fixtures.TOKEN));
+        String[][] grid = {
+            {"tv_snapshot.grid", "tv_snapshot", "{}"},
+            {"tv_focus.predicted", "tv_focus", "{\"ref\":7,\"epoch\":1}"},
+            {"tv_focus.target-stale", "tv_focus", "{\"ref\":4,\"epoch\":99}"},
+            {"tv_focus.target-not-found", "tv_focus", "{\"ref\":999}"},
+            {"tv_select.needs-confirmation", "tv_select", "{\"ref\":7,\"epoch\":1}"},
+            {"tv_select.confirmed", "tv_select", "{\"ref\":7,\"epoch\":1,\"confirmed\":true}"},
+            {"tv_select.reused-confirmation", "tv_select", "{\"ref\":7,\"epoch\":1,\"confirmed\":true}"},
+            {"tv_key.needs-confirmation", "tv_key", "{\"key\":\"CENTER\"}"},
+            {"tv_key.confirmed", "tv_key", "{\"key\":\"CENTER\",\"confirmed\":true}"},
+            {"tv_select.shahid", "tv_select", "{\"ref\":6,\"epoch\":1,\"screenshot\":true}"},
+            {"tv_select.focused", "tv_select", "{}"},
+            {"tv_focus.apps-tab", "tv_focus", "{\"ref\":3}"},
+            {"tv_focus.home-tab", "tv_focus", "{\"ref\":1}"},
+            {"tv_select.ask-again", "tv_select", "{\"ref\":7,\"epoch\":1}"},
+        };
+        for (String[] c : grid) {
+            dump(gh, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
+        }
+        g.rows().get(0).labels[3] = "Buy Movie HD"; // the approved element was replaced
+        dump(gh, out, "call.tv_select.target-stale", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_select\",\"arguments\":{\"ref\":7,\"confirmed\":true}}}");
+        g.focusOn("Netflix");
+        g.walls.add("DOWN@1");
+        dump(gh, out, "call.tv_focus.focus-failed", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_focus\",\"arguments\":{\"ref\":10}}}");
+        // tv_type is wired in stage 4; its password/PIN refusal comes from the floor's hook already.
+        Snapshot.Item field = new Snapshot.Item();
+        field.sensitive = true;
+        Map<String, Object> blocked = new LinkedHashMap<>();
+        blocked.put("jsonrpc", "2.0");
+        blocked.put("id", 10);
+        blocked.put("result", SafetyFloor.typingBlocked(field).toJson());
+        Files.write(new File(out, "call.tv_type.policy-blocked.json").toPath(), Json.write(blocked).getBytes(StandardCharsets.UTF_8));
         System.out.println("ContractDump: wrote " + out.list().length + " responses to " + out);
     }
 

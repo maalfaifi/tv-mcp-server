@@ -69,6 +69,8 @@ public final class TvState {
     public final Confirmations confirmations = new Confirmations();
     /** Key injection over the local ADB link (KeyServer helper, else input), or null without one. */
     public KeyTool.Sender keySender;
+    /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
+    public volatile Navigator.Result lastNavigation;
 
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
     public boolean screenshots;

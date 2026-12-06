@@ -18,9 +18,10 @@ import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
 IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
-               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot"}
+               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot", "tv_focus", "tv_select"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
-EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args"}
+EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args",
+              "tv_focus": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
 SCENARIOS = {
     "tv_snapshot.screenshot": None, "tv_snapshot.focus": None, "tv_snapshot.dialog": None,
@@ -39,9 +40,17 @@ SCENARIOS = {
     "tv_screenshot.launcher": None, "tv_screenshot.png": None, "tv_key.down-screenshot": None,
     "tv_launch.netflix-again": None, "tv_screenshot.netflix": "capture-blocked", "tv_launch.tvplus-again": None,
     "tv_screenshot.tvplus": None, "tv_screenshot.waiting-for-user": "permission-missing",
+    # Stage 3b: focus, select and the safety floor on the fake Google TV home screen.
+    "tv_snapshot.grid": None, "tv_focus.predicted": None, "tv_focus.target-stale": "target-stale",
+    "tv_focus.target-not-found": "target-not-found", "tv_select.needs-confirmation": "needs-confirmation",
+    "tv_select.confirmed": None, "tv_select.reused-confirmation": "needs-confirmation",
+    "tv_key.needs-confirmation": "needs-confirmation", "tv_key.confirmed": None, "tv_select.shahid": None,
+    "tv_select.focused": None, "tv_focus.apps-tab": None, "tv_focus.home-tab": None,
+    "tv_select.ask-again": "needs-confirmation", "tv_select.target-stale": "target-stale",
+    "tv_focus.focus-failed": "focus-failed", "tv_type.policy-blocked": "policy-blocked",
 }
 # Errors raised after a key may have been sent.
-COMMITTED = {"tv_key.timeout"}
+COMMITTED = {"tv_key.timeout", "tv_focus.focus-failed"}
 
 
 def canonical(v):
@@ -128,6 +137,16 @@ class DaemonResponses(unittest.TestCase):
         self.assertEqual(self.response("call.tv_key.right-x2")["structuredContent"]["change"]["action"], "Pressed RIGHT x2")
         self.assertEqual(self.response("call.tv_key.waiting-for-user")["structuredContent"]["error"]["details"],
                          {"permission": "local_adb"})
+        predicted = self.response("call.tv_focus.predicted")["structuredContent"]["change"]
+        self.assertIn("(predicted path)", predicted["action"])
+        self.assertEqual(predicted["focus_after"]["label"], "Buy Movie")
+        conf = self.response("call.tv_select.needs-confirmation")["structuredContent"]["error"]["details"]["confirmation"]
+        self.assertEqual((conf["category"], conf["target"]["ref"], conf["epoch"]), ("purchase", 7, 1))
+        self.assertEqual(self.response("call.tv_select.confirmed")["structuredContent"]["via"], "center")
+        self.assertEqual(self.response("call.tv_select.shahid")["structuredContent"]["capture"]["status"], "unavailable")
+        failed = self.response("call.tv_focus.focus-failed")["structuredContent"]
+        self.assertIn("change", failed)
+        self.assertEqual(failed["error"]["details"]["focus"]["label"], "Netflix")
         info = self.response("call.tv_info.accessibility-off")["structuredContent"]
         self.assertFalse(info["capabilities"]["accessibility"])
         self.assertEqual(self.response("call.tv_snapshot.accessibility-off")["structuredContent"]["error"]["details"],

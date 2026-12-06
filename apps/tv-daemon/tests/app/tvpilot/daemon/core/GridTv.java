@@ -48,6 +48,8 @@ final class GridTv implements Device {
     int fr;
     /** ACTION_FOCUS moves focus (else the launcher ignores it, like Google TV). */
     boolean a11yFocus;
+    /** ACTION_CLICK presses the node (else it is refused). */
+    boolean clickWorks;
     /** Leanback rows remember their selection; false: nearest column. */
     boolean rememberRow = true;
     /** Drop every n-th key (0 = never), counted over all keys. */
@@ -224,7 +226,13 @@ final class GridTv implements Device {
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
         nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
-        if (action == UiNode.ACT_CLICK) return false; // Leanback ignores clicks here
+        if (action == UiNode.ACT_CLICK) {
+            if (!clickWorks) return false;
+            for (Snapshot.Item it : SnapshotBuilder.build(capture(), new RefRegistry(), SnapshotTest.options()).items.values()) {
+                if (it.nodeId.equals(nodeId)) pressed.add(it.label);
+            }
+            return true;
+        }
         if (!a11yFocus) return true; // accepted, and ignored
         lastChange = now;
         if (nodeId.startsWith("tab")) {

@@ -145,7 +145,7 @@ public class NavigatorTest {
         T.eq("dead-end", r.failure);
         T.check(r.committed, "keys were sent");
         int at = item(r.last, "Netflix").ref;
-        T.contains(r.message, "Focus stopped at [" + at + "] after DOWN (dead end)");
+        T.contains(r.message, "Focus stopped at [" + at + "] (dead end after DOWN, 2 presses in all)");
         T.contains(r.message, "the target [" + target.ref + "]");
         T.contains(r.message, "another row");
         T.check(!r.message.contains("Netflix") && !r.message.contains("Wishes"), "refs only: " + r.message);

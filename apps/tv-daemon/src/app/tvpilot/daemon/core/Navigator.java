@@ -128,6 +128,7 @@ public final class Navigator {
         for (int leg = 0; leg < 2; leg++) {
             List<String> path = predict(s, s.focused(), t);
             if (path == null || path.isEmpty() || res.presses + path.size() > MAX_PRESSES) break;
+            String before = state(s.focused());
             sendAll(path);
             tv.settle(ARROW_QUIET_MS + 30, ARROW_MAX_MS + 120L * path.size());
             s = look();
@@ -137,6 +138,9 @@ public final class Navigator {
             t = tt;
             if (onTarget(s, t)) return ok("predicted");
             if (s.focused() == null) return fail("predicted", "lost-focus", t);
+            // A leg that went nowhere hit a wall (or lost its keys): the stepped rung tries once more and
+            // finds another way.
+            if (state(s.focused()).equals(before)) break;
         }
 
         // Rung 3: step and observe.
@@ -238,8 +242,8 @@ public final class Navigator {
                         + "not be moved to " + target + "; " + at + ".";
                 break;
             case "dead-end":
-                res.message = "Focus stopped at [" + f.ref + "]" + last + " (dead end) after " + pressed
-                        + " and cannot reach " + target + "." + hint;
+                res.message = "Focus stopped at [" + f.ref + "] (dead end" + last + ", " + pressed + " in all) and "
+                        + "cannot reach " + target + "." + hint;
                 break;
             case "loop":
                 res.message = "Focus went in circles around [" + f.ref + "] after " + pressed + " without reaching "

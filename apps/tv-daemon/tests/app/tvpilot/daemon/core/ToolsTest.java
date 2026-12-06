@@ -40,8 +40,8 @@ public class ToolsTest {
         T.eq("0.1.0", map(r.get("structuredContent")).get("contract_version"));
     }
 
-    static final String WORKING = "tv_back, tv_guide, tv_home, tv_info, tv_key, tv_launch, tv_list_apps, tv_open_link, "
-            + "tv_screenshot, tv_snapshot, tv_wait_for";
+    static final String WORKING = "tv_back, tv_focus, tv_guide, tv_home, tv_info, tv_key, tv_launch, tv_list_apps, "
+            + "tv_open_link, tv_screenshot, tv_select, tv_snapshot, tv_wait_for";
 
     public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("tv_info", "{}");
@@ -106,7 +106,7 @@ public class ToolsTest {
         }
     }
 
-    public void testStageThreeToolsAreUnsupported() {
+    public void testLaterStageToolsAreUnsupported() {
         int unsupported = 0;
         for (Map<String, Object> def : bundle.tools) {
             String name = (String) def.get("name");
@@ -116,7 +116,7 @@ public class ToolsTest {
             T.contains((String) err.get("message"), "tools that work: " + WORKING);
             unsupported++;
         }
-        T.eq(5, unsupported);
+        T.eq(3, unsupported);
     }
 
     public void testClipCountsCodePoints() {

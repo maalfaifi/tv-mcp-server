@@ -34,6 +34,8 @@ public final class Daemon {
         registry.implement("tv_back", new NavTools.Back(tv));
         registry.implement("tv_home", new NavTools.Home(tv));
         registry.implement("tv_wait_for", new WaitTool(tv));
+        registry.implement("tv_focus", new FocusTools.Focus(tv));
+        registry.implement("tv_select", new FocusTools.Select(tv));
         if (adb != null) {
             tv.keys = true;
             KeyTool.Sender input = new KeyTool.InputCommand(adb);

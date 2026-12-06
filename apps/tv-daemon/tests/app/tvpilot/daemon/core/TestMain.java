@@ -29,6 +29,7 @@ public final class TestMain {
             ScreenshotTest.class,
             SafetyFloorTest.class,
             NavigatorTest.class,
+            FocusToolsTest.class,
     };
 
     public static void main(String[] args) throws Exception {

@@ -1,0 +1,212 @@
+package app.tvpilot.daemon.core;
+
+import static app.tvpilot.daemon.core.Fixtures.map;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/** tv_focus and tv_select over MCP on the fake Google TV home screen, keys through its fake local ADB link. */
+public class FocusToolsTest {
+    private final GridTv tv = new GridTv();
+    private final McpServer server;
+
+    public FocusToolsTest() throws Exception {
+        server = RealContract.server(tv, tv.adb);
+    }
+
+    private Map<String, Object> call(String name, String args) {
+        return call(server, name, args);
+    }
+
+    static Map<String, Object> call(McpServer server, String name, String args) {
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+                + name + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
+        T.eq(200, r.httpStatus);
+        return map(r.body.get("result"));
+    }
+
+    static Map<String, Object> sc(Map<String, Object> r) {
+        return map(r.get("structuredContent"));
+    }
+
+    static Map<String, Object> error(Map<String, Object> r) {
+        T.eq(true, r.get("isError"));
+        return map(sc(r).get("error"));
+    }
+
+    static String text(Map<String, Object> r) {
+        return (String) map(((List<?>) r.get("content")).get(0)).get("text");
+    }
+
+    /** Ref and epoch of a label on the current screen. */
+    private long[] ref(String label) {
+        Map<String, Object> s = map(sc(call("tv_snapshot", "{}")).get("snapshot"));
+        long epoch = ((Number) map(s.get("epoch")).get("id")).longValue();
+        for (Object o : (List<?>) s.get("elements")) {
+            Map<String, Object> e = map(o);
+            if (label.equals(e.get("label"))) return new long[] {((Number) e.get("ref")).longValue(), epoch};
+        }
+        throw new AssertionError("no " + label);
+    }
+
+    private String args(String label, String extra) {
+        long[] r = ref(label);
+        return "{\"ref\":" + r[0] + ",\"epoch\":" + r[1] + (extra.isEmpty() ? "" : "," + extra) + "}";
+    }
+
+    // ------------------------------------------------------------------------------------- tv_focus
+
+    public void testFocusMovesWithAPredictedPath() {
+        Map<String, Object> r = call("tv_focus", args("Buy Movie", ""));
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        Map<String, Object> change = map(sc(r).get("change"));
+        T.contains((String) change.get("action"), "with DOWN, RIGHT x3 (predicted path)");
+        T.eq("Buy Movie", map(change.get("focus_after")).get("label"));
+        T.eq(true, change.get("focus_changed"));
+        T.eq(Arrays.asList("shell:input keyevent 20", "shell:input keyevent 22 22 22"), tv.adb.ran);
+        T.eq(Collections.emptyList(), tv.pressed);
+        T.eq("Buy Movie", tv.focusedLabel());
+    }
+
+    public void testFocusUsesAccessibilityWhenItWorks() {
+        tv.a11yFocus = true;
+        Map<String, Object> r = call("tv_focus", args("T3", ""));
+        T.contains((String) map(sc(r).get("change")).get("action"), "(accessibility focus)");
+        T.eq(Collections.emptyList(), tv.adb.ran);
+        T.eq("T3", tv.focusedLabel());
+    }
+
+    public void testFocusOnTheTabBarAndBack() {
+        call("tv_focus", args("Apps", ""));
+        T.eq(2, tv.tab);
+        call("tv_focus", args("Home", ""));
+        T.eq(0, tv.tab);
+        T.eq(0, tv.fr);
+    }
+
+    public void testFocusTargetErrors() {
+        long[] r = ref("Netflix");
+        Map<String, Object> e = error(call("tv_focus", "{\"ref\":" + r[0] + ",\"epoch\":" + (r[1] + 7) + "}"));
+        T.eq("target-stale", e.get("code"));
+        T.eq(false, e.get("committed"));
+        T.eq("target-not-found", error(call("tv_focus", "{\"ref\":999}")).get("code"));
+        T.eq("bad-args", error(call("tv_focus", "{}")).get("code"));
+        T.eq("bad-args", error(call("tv_focus", "{\"ref\":0}")).get("code"));
+        T.eq(Collections.emptyList(), tv.adb.ran);
+    }
+
+    public void testFocusFailedCarriesWhereFocusStoppedAndTheChange() {
+        tv.focusOn("Netflix");
+        tv.walls.add("DOWN@1");
+        String a = args("Wishes", "");
+        Map<String, Object> r = call("tv_focus", a);
+        Map<String, Object> e = error(r);
+        T.eq("focus-failed", e.get("code"));
+        T.eq(true, e.get("committed"));
+        Map<String, Object> details = map(e.get("details"));
+        T.eq("Netflix", map(details.get("focus")).get("label"));
+        T.check(((Number) details.get("presses")).intValue() >= 1, "presses counted");
+        T.contains((String) e.get("message"), "(dead end after DOWN");
+        T.check(sc(r).containsKey("change"), "change of what the keys did");
+        T.contains(text(r), (String) e.get("message"));
+    }
+
+    public void testFocusInAnOpaqueAppIsUnsupported() throws Exception {
+        FakeTv fake = new FakeTv();
+        McpServer s = RealContract.server(fake);
+        call(s, "tv_launch", "{\"app\":\"YouTube\"}");
+        T.eq("action-unsupported", error(call(s, "tv_focus", "{\"ref\":1}")).get("code"));
+        T.eq("action-unsupported", error(call(s, "tv_select", "{\"ref\":1}")).get("code"));
+        // Without ref, select presses CENTER on whatever has focus: not classified in opaque apps.
+        Map<String, Object> r = call(s, "tv_select", "{}");
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        T.eq("center", sc(r).get("via"));
+        T.eq("shell:input keyevent 23", fake.adb.last());
+    }
+
+    // ------------------------------------------------------------------------------------- tv_select
+
+    public void testSelectFocusesThenPressesCenter() {
+        Map<String, Object> r = call("tv_select", args("Shahid", ""));
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        T.eq("center", sc(r).get("via"));
+        T.contains((String) map(sc(r).get("change")).get("action"), ", then pressed CENTER");
+        T.eq(Collections.singletonList("Shahid"), tv.pressed);
+        T.eq("shell:input keyevent 23", tv.adb.last());
+    }
+
+    public void testFlaggedSelectAsksFirstWithoutMovingFocus() {
+        String a = args("Buy Movie", "");
+        Map<String, Object> e = error(call("tv_select", a));
+        T.eq("needs-confirmation", e.get("code"));
+        T.eq(false, e.get("committed"));
+        T.eq(Collections.emptyList(), tv.adb.ran); // focus was not moved before asking
+        Map<String, Object> c = map(map(e.get("details")).get("confirmation"));
+        T.eq("purchase", c.get("category"));
+        T.eq(Collections.singletonList("buy"), c.get("matched"));
+        T.contains((String) c.get("summary"), "Would press \"Buy Movie\" (row \"Favorite Apps\") in " + GridTv.PKG);
+        T.contains((String) e.get("message"), "confirmed: true");
+        // The user said yes: the same call with confirmed goes ahead once.
+        Map<String, Object> ok = call("tv_select", a.replace("}", ",\"confirmed\":true}"));
+        T.check(!ok.containsKey("isError"), "confirmed: " + ok);
+        T.eq(Collections.singletonList("Buy Movie"), tv.pressed);
+        // A second confirmed press needs a new question.
+        tv.adb.ran.clear();
+        T.eq("needs-confirmation", error(call("tv_select", a.replace("}", ",\"confirmed\":true}"))).get("code"));
+        T.eq(Collections.emptyList(), tv.adb.ran);
+    }
+
+    public void testConfirmationExpiresAfter120Seconds() {
+        String a = args("Buy Movie", "");
+        call("tv_select", a);
+        tv.now += 121_000;
+        T.eq("needs-confirmation", error(call("tv_select", a.replace("}", ",\"confirmed\":true}"))).get("code"));
+        T.eq(Collections.emptyList(), tv.pressed);
+    }
+
+    public void testConfirmedSelectIsStaleWhenTheTargetChanged() {
+        String a = args("Buy Movie", "");
+        call("tv_select", a);
+        tv.rows().get(0).labels[3] = "Buy Movie HD"; // same slot, another item: a new element
+        Map<String, Object> e = error(call("tv_select", a.replace("}", ",\"confirmed\":true}")));
+        T.eq("target-stale", e.get("code"));
+        T.eq(Collections.emptyList(), tv.adb.ran);
+        T.eq(Collections.emptyList(), tv.pressed);
+    }
+
+    public void testConfirmationIsForThatTargetOnly() {
+        call("tv_select", args("Buy Movie", ""));
+        // A confirmed call for another flagged element is asked about separately.
+        tv.pages.get("Home").get(2).labels[0] = "Rent Dune $3.99";
+        T.eq("needs-confirmation", error(call("tv_select", args("Rent Dune $3.99", "\"confirmed\":true"))).get("code"));
+        T.eq(Collections.emptyList(), tv.pressed);
+    }
+
+    public void testSelectWithoutRefPressesTheFocusedElementGuarded() {
+        Map<String, Object> r = call("tv_select", "{}");
+        T.check(!r.containsKey("isError"), "Home tab is harmless");
+        T.eq(Collections.singletonList("Home"), tv.pressed);
+        tv.focusOn("Buy Movie");
+        Map<String, Object> e = error(call("tv_select", "{}"));
+        T.eq("needs-confirmation", e.get("code"));
+        T.contains((String) e.get("message"), "without ref");
+        T.eq(Collections.singletonList("Home"), tv.pressed);
+        T.check(!call("tv_select", "{\"confirmed\":true}").containsKey("isError"), "confirmed");
+        T.eq(Arrays.asList("Home", "Buy Movie"), tv.pressed);
+        T.eq("bad-args", error(call("tv_select", "{\"epoch\":3}")).get("code"));
+    }
+
+    public void testWithoutLocalAdbSelectClicksAndFocusNeedsAccessibility() throws Exception {
+        GridTv g = new GridTv();
+        g.clickWorks = true;
+        McpServer s = RealContract.server(g, null);
+        T.eq("permission-missing", error(call(s, "tv_focus", "{\"ref\":9}")).get("code"));
+        Map<String, Object> r = call(s, "tv_select", "{\"ref\":5}");
+        T.check(!r.containsKey("isError"), "clicked: " + r);
+        T.eq("click", sc(r).get("via"));
+        T.eq(1, g.pressed.size());
+    }
+}

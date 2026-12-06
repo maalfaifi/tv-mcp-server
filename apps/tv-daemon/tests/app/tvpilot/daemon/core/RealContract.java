@@ -38,6 +38,13 @@ final class RealContract {
         return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, tv, local, Log.NONE);
     }
 
+    /** The real contract over any fake device with a fake local ADB link (null: a build without one). */
+    static McpServer server(Device device, FakeLocalAdb adb) throws Exception {
+        Daemon.Local local = new Daemon.Local();
+        local.adb = adb;
+        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, device, local, Log.NONE);
+    }
+
     static McpServer server() throws Exception {
         return server(new FakeTv());
     }
