@@ -214,6 +214,20 @@ public final class TvState {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null);
     }
 
+    /**
+     * Runs r inside the one-action gate if no action is running (housekeeping that must not interleave with an
+     * action, such as the IME recovery); false, without running it, when the gate is taken.
+     */
+    public boolean whenIdle(Runnable r) {
+        if (!busy.compareAndSet(false, true)) return false;
+        try {
+            r.run();
+            return true;
+        } finally {
+            busy.set(false);
+        }
+    }
+
     /** Waits for the policy; true if it settled before its deadline. */
     public boolean settle(Settle s, long startedAt) throws InterruptedException {
         return settle(s, startedAt, null);

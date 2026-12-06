@@ -266,6 +266,42 @@ public class TypeToolTest {
         T.check(!ImeSwitch.safe("a/b;rm -rf"), "never a shell metacharacter");
     }
 
+    public void testTvInfoNeverRecoversTheKeyboardMidTyping() {
+        // tv_info arrives while tv_type has our keyboard active (another client, same daemon).
+        final java.util.function.Function<String, byte[]> real = tv.adb.output;
+        final Map<?, ?>[] info = {null};
+        tv.adb.output = service -> {
+            byte[] out = real.apply(service);
+            if (service.equals("exec:ime set " + FieldTv.OURS) && info[0] == null) info[0] = call("tv_info", "{}");
+            return out;
+        };
+        Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + "}");
+        T.check(info[0] != null && !info[0].containsKey("isError"), "tv_info answered");
+        T.eq("ime", field(r).get("method"));
+        T.eq("Ann", tv.values.get("name")); // the keyboard stayed ours until the text was in
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+    }
+
+    public void testRecoverNeverOverwritesWhatTypingWillRestore() throws Exception {
+        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        s.activate(); // remembers LATIN
+        T.eq(true, s.recover()); // e.g. a stray call: falls back to the first other enabled one
+        T.eq(FieldTv.BRIDGE, tv.defaultIme);
+        tv.defaultIme = FieldTv.OURS;
+        T.eq(true, s.restore());
+        T.eq(FieldTv.LATIN, tv.defaultIme); // still the user's own keyboard
+    }
+
+    public void testWhenIdleSkipsWhileAnActionRuns() {
+        TvState state = new TvState(tv);
+        final int[] ran = {0};
+        T.eq(true, state.whenIdle(() -> T.eq(false, state.whenIdle(() -> ran[0]++))));
+        T.eq(0, ran[0]);
+        T.eq(true, state.whenIdle(() -> ran[0]++));
+        T.eq(1, ran[0]);
+    }
+
     public void testSnapshotShowsOurKeyboardOnlyWhileTyping() {
         T.eq(false, map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("ime")).get("tvpilot_ime"));
         tv.defaultIme = FieldTv.OURS;

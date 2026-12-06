@@ -37,9 +37,14 @@ public final class ImeSwitch {
 
     /** Puts the user's input method back and checks it took; true if the default is no longer ours. */
     public boolean restore() {
+        return restoreTo(previous);
+    }
+
+    /** Switches from ours to preferred (else the first other enabled input method); true once it is not ours. */
+    private boolean restoreTo(String preferred) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                String target = previous != null ? previous : otherEnabled();
+                String target = preferred != null ? preferred : otherEnabled();
                 if (target == null) return false;
                 String now = get(GET_DEFAULT);
                 if (now != null && !same(now, ours)) return true;
@@ -53,13 +58,15 @@ public final class ImeSwitch {
         return false;
     }
 
-    /** After a crash mid-typing: if our IME is still the default, restore the first other enabled one. */
+    /**
+     * After a crash mid-typing: if our IME is still the default, restore the first other enabled one. Never
+     * touches {@link #previous} (what a running tv_type will restore); callers run it outside actions only.
+     */
     public boolean recover() {
         try {
             String now = get(GET_DEFAULT);
             if (now == null || !same(now, ours)) return false;
-            previous = otherEnabled();
-            return restore();
+            return restoreTo(otherEnabled());
         } catch (IOException e) {
             return false;
         }

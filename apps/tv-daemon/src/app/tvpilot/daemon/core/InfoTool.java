@@ -47,7 +47,9 @@ public final class InfoTool implements Tool {
         // The daemon enables its IME itself the first time it types (owner-approved) and makes it the active
         // input method only while typing, so Unicode typing works whenever the link does.
         d.ime = tv.ime != null && adb.connected();
-        if (d.ime) tv.ime.recover(); // a crash mid-typing must not leave the user on the TVPilot keyboard
+        // A crash mid-typing must not leave the user on the TVPilot keyboard; while tv_type runs it is ours on
+        // purpose, so recover only when no action holds the gate.
+        if (d.ime) tv.whenIdle(tv.ime::recover);
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
