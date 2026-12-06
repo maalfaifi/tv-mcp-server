@@ -417,6 +417,9 @@ public final class TvState {
                 ToolResult refused = pre.check(run);
                 if (refused != null) return refused;
             }
+            // Last point where notifications/cancelled can stop the call: from here a side effect may happen.
+            if (Cancellation.requested()) return Cancellation.result();
+            Cancellation.commit();
             long started = device.uptimeMs();
             boolean done;
             try {

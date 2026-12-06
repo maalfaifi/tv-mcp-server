@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * JSON-RPC 2.0 / MCP dispatch for one stateless message (protocol/README.md section 3). Transport-agnostic:
@@ -34,6 +35,11 @@ public final class McpServer {
     private final String daemonVersion;
     private final ToolRegistry tools;
     private final Log log;
+    /**
+     * In-flight tools/call requests by JSON-RPC id (as JSON text, so 1 and "1" differ), for
+     * notifications/cancelled. v0.1 has no sessions, so ids are not scoped per client.
+     */
+    private final ConcurrentHashMap<String, Cancellation.Token> inFlight = new ConcurrentHashMap<>();
 
     public McpServer(Bundle bundle, String daemonVersion, ToolRegistry tools, Log log) {
         this.bundle = bundle;
@@ -72,7 +78,8 @@ public final class McpServer {
             return new Reply(400, error(null, INVALID_REQUEST, "Invalid Request: missing method"));
         }
         if (!hasId) {
-            // Notifications: initialized, cancelled (nothing is cancellable in this build), anything else.
+            // Notifications: initialized, cancelled, anything else (ignored).
+            if ("notifications/cancelled".equals(method)) cancel(m.get("params"));
             return new Reply(202, null);
         }
         if (!(id instanceof String || id instanceof Number)) {
@@ -130,16 +137,35 @@ public final class McpServer {
             r = ToolResult.error(ErrorCode.BAD_ARGS, "arguments must be a JSON object.");
         } else {
             Map<String, Object> a = args == null ? Json.obj() : (Map<String, Object>) args;
+            String key = Json.write(id);
+            Cancellation.Token token = new Cancellation.Token();
+            inFlight.put(key, token);
+            Cancellation.bind(token);
             try {
                 r = tools.get((String) name).call(a);
             } catch (Exception | LinkageError e) {
                 log.warn("tool " + name + " failed", e);
                 r = ToolResult.error(ErrorCode.INTERNAL, "The daemon failed internally (" + e.getClass().getSimpleName()
                         + "). Call tv_snapshot or tv_info to see the current state before trying again.");
+            } finally {
+                Cancellation.unbind();
+                inFlight.remove(key, token);
             }
         }
         log.info("tools/call " + name + (r.isError ? " -> error" : " -> ok"));
         return result(id, r.toJson());
+    }
+
+    /** notifications/cancelled: flags the named in-flight tools/call; unknown or finished ids are ignored. */
+    @SuppressWarnings("unchecked")
+    private void cancel(Object params) {
+        if (!(params instanceof Map)) return;
+        Object requestId = ((Map<String, Object>) params).get("requestId");
+        if (!(requestId instanceof String || requestId instanceof Number)) return;
+        Cancellation.Token token = inFlight.get(Json.write(requestId));
+        if (token == null) return;
+        token.cancel();
+        log.info("cancel requested for tools/call " + clip(Json.write(requestId)));
     }
 
     // ------------------------------------------------------------------------------------- envelopes

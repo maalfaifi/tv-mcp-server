@@ -266,4 +266,56 @@ public class DeviceToolsTest {
         T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"text\"}")));
         T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"x\",\"timeout_s\":31}")));
     }
+
+    public void testCancelEndsAWait() {
+        int[] sleeps = {0};
+        tv.onSleep = () -> {
+            if (++sleeps[0] == 3) {
+                McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\","
+                        + "\"params\":{\"requestId\":1,\"reason\":\"user pressed Esc\"}}").getBytes(StandardCharsets.UTF_8));
+                T.eq(202, r.httpStatus);
+            }
+        };
+        long t0 = tv.now;
+        Map<String, Object> r = call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.netflix.ninja\",\"timeout_s\":10}");
+        T.eq("cancelled", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.eq(true, map(sc(r).get("error")).get("retryable"));
+        T.check(tv.now - t0 < 2000, "stopped at the next poll, not at the timeout");
+        // A cancel for another id, or after the call ended, changes nothing.
+        sleeps[0] = 100;
+        server.handle("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}"
+                .getBytes(StandardCharsets.UTF_8));
+        T.eq("timeout", code(call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.netflix.ninja\",\"timeout_s\":1}")));
+    }
+
+    public void testCancelBeforeAndAfterTheCommitPoint() throws Exception {
+        TvState state = new TvState(tv);
+        TvState.Settle settle = new TvState.Settle(0, 0, null);
+        Cancellation.Token token = new Cancellation.Token();
+        token.cancel();
+        boolean[] sent = {false};
+        Cancellation.bind(token);
+        try {
+            ToolResult r = state.action("Pressed", () -> sent[0] = true, settle, false, null, null);
+            T.eq(true, r.isError);
+            T.eq("cancelled", map(r.structured.get("error")).get("code"));
+            T.check(!sent[0], "nothing sent");
+        } finally {
+            Cancellation.unbind();
+        }
+        Cancellation.Token late = new Cancellation.Token();
+        Cancellation.bind(late);
+        try {
+            ToolResult r = state.action("Pressed", () -> {
+                late.cancel(); // arrives after the commit point: ignored, the real result comes back
+                return sent[0] = true;
+            }, settle, false, null, null);
+            T.check(!r.isError, "committed call finishes");
+            T.check(!Cancellation.requested(), "ignored once committed");
+        } finally {
+            Cancellation.unbind();
+        }
+        T.check(!Cancellation.requested(), "false outside a call");
+    }
 }
