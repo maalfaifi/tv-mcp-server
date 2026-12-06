@@ -411,6 +411,31 @@ descriptions, and the results. Therefore:
 | `tv_list_apps` | read | none | `apps[]` (package, label, system), `foreground` |
 | `tv_screenshot` | read | `max_side?` 320-1920, `format?` jpeg/png | `capture`, `epoch`, `package` (+ image block when ok); `capture-blocked` error for secure windows |
 | `tv_wait_for` | read | `condition`, `value?`, `timeout_s?` ≤30 | `met`, `waited_ms`, `change`, `snapshot?`; `timeout` error otherwise |
+| `tv_focus` | action | `ref`, `epoch?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
+| `tv_select` | action, commit | `ref?` (default: focused), `epoch?`, `confirmed?`, `screenshot?` | + `via` click/center |
+| `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
+| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method set_text/ime) |
+| `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
+| `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
+| `tv_media` | action | `cmd` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
+| `tv_volume` | action | `cmd` up/down/mute/unmute/set, `level?` 0-100 | `change`, `snapshot?`, `volume` |
+| `tv_back` | action | `screenshot?` | `change`, `snapshot?`, `capture?` |
+| `tv_home` | action | `screenshot?` | `change`, `snapshot?`, `capture?` |
+
+"commit" = subject to the needs-confirmation check (section 9.2). Every action result's `snapshot` is present if
+and only if `change.epoch_changed`. Cross-field rules the schemas cannot express (daemon returns `bad-args`):
+`tv_volume set` needs `level`; `tv_media seek_*` needs `seconds` (`seek_to` ≥ 0); `tv_wait_for` `app`/`text`/
+`text_gone` need `value`; `long_press` and `confirmed` CENTER need `times: 1`.
+
+`Key` enum: `UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD
+REWIND VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL`. `DEL` deletes
+one character in a focused text field. No `POWER`/`SLEEP` (section 9.1). Keys are injected through the daemon's
+local ADB link; without it (`capabilities.local_adb` false) `tv_key` fails with `permission-missing` and
+`tv_back`/`tv_home` fall back to accessibility global actions.
+
+Annotations: read tools `readOnlyHint: true`; `tv_select`, `tv_key`, `tv_type` `destructiveHint: true` (they
+can confirm dialogs or submit forms); `tv_focus`, `tv_launch`, `tv_home` `idempotentHint: true`; all
+`openWorldHint: false`.
 
 `tv_wait_for` conditions: `settled`, `app` (value = package), `text` / `text_gone` (value = case-insensitive
 substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`. They are structured

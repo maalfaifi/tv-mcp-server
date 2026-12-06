@@ -1,0 +1,29 @@
+{
+  "name": "tv_focus",
+  "title": "Move focus to an element",
+  "description": "Move the TV's focus to the element [ref] from the latest snapshot without pressing it. The TV navigates there itself (accessibility focus, else D-pad moves verified step by step), so never count arrow presses yourself. Use it to highlight something before reading details, or to reach a row before tv_key. To open or press the element use tv_select instead. Fails with target-stale if the screen changed (use the latest snapshot) and focus-failed if it is unreachable (the error says where focus stopped; try another route or tv_key). Does not work in opaque apps (YouTube, Prime Video): use tv_key there.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "ref": {"description": "Element ref from the latest snapshot.", "$ref": "../schemas/common.json#/$defs/Ref"},
+      "epoch": {"description": "The snapshot epoch the ref came from. Always pass it: refs restart at 1 on every new screen, so an old ref could name a different element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "required": ["ref"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {"$ref": "../schemas/common.json#/$defs/ActionResult"},
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Move focus to an element",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

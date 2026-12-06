@@ -1,0 +1,26 @@
+{
+  "name": "tv_home",
+  "title": "Go to the home screen",
+  "description": "Return to the Google TV home screen. Use it to reset when lost or stuck. To open an app, tv_launch is better than navigating from home. The result includes the home screen's snapshot.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {"$ref": "../schemas/common.json#/$defs/ActionResult"},
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Go to the home screen",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "tv_open_link",
+  "title": "Open a deep link",
+  "description": "Open a URI the TV's apps understand, jumping straight to a page: the best way to search or open a title. Examples: https://www.youtube.com/results?search_query=thmanyah+podcast (YouTube search), https://www.youtube.com/watch?v=<id>, https://www.netflix.com/title/<id> (Netflix is otherwise blind). Set package to force a specific app. Fails with app-not-installed if no app handles the link. Links that look like purchases, subscriptions, sign-in/out or that open Settings return needs-confirmation: ask the user, then repeat with confirmed: true.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "uri": {"type": "string", "minLength": 1, "maxLength": 2048},
+      "package": {"description": "Optional package that should handle the link.", "type": "string", "minLength": 1, "maxLength": 200},
+      "confirmed": {"description": "Set to true ONLY when repeating a call that returned needs-confirmation, after the user explicitly said yes to that exact action. Never set it on your own.", "type": "boolean", "default": false},
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "required": ["uri"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "change": {"$ref": "../schemas/common.json#/$defs/ChangeSummary"},
+          "snapshot": {"description": "Full new screen; present if and only if change.epoch_changed.", "$ref": "../schemas/common.json#/$defs/Snapshot"},
+          "capture": {"description": "Present if and only if screenshot was requested.", "$ref": "../schemas/common.json#/$defs/Capture"},
+          "handled_by": {"description": "Package that opened the link.", "type": "string", "maxLength": 200}
+        },
+        "required": ["change", "handled_by"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Open a deep link",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

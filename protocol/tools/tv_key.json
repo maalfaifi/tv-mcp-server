@@ -1,0 +1,31 @@
+{
+  "name": "tv_key",
+  "title": "Press a remote key",
+  "description": "Press a remote-control key, optionally several times. Use it in apps without usable elements (YouTube, YouTube Music, Prime Video, Netflix) together with screenshots, for media keys, and for short moves next to the current focus. When the snapshot has labeled elements, prefer tv_focus / tv_select by ref. On the Google TV home screen move UP/DOWN to the target's row before LEFT/RIGHT: sideways on the top tab bar switches tabs. CENTER is the OK button: if what it would press looks like a purchase, subscription, sign-in/out, profile switch or settings change, the TV returns needs-confirmation; ask the user, then repeat with confirmed: true and times 1. There is no power or sleep key.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "key": {"$ref": "../schemas/common.json#/$defs/Key"},
+      "times": {"description": "Number of presses, sent quickly in sequence.", "type": "integer", "minimum": 1, "maximum": 10, "default": 1},
+      "long_press": {"description": "Hold the key (~1 s), e.g. CENTER to open a context menu. Requires times 1.", "type": "boolean", "default": false},
+      "confirmed": {"description": "Set to true ONLY when repeating a call that returned needs-confirmation, after the user explicitly said yes to that exact action. Never set it on your own.", "type": "boolean", "default": false},
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "required": ["key"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {"$ref": "../schemas/common.json#/$defs/ActionResult"},
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Press a remote key",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}
