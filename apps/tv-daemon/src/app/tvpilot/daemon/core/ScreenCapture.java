@@ -176,30 +176,44 @@ public final class ScreenCapture {
         return new int[] {Math.max(1, (int) Math.round(w * s)), Math.max(1, (int) Math.round(h * s))};
     }
 
-    /** Box-filter scaling to tw x th, opaque ARGB out (the alpha byte of RGBX frames is ignored). */
+    /**
+     * Box-filter scaling to tw x th, opaque ARGB out (the alpha byte of RGBX frames is ignored). One sequential
+     * pass over the source rows (cache-friendly: about 2M pixels on a 1080p TV).
+     */
     static int[] downscale(Frame f, int tw, int th) {
         int[] out = new int[tw * th];
         int ri = f.bgra ? 2 : 0;
         int bi = f.bgra ? 0 : 2;
+        int[] col = new int[f.width]; // target column of each source column
+        int[] colCount = new int[tw];
+        for (int x = 0; x < f.width; x++) {
+            int c = Math.min(tw - 1, (int) ((long) x * tw / f.width));
+            col[x] = c;
+            colCount[c]++;
+        }
+        int[] r = new int[tw];
+        int[] g = new int[tw];
+        int[] b = new int[tw];
+        byte[] px = f.pixels;
+        int y = 0;
         for (int ty = 0; ty < th; ty++) {
-            int y0 = (int) ((long) ty * f.height / th);
-            int y1 = Math.max(y0 + 1, (int) ((long) (ty + 1) * f.height / th));
-            for (int tx = 0; tx < tw; tx++) {
-                int x0 = (int) ((long) tx * f.width / tw);
-                int x1 = Math.max(x0 + 1, (int) ((long) (tx + 1) * f.width / tw));
-                int r = 0;
-                int g = 0;
-                int b = 0;
-                for (int y = y0; y < y1; y++) {
-                    int i = f.offset + (y * f.width + x0) * 4;
-                    for (int x = x0; x < x1; x++, i += 4) {
-                        r += f.pixels[i + ri] & 0xff;
-                        g += f.pixels[i + 1] & 0xff;
-                        b += f.pixels[i + bi] & 0xff;
-                    }
+            int y1 = Math.max(y + 1, (int) ((long) (ty + 1) * f.height / th));
+            java.util.Arrays.fill(r, 0);
+            java.util.Arrays.fill(g, 0);
+            java.util.Arrays.fill(b, 0);
+            int rows = 0;
+            for (; y < y1 && y < f.height; y++, rows++) {
+                int i = f.offset + y * f.width * 4;
+                for (int x = 0; x < f.width; x++, i += 4) {
+                    int c = col[x];
+                    r[c] += px[i + ri] & 0xff;
+                    g[c] += px[i + 1] & 0xff;
+                    b[c] += px[i + bi] & 0xff;
                 }
-                int n = (y1 - y0) * (x1 - x0);
-                out[ty * tw + tx] = 0xff000000 | (r / n) << 16 | (g / n) << 8 | (b / n);
+            }
+            for (int tx = 0; tx < tw; tx++) {
+                int n = Math.max(1, rows * colCount[tx]);
+                out[ty * tw + tx] = 0xff000000 | (r[tx] / n) << 16 | (g[tx] / n) << 8 | (b[tx] / n);
             }
         }
         return out;

@@ -1,6 +1,5 @@
 package app.tvpilot.daemon.core.adb;
 
-import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -300,20 +299,32 @@ public final class AdbConnection implements Closeable {
 
         /** Reads until the device closes the stream. */
         public synchronized byte[] readAll(long deadline, int maxBytes) throws IOException {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            // Keep the chunks and copy once at the end: screenshots are 8 MB.
+            List<byte[]> parts = new ArrayList<>();
+            int size = 0;
+            if (current != null) {
+                byte[] rest = java.util.Arrays.copyOfRange(current, pos, current.length);
+                parts.add(rest);
+                size += rest.length;
+                current = null;
+                pos = 0;
+            }
             while (true) {
-                if (current != null) {
-                    buf.write(current, pos, current.length - pos);
-                    current = null;
-                }
                 byte[] c;
                 while ((c = chunks.poll()) != null) {
-                    if (buf.size() + c.length > maxBytes) throw new AdbException("ADB output too large", true, false);
-                    buf.write(c, 0, c.length);
+                    if (size + c.length > maxBytes) throw new AdbException("ADB output too large", true, false);
+                    parts.add(c);
+                    size += c.length;
                 }
                 if (eof) {
                     if (lost) throw new AdbException("ADB connection lost: " + closeReason, true, false);
-                    return buf.toByteArray();
+                    byte[] out = new byte[size];
+                    int off = 0;
+                    for (byte[] p : parts) {
+                        System.arraycopy(p, 0, out, off, p.length);
+                        off += p.length;
+                    }
+                    return out;
                 }
                 await(deadline);
             }

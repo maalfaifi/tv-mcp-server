@@ -50,7 +50,7 @@ public class AdbWireTest {
         ByteBuffer b = le(wire);
         T.eq(AdbMessage.CNXN, b.getInt());
         T.eq(0x01000000, b.getInt());
-        T.eq(256 * 1024, b.getInt());
+        T.eq(1024 * 1024, b.getInt());
         T.eq(7, b.getInt());
         T.eq('h' + 'o' + 's' + 't' + ':' + ':' + 0, b.getInt());
         T.eq(0xb1a7b1bc, b.getInt()); // ~CNXN

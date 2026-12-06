@@ -23,8 +23,11 @@ public final class AdbMessage {
     public static final int VERSION = 0x01000000;
     /** From this version on, peers may leave data_check at 0 and must not verify it. */
     public static final int VERSION_SKIP_CHECKSUM = 0x01000001;
-    /** What we offer in CNXN (MAX_PAYLOAD_V2); the peer's answer caps it. */
-    public static final int MAX_PAYLOAD = 256 * 1024;
+    /**
+     * What we offer in CNXN (adbd's own MAX_PAYLOAD since Android 9, 1 MiB); the peer's answer caps it. Large
+     * payloads matter for screenshots: every WRTE waits for our OKAY, so 8 MB in 256 KiB pieces is 32 round trips.
+     */
+    public static final int MAX_PAYLOAD = 1024 * 1024;
     /** Largest payload ever accepted from a peer (adb's own upper bound is 1 MiB). */
     public static final int MAX_PAYLOAD_LIMIT = 1024 * 1024;
 
