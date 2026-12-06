@@ -66,14 +66,14 @@ final class NodeCapture {
                 out.bounds = new int[] {r.left, r.top, r.right, r.bottom};
                 AccessibilityNodeInfo root = w.getRoot();
                 if (root != null) {
-                    CharSequence pkg = root.getPackageName();
-                    out.packageName = pkg == null ? null : pkg.toString();
-                    if (own.equals(out.packageName)) {
+                    try {
+                        CharSequence pkg = root.getPackageName();
+                        out.packageName = pkg == null ? null : pkg.toString();
+                        if (own.equals(out.packageName)) continue; // the daemon's own windows are never included
+                        out.root = copy(root, 0);
+                    } finally {
                         root.recycle();
-                        continue; // the daemon's own windows are never included
                     }
-                    out.root = copy(root, 0);
-                    root.recycle();
                 }
                 s.windows.add(out);
             } finally {
@@ -154,19 +154,29 @@ final class NodeCapture {
         queue.add(root);
         int seen = 0;
         AccessibilityNodeInfo found = null;
-        while (!queue.isEmpty()) {
-            AccessibilityNodeInfo n = queue.poll();
-            if (found == null && seen++ < MAX_NODES && nodeId.equals(sourceId(n))) {
-                found = n;
-                continue;
-            }
-            if (found == null && seen < MAX_NODES) {
-                for (int i = 0; i < n.getChildCount(); i++) {
-                    AccessibilityNodeInfo c = n.getChild(i);
-                    if (c != null) queue.add(c);
+        try {
+            while (!queue.isEmpty()) {
+                AccessibilityNodeInfo n = queue.poll();
+                if (found == null && seen++ < MAX_NODES && nodeId.equals(sourceId(n))) {
+                    found = n;
+                    continue;
+                }
+                try {
+                    if (found == null && seen < MAX_NODES) {
+                        for (int i = 0; i < n.getChildCount(); i++) {
+                            AccessibilityNodeInfo c = n.getChild(i);
+                            if (c != null) queue.add(c);
+                        }
+                    }
+                } finally {
+                    n.recycle();
                 }
             }
-            n.recycle();
+        } catch (RuntimeException e) {
+            // a node went stale mid-walk: recycle what is left and report not found
+            for (AccessibilityNodeInfo n : queue) n.recycle();
+            if (found != null) found.recycle();
+            return null;
         }
         return found;
     }

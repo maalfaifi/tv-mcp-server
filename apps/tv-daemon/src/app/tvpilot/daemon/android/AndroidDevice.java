@@ -137,16 +137,28 @@ final class AndroidDevice implements Device {
                 : AccessibilityService.GLOBAL_ACTION_BACK);
     }
 
+    /**
+     * The root node of the window with this id, or null. Every window info is recycled, whatever happens; the
+     * caller owns the root (NodeCapture.find takes it over and recycles it).
+     */
+    private static AccessibilityNodeInfo rootOf(TvAccessibilityService s, int windowId) {
+        List<AccessibilityWindowInfo> windows = s.getWindows();
+        AccessibilityNodeInfo root = null;
+        try {
+            for (AccessibilityWindowInfo w : windows) {
+                if (root == null && w.getId() == windowId) root = w.getRoot();
+            }
+        } finally {
+            for (AccessibilityWindowInfo w : windows) w.recycle();
+        }
+        return root;
+    }
+
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
         TvAccessibilityService s = TvAccessibilityService.get();
         if (s == null) return false;
-        List<AccessibilityWindowInfo> windows = s.getWindows();
-        AccessibilityNodeInfo root = null;
-        for (AccessibilityWindowInfo w : windows) {
-            if (root == null && w.getId() == windowId) root = w.getRoot();
-            w.recycle();
-        }
+        AccessibilityNodeInfo root = rootOf(s, windowId);
         if (root == null) return false;
         AccessibilityNodeInfo n = NodeCapture.find(root, nodeId);
         if (n == null) return false;
@@ -162,11 +174,7 @@ final class AndroidDevice implements Device {
     public boolean setText(int windowId, String nodeId, String text) {
         TvAccessibilityService s = TvAccessibilityService.get();
         if (s == null) return false;
-        AccessibilityNodeInfo root = null;
-        for (AccessibilityWindowInfo w : s.getWindows()) {
-            if (root == null && w.getId() == windowId) root = w.getRoot();
-            w.recycle();
-        }
+        AccessibilityNodeInfo root = rootOf(s, windowId);
         if (root == null) return false;
         AccessibilityNodeInfo n = NodeCapture.find(root, nodeId);
         if (n == null) return false;
