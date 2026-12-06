@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Android build outputs and local signing material
+build/
+*.apk
+*.idsig
+*.keystore
+local.properties
+# Local env / secrets
+.env
