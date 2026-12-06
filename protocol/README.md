@@ -21,10 +21,11 @@ draft differ, this file wins for the wire contract.
 
 ## 1. Roles
 
-- **Daemon** (MCP server): executes every `tv_*` tool on the TV. Tree, focus, click and text come from its
-  AccessibilityService; keys from its own local ADB connection (`localhost:5555`); Unicode text from its IME;
-  playback from MediaSession. It also enforces a **safety floor** (section 9): a small, non-negotiable minimum,
-  because any MCP client may drive it with no policy of its own.
+- **Daemon** (MCP server): executes every `tv_*` tool on the TV. Tree, focus, click and `set_text` typing come
+  from its AccessibilityService; keys, screenshots, playback state (`dumpsys media_session`), volume and Unicode
+  typing through its own IME all go over its own local ADB connection (section 1.1). There is no
+  notification-listener permission. It also enforces a **safety floor** (section 9): a small, non-negotiable
+  minimum, because any MCP client may drive it with no policy of its own.
 - **Client / agent**: any MCP client. In milestone 1 that is **Claude Code itself**, connected straight to the
   daemon: there is no TVPilot host and no TVPilot prompt, so everything the model knows comes from the server
   `instructions`, tool descriptions and results (section 12). Claude Code's own per-tool-call approval prompt is a
@@ -32,6 +33,30 @@ draft differ, this file wins for the wire contract.
   allow-lists, audit log) on top; it can never relax the floor.
 - **Not in this contract:** `ask_user`, `say`, `finish` (Claude Code provides those behaviours; a later host
   would implement them itself) and app plugins' shortcut tools (host code composed from `tv_*` calls).
+
+### 1.1 Requirement: the TV's own adbd on port 5555
+
+By design (decision A6) the daemon reaches the TV's `adbd` at `127.0.0.1:5555` with its own RSA key, so the TV
+needs network debugging on, and the owner must accept the daemon's key once on the TV ("Allow USB debugging?",
+with "Always allow" ticked). This is deliberate: without root or a system signature, an app has no other way to
+inject keys, capture the screen or read other apps' media sessions. `tv_info.capabilities.local_adb` says
+whether the link is up; `screenshot`, `media_session` and `ime` are true only when it is.
+
+Without the link (debugging off, prompt not yet accepted, or denied) the daemon still serves everything its
+AccessibilityService can do, and degrades as follows:
+
+| Tool / feature | Without the local ADB link |
+|---|---|
+| `tv_info`, `tv_guide`, `tv_snapshot`, `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home` | Work (`tv_back`/`tv_home` are accessibility global actions in every case) |
+| `tv_key`, `tv_screenshot`, `tv_media`, `tv_volume` | `permission-missing` with `details.permission: "local_adb"`; the message says what the user must do (accept the prompt, turn on network debugging) |
+| `tv_focus`, `tv_select` | Work where accessibility focus or click is enough (launcher, Settings); where keys are needed: `permission-missing` (`local_adb`) |
+| `tv_type` | `set_text` fields work; fields that need the TVPilot IME: `permission-missing` (`local_adb`) |
+| `tv_wait_for` | `playing` / `paused`: `action-unsupported`; the other conditions work |
+| `screenshot: true` on `tv_snapshot` and actions | Not an error: `capture.status` is `unavailable` and no image is attached |
+| `snapshot.playback` | Always `null` |
+| Settling on opaque or tree-less screens (YouTube, Prime Video) | No still-screen check (it needs captures): settles on accessibility events only, so a result can come back while the app is still loading |
+
+The daemon reconnects by itself in the background; `tv_info` also triggers a retry.
 
 ## 2. Versioning
 
@@ -55,8 +80,9 @@ draft differ, this file wins for the wire contract.
   (section 7.4) is self-sufficient for a model, so the tools still work.
 - **Endpoint:** `http://<tv-ip>:8765/mcp`. Port **8765** because it is unprivileged (no root on Android), outside
   Android's ephemeral range (32768-60999), and not used by anything on Android TV (adb 5555, Cast 8008/8009/8443,
-  common dev servers 8000/8080). The daemon lets the user change it; mDNS advertises the real port, so clients
-  MUST use the discovered port and treat 8765 only as the default for manual entry.
+  common dev servers 8000/8080). In v0.1 the port is fixed in the daemon build; the user cannot change it. mDNS
+  advertises the real port anyway, so clients SHOULD use the discovered port and treat 8765 as the default for
+  manual entry, so that a later daemon can make it configurable without breaking them.
 - **What v0.1 requires** (enough for a hand-written `ServerSocket` HTTP/1.1 server):
   - `POST /mcp`, body = one JSON-RPC 2.0 message (batches MAY be rejected with HTTP 400; `2025-06-18` removed them).
     - A request (has `id`) → HTTP 200, `Content-Type: application/json`, body = the JSON-RPC response. Plain JSON
@@ -82,8 +108,15 @@ draft differ, this file wins for the wire contract.
 
   Unknown methods → JSON-RPC error `-32601`. Malformed JSON → HTTP 400 with a JSON-RPC error body, code `-32700`
   and `id: null`. JSON-RPC batches are not supported in v0.1 and get the same HTTP 400 answer.
-- **Timeouts:** every tool finishes within 15 s, except `tv_wait_for` (its `timeout_s` + 2 s). Clients SHOULD
-  use a 45 s HTTP timeout. If the connection drops mid-call the client cannot know whether the action ran: the
+- **Time limits:** there is no single per-call deadline. Each tool is bounded by its own limits: the settle
+  maxima (section 8), the navigator's cap of 25 key presses, and the local ADB I/O timeouts (10 s for a
+  screenshot or a key command). Typical times on the reference TV: reads up to about 1.5 s, a key about 0.6 s,
+  a launch or deep link 2-8 s. Upper bounds: `tv_launch` / `tv_open_link` about 16 s (8 s to arrive and settle,
+  up to 6 s watching the screen go still in opaque apps, an optional screenshot); `tv_focus` / `tv_select` about
+  25 s in the worst case (25 presses, each settled for at most 0.8 s; usually under 3 s); `tv_wait_for` its
+  `timeout_s` (at most 30) plus a final snapshot. A slow screen is not an error: the action returns with
+  `change.settled: false`. `timeout` comes back only when a `tv_wait_for` condition is not met or a local ADB
+  command does not finish in time. Clients SHOULD use a 45 s HTTP timeout. If the connection drops mid-call the client cannot know whether the action ran: the
   client MUST treat it as outcome-unknown and call `tv_snapshot` before anything else.
 
 ## 4. Discovery: mDNS / DNS-SD
@@ -109,7 +142,9 @@ The daemon registers `_tvpilot._tcp` (Android `NsdManager`). Instance name = the
   `WWW-Authenticate: Bearer realm="tvpilot"` and no JSON-RPC body. Compare in constant time.
 - Requests with an `Origin` header → HTTP 403 (DNS-rebinding guard; no browser talks to the daemon directly:
   the LAN web chat talks to the host).
-- The user can regenerate the token on the TV, which invalidates all hosts.
+- The user can regenerate the token on the TV: the daemon's own screen has a **New token** button (press it
+  twice within 5 s). The daemon writes a new token and restarts its server, so the old token stops working at
+  once and every client must register again. There is no remote API for it.
 - The MCP OAuth flow is not implemented; `/.well-known/*` → 404.
 - **Known weaknesses, to fix before the product ships:** plain HTTP (token sniffable on the LAN), no per-host
   tokens, no pairing code exchange, no TLS pinning. Anyone with the token can drive the TV, limited only by the
@@ -155,6 +190,11 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
   - `epoch` given and not current → `target-stale`.
   - ref issued in this epoch but the node is gone → `target-stale`.
   - ref never issued in this epoch → `target-not-found`.
+- **Known gap: a label change is a new ref.** The label is part of identity, so an element whose text changes
+  while it stays on screen gets a new ref. This bites text fields whose label is their hint or content: on the
+  Google TV launcher's search screen the field's hint text changes, and a field ref taken before comes back
+  `target-stale`. Take a fresh `tv_snapshot` (or call `tv_type` without `ref` while the field has focus)
+  instead of reusing an old field ref.
 
 ### 6.2 Elements, rows, texts
 
@@ -178,7 +218,11 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
 - `focus`: the input-focused node (the innermost one), or `null` when nothing has focus (press a D-pad key to
   wake focus). On a TV, focus is the cursor.
 - `ime`: whether a keyboard is visible, which input method is active, whether it is the TVPilot IME, and which
-  field it targets.
+  field it targets. The TVPilot IME is the active input method only while a `tv_type` call uses it: the daemon
+  enables it itself over the local ADB link the first time it is needed, switches to it for the call and back to
+  the user's keyboard afterwards, and switches back at start if a crash left it active.
+  `tv_info.capabilities.ime` is true when that is possible (the daemon has an IME and the link is up), not when
+  the user enabled it in Settings.
 
 ### 6.4 Text fields and masking
 
@@ -191,8 +235,13 @@ and is never echoed in any result. `tv_type` refuses these fields (section 9.1).
 
 `playback` is the active MediaSession (state, package, title, subtitle, position, duration, available
 transport actions) or `null`. It is the ground truth inside players, where the tree is empty and screenshots are
-black. It needs the notification-listener permission; without it `playback` is always `null` and `tv_info`
-says so.
+black. The daemon reads it with `dumpsys media_session` over its local ADB link (about 40 ms; snapshots reuse a
+reading up to 1 s old, media actions and playback waits read afresh) and extrapolates the position to the
+moment of the read; there is no notification-listener permission. Without the link `playback` is always `null`
+and `tv_info.capabilities.media_session` is false. `position_ms` and `duration_ms` may be `null`; `dumpsys`
+does not print the duration, so this daemon always sends `duration_ms: null`. `tv_media` sends commands to the
+session's transport controls through the daemon's shell-side helper (`via: session`), else media keys
+(`via: key`).
 
 ### 6.6 Perception quality
 
@@ -332,10 +381,17 @@ Flow:
 2. The agent shows the summary to the user and asks. It MUST NOT set `confirmed` without the user's explicit yes
    to that specific action; a confirmation never carries over to another action.
 3. On yes, the agent repeats the **same call** with `confirmed: true`. The daemon accepts it only if it issued a
-   matching `needs-confirmation` (same tool, same target identity, same link) within `expires_in_s`, and
-   re-checks that the screen still matches: same epoch, target still present with the same label, same focused
-   element for `tv_key`. Any mismatch → `target-stale`; no pending confirmation → `needs-confirmation` again.
+   matching `needs-confirmation` (same tool, same target identity, same link; for `tv_type` also the same text
+   and mode) within `expires_in_s`, and re-checks that the screen still matches: same epoch, target still
+   present with the same label, same focused element for `tv_key`. Any mismatch → `target-stale`; no pending
+   confirmation → `needs-confirmation` again.
 4. One confirmation covers one activation: `tv_key` `CENTER` with `confirmed: true` requires `times: 1`.
+
+For `tv_type` with `submit: true` the check runs before anything is typed, on the field's hint first and then
+the usual context, and the wording treats the submit as a press of the field: the message reads
+`Pressing [<ref>] looks like a sign-in or sign-out. Nothing was pressed. ...`, `details.confirmation.action` is
+`Type into [<ref>] and submit`, and the summary reads `Would press "<field label>" in <package>: it looks like
+...`. Nothing is typed before the confirmed retry, and the text to type never appears in the confirmation.
 
 `confirmed: true` on an action that is not flagged is ignored. Classification runs before any side effect,
 so `tv_select` does not move focus before it asks.
@@ -367,7 +423,7 @@ from about 15 KB to about 370 KB for every client, for no benefit to the model.
 | `cancelled` | Cancelled before commit | yes | no |
 | `app-not-installed` | No launchable app matches, or no app handles the link | no | no |
 | `capture-blocked` | Screenshot refused (secure window) | no | no |
-| `permission-missing` | Accessibility, IME, local ADB, notification listener or capture not granted; `details.permission` says which | no | no |
+| `permission-missing` | A prerequisite is missing; `details.permission` says which. This daemon sends `accessibility` (service off) and `local_adb` (section 1.1); `ime`, `notification_listener` and `screen_capture` stay in the enum for other daemons | no | no |
 | `device-busy` | Another action is running | yes | no |
 | `internal` | Daemon bug or Android exception | no | maybe |
 | `policy-blocked` | Safety floor refuses this outright (typing into a password/PIN field) | no | no |
@@ -390,6 +446,13 @@ Message guidance (the message is written for the model and says what to do next)
 performed, text committed, an intent started. Before that point `notifications/cancelled` aborts the call with
 `cancelled`. After it, cancellation is ignored and the real result is returned. Clients MUST NOT blindly retry a
 committed call; observe first. Reads never commit.
+
+How the daemon does it: cancellation is cooperative. `notifications/cancelled` (`params.requestId`) flags the
+in-flight `tools/call` with that JSON-RPC id (`1` and `"1"` differ); unknown or finished ids are ignored, and the
+notification always gets HTTP 202. `tv_wait_for` checks the flag at every poll (about every 200 ms, and during
+its still-screen watch) and returns `cancelled`; an action checks it once more just before its side effect. The
+other reads are short and run to completion. v0.1 has no sessions, so ids are not scoped per client: two
+clients using the same id at the same moment can cancel each other's call.
 
 ### 10.4 Concurrency
 
@@ -434,7 +497,7 @@ descriptions, and the results. Therefore:
 | `tv_focus` | action | `ref`, `epoch?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_select` | action, commit | `ref?` (default: focused), `epoch?`, `confirmed?`, `screenshot?` | + `via` click/center |
 | `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
-| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method set_text/ime) |
+| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed through the TVPilot IME, for fields that refuse set-text) |
 | `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
 | `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
 | `tv_media` | action | `cmd` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
@@ -450,8 +513,8 @@ and only if `change.epoch_changed`. Cross-field rules the schemas cannot express
 `Key` enum: `UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD
 REWIND VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL`. `DEL` deletes
 one character in a focused text field. No `POWER`/`SLEEP` (section 9.1). Keys are injected through the daemon's
-local ADB link; without it (`capabilities.local_adb` false) `tv_key` fails with `permission-missing` and
-`tv_back`/`tv_home` fall back to accessibility global actions.
+local ADB link; without it (`capabilities.local_adb` false) `tv_key` fails with `permission-missing` (section
+1.1). `tv_back`/`tv_home` never need it: they are accessibility global actions.
 
 Annotations: read tools `readOnlyHint: true`; `tv_select`, `tv_key`, `tv_type` `destructiveHint: true` (they
 can confirm dialogs or submit forms); `tv_focus`, `tv_launch`, `tv_home` `idempotentHint: true`; all
