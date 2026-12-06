@@ -6,11 +6,11 @@
     "content": [
       {
         "type": "text",
-        "text": "TVPilot daemon 0.1.0, contract 0.1.0. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session yes, screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
+        "text": "TVPilot daemon 0.2.0, contract 0.2.0. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session yes, screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
       }
     ],
     "structuredContent": {
-      "contract_version": "0.1.0",
+      "contract_version": "0.2.0",
       "mcp_protocol_versions": [
         "2025-06-18",
         "2025-03-26"
@@ -28,7 +28,7 @@
         },
         "launcher": "com.google.android.tvlauncher",
         "daemon_package": "app.tvpilot.daemon",
-        "daemon_version": "0.1.0"
+        "daemon_version": "0.2.0"
       },
       "capabilities": {
         "accessibility": true,

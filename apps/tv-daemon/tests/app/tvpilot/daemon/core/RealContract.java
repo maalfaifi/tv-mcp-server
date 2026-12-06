@@ -26,7 +26,7 @@ final class RealContract {
         d.screenHeight = 1080;
         d.launcher = "com.google.android.tvlauncher";
         d.daemonPackage = "app.tvpilot.daemon";
-        d.daemonVersion = "0.1.0";
+        d.daemonVersion = "0.2.0";
         return d;
     }
 
@@ -35,14 +35,14 @@ final class RealContract {
         Daemon.Local local = new Daemon.Local();
         local.adb = tv.adb;
         local.codec = tv.codec;
-        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, tv, local, Log.NONE);
+        return Daemon.mcpServer(bundle(), "0.2.0", RealContract::mitv, tv, local, Log.NONE);
     }
 
     /** The real contract over any fake device with a fake local ADB link (null: a build without one). */
     static McpServer server(Device device, FakeLocalAdb adb) throws Exception {
         Daemon.Local local = new Daemon.Local();
         local.adb = adb;
-        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, device, local, Log.NONE);
+        return Daemon.mcpServer(bundle(), "0.2.0", RealContract::mitv, device, local, Log.NONE);
     }
 
     static McpServer server() throws Exception {

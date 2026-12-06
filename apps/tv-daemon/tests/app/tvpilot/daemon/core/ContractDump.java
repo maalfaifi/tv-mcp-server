@@ -124,6 +124,20 @@ public final class ContractDump {
         g.walls.add("DOWN@1");
         dump(gh, out, "call.tv_focus.focus-failed", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_focus\",\"arguments\":{\"ref\":10}}}");
+        // Contract 0.2.0: tv_key sequences on a fresh home screen (focus on the Home tab).
+        GridTv sq = new GridTv();
+        McpHttpHandler sh = new McpHttpHandler(RealContract.server(sq, sq.adb), new BearerAuth(() -> Fixtures.TOKEN));
+        String[][] seq = {
+            {"tv_key.sequence", "tv_key", "{\"keys\":[\"DOWN\",\"RIGHT\"]}"},
+            {"tv_key.sequence-needs-confirmation", "tv_key", "{\"keys\":[\"RIGHT\",\"RIGHT\",\"CENTER\"]}"},
+            {"tv_key.sequence-confirmed", "tv_key", "{\"key\":\"CENTER\",\"confirmed\":true}"},
+            {"tv_key.sequence-center-first", "tv_key", "{\"keys\":[\"CENTER\",\"DOWN\"]}"},
+            {"tv_key.sequence-with-times", "tv_key", "{\"keys\":[\"DOWN\"],\"times\":2}"},
+        };
+        for (String[] c : seq) {
+            dump(sh, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
+        }
         // Stage 4: tv_media on the fake TV with the shell helper, replaying real YouTube media_session dumps.
         FakeTv mt = new FakeTv();
         FakeLocalAdb.FakePipe helper = new FakeLocalAdb.FakePipe("ready\n");
@@ -136,7 +150,7 @@ public final class ContractDump {
         Daemon.Local ml = new Daemon.Local();
         ml.adb = mt.adb;
         ml.keyServerApk = "/data/app/app.tvpilot.daemon/base.apk";
-        McpHttpHandler mh = new McpHttpHandler(Daemon.mcpServer(bundle, "0.1.0", RealContract::mitv, mt, ml, Log.NONE),
+        McpHttpHandler mh = new McpHttpHandler(Daemon.mcpServer(bundle, "0.2.0", RealContract::mitv, mt, ml, Log.NONE),
                 new BearerAuth(() -> Fixtures.TOKEN));
         mt.mediaDump = MediaDumpTest.dump("media_session.playing");
         String[][] media = {

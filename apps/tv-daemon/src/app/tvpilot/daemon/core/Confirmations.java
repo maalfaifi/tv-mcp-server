@@ -107,6 +107,23 @@ public final class Confirmations {
         return needsConfirmation(flag, now, target, action, retry);
     }
 
+    /**
+     * A gate refusal (needs-confirmation or target-stale) met in the middle of a tv_key sequence: pressed keys went
+     * before it, so the result says so and is committed; CENTER itself was not pressed.
+     */
+    @SuppressWarnings("unchecked")
+    static ToolResult afterKeys(ToolResult refused, String pressed) {
+        Map<String, Object> e = (Map<String, Object>) refused.structured.get("error");
+        String prefix = "Pressed " + pressed + ", then stopped before CENTER. ";
+        String message = InfoTool.clip(prefix + ((String) e.get("message")).replace("Nothing was pressed.",
+                "CENTER was not pressed."), 500);
+        String text = prefix + refused.text.replace("Nothing was pressed.", "CENTER was not pressed.");
+        ToolResult r = ToolResult.error(ErrorCode.fromWire((String) e.get("code")), message, false, true, text);
+        Object details = e.get("details");
+        if (details != null) ((Map<String, Object>) r.structured.get("error")).put("details", details);
+        return r;
+    }
+
     @SuppressWarnings("unchecked")
     static ToolResult needsConfirmation(SafetyFloor.Flag flag, Snapshot now, Snapshot.Item target, String action,
             String retry) {

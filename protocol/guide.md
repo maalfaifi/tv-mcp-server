@@ -20,6 +20,11 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 - When the tree is opaque or none, request `screenshot: true` (on `tv_snapshot` or the action), read the focus
   highlight from the image, and move with `tv_key` (UP/DOWN/LEFT/RIGHT, CENTER to press, BACK).
 - CENTER is one press per `tv_key` call (`times` 1): read the result before pressing again.
+- Video players hide their control overlay a few seconds after the last key, faster than one look-and-act
+  round trip. Do such steps in one call with `tv_key` `keys`, e.g. `["DOWN", "RIGHT", "RIGHT", "CENTER"]`:
+  the TV presses them in order with short pauses and checks the final CENTER (allowed once, only last)
+  against the screen right before it. Learn the overlay's layout first with a screenshot or snapshot taken
+  right after one key.
 - Open apps with `tv_launch` (use `tv_list_apps` for the exact package; never guess package names) instead of
   navigating the home screen. For searching inside an app, prefer a deep link with `tv_open_link` over typing
   on an on-screen keyboard, e.g. `https://www.youtube.com/results?search_query=<words>`.

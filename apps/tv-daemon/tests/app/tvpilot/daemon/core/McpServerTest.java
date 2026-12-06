@@ -45,7 +45,7 @@ public class McpServerTest {
         T.eq("{\"tools\":{\"listChanged\":false}}", Json.write(r.get("capabilities")));
         T.eq("{\"name\":\"tvpilot\",\"title\":\"TVPilot TV daemon\",\"version\":\"9.9.9\"}", Json.write(r.get("serverInfo")));
         T.eq(Fixtures.GUIDE, r.get("instructions"));
-        T.eq("0.1.0", map(r.get("_meta")).get("tvpilot/contract_version"));
+        T.eq("0.2.0", map(r.get("_meta")).get("tvpilot/contract_version"));
     }
 
     public void testInitializeNegotiation() {

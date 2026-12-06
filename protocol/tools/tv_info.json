@@ -13,7 +13,7 @@
       {
         "type": "object",
         "properties": {
-          "contract_version": {"description": "Semver of this contract, e.g. \"0.1.0\".", "type": "string", "maxLength": 32},
+          "contract_version": {"description": "Semver of this contract, e.g. \"0.2.0\".", "type": "string", "maxLength": 32},
           "mcp_protocol_versions": {"type": "array", "items": {"type": "string", "enum": ["2025-06-18", "2025-03-26"]}, "minItems": 1, "maxItems": 2},
           "device": {
             "type": "object",

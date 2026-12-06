@@ -508,7 +508,7 @@ public final class TvState {
         Map<String, Object> change = ChangeSummary.diff(run.action, run.before, after, device.uptimeMs() - started, true);
         Map<String, Object> e = (Map<String, Object>) error.structured.get("error");
         error.structured.put("change", change);
-        ToolResult r = error.withText(e.get("message") + "\n" + Render.change(change, after, null));
+        ToolResult r = error.withText(error.text + "\n" + Render.change(change, after, null));
         return r;
     }
 

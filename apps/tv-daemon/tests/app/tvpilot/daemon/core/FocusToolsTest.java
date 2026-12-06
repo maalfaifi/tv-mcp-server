@@ -226,4 +226,76 @@ public class FocusToolsTest {
         T.eq("click", sc(r).get("via"));
         T.eq(1, g.pressed.size());
     }
+
+    // ------------------------------------------------------------------------------------- tv_key keys
+
+    public void testKeySequenceRunsInOneCallWithOneSummary() {
+        Map<String, Object> r = call("tv_key", "{\"keys\":[\"DOWN\",\"RIGHT\",\"RIGHT\"]}");
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        Map<String, Object> change = map(sc(r).get("change"));
+        T.eq("Pressed DOWN, RIGHT x2", change.get("action"));
+        T.eq("Home", map(change.get("focus_before")).get("label"));
+        T.eq("Shahid", map(change.get("focus_after")).get("label"));
+        // One key command per item, in order.
+        T.eq(Arrays.asList("shell:input keyevent 20", "shell:input keyevent 22", "shell:input keyevent 22"), tv.adb.ran);
+    }
+
+    public void testKeySequenceFinalCenterIsClassifiedOnTheScreenBeforeIt() {
+        // Focus starts on the Home tab, which is harmless: the floor must judge the card the arrows reach.
+        Map<String, Object> e = error(call("tv_key", "{\"keys\":[\"DOWN\",\"RIGHT\",\"RIGHT\",\"RIGHT\",\"CENTER\"]}"));
+        T.eq("needs-confirmation", e.get("code"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "Pressed DOWN, RIGHT x3, then stopped before CENTER.");
+        T.contains((String) e.get("message"), "CENTER was not pressed.");
+        T.eq(Collections.emptyList(), tv.pressed);
+        T.eq("Buy Movie", tv.focusedLabel());
+        T.eq("Buy Movie", map(map(map(e.get("details")).get("confirmation")).get("target")).get("label"));
+        // The change summary says what the earlier keys did.
+        Map<String, Object> r = call("tv_key", "{\"key\":\"LEFT\"}");
+        T.check(!r.containsKey("isError"), "keys still work");
+        // A harmless final CENTER is pressed.
+        tv.adb.ran.clear();
+        Map<String, Object> ok = call("tv_key", "{\"keys\":[\"LEFT\",\"CENTER\"]}");
+        T.check(!ok.containsKey("isError"), "ok: " + ok);
+        T.eq(Arrays.asList("Netflix"), tv.pressed);
+        T.eq("Pressed LEFT, CENTER", map(sc(ok).get("change")).get("action"));
+    }
+
+    public void testKeySequenceConfirmedRetry() {
+        String seq = "{\"keys\":[\"DOWN\",\"RIGHT\",\"RIGHT\",\"RIGHT\",\"CENTER\"]";
+        T.eq("needs-confirmation", error(call("tv_key", seq + "}")).get("code"));
+        // The user said yes; the overlay-style retry repeats the sequence from the same start.
+        tv.focusOn("YouTube");
+        tv.fr = 0;
+        Map<String, Object> r = call("tv_key", seq + ",\"confirmed\":true}");
+        T.check(!r.containsKey("isError"), "confirmed: " + r);
+        T.eq(Arrays.asList("Buy Movie"), tv.pressed);
+        // One yes, one press: the same sequence asks again.
+        tv.focusOn("YouTube");
+        tv.fr = 0;
+        T.eq("needs-confirmation", error(call("tv_key", seq + ",\"confirmed\":true}")).get("code"));
+        // A confirmed retry that lands elsewhere is stale, and CENTER is not pressed.
+        tv.focusOn("YouTube");
+        tv.fr = 0;
+        tv.rows().get(0).labels[3] = "Buy Movie HD"; // the approved element was replaced
+        Map<String, Object> stale = error(call("tv_key", seq + ",\"confirmed\":true}"));
+        T.eq("target-stale", stale.get("code"));
+        T.eq(true, stale.get("committed"));
+        T.eq(Arrays.asList("Buy Movie"), tv.pressed);
+    }
+
+    public void testKeySequenceArgumentRules() {
+        String[] bad = {
+            "{\"keys\":[]}", "{\"keys\":\"DOWN\"}", "{\"keys\":[\"POWER\"]}", "{\"keys\":[\"CENTER\",\"DOWN\"]}",
+            "{\"keys\":[\"DOWN\",\"CENTER\",\"CENTER\"]}", "{\"keys\":[\"DOWN\"],\"times\":2}",
+            "{\"keys\":[\"DOWN\"],\"long_press\":true}", "{\"keys\":[\"DOWN\"],\"key\":\"UP\"}",
+            "{\"keys\":[\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\",\"UP\"]}",
+        };
+        for (String b : bad) T.eq("bad-args", error(call("tv_key", b)).get("code"));
+        T.contains((String) error(call("tv_key", "{\"keys\":[\"CENTER\",\"DOWN\"]}")).get("message"), "last key");
+        T.eq(Collections.emptyList(), tv.adb.ran);
+        // A one-key sequence is a plain key press (a lone CENTER is checked before anything happens).
+        T.check(!call("tv_key", "{\"keys\":[\"DOWN\"]}").containsKey("isError"), "one key");
+        T.eq(Arrays.asList("shell:input keyevent 20"), tv.adb.ran);
+    }
 }

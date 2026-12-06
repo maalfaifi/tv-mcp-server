@@ -1,4 +1,4 @@
-# TVPilot tool contract (`tv_*`), contract 0.1.0
+# TVPilot tool contract (`tv_*`), contract 0.2.0
 
 The language-neutral contract between the **TV daemon** (an MCP server, Java, on the TV) any **MCP client**
 (Claude Code in milestone 1; later a TVPilot host in Python, then Swift in the iOS app). A daemon and a client written only from
@@ -69,8 +69,11 @@ The daemon reconnects by itself in the background; `tv_info` also triggers a ret
   2. `tv_info` returns `contract_version` (for clients that hide `initialize` from the application).
 - A client MUST refuse to drive a daemon whose contract major differs, or (major 0) whose minor differs, and say
   so to the user. It MUST ignore unknown fields in results (patch additions), so it MUST NOT validate daemon
-  output against an older schema with `additionalProperties: false`. The schemas here describe exactly 0.1.0;
-  the daemon's own tests use them strictly.
+  output against an older schema with `additionalProperties: false`. The schemas here describe exactly the
+  version in `VERSION`; the daemon's own tests use them strictly.
+- Changes:
+  - **0.2.0** (minor, so breaking under 0.x): `tv_key` takes `keys`, a sequence of keys pressed in one call
+    (section 12); `key` is no longer required (exactly one of `key` and `keys`).
 
 ## 3. Transport: MCP Streamable HTTP
 
@@ -99,7 +102,7 @@ The daemon reconnects by itself in the background; `tv_info` also triggers a ret
 
   | Method | Daemon behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "tvpilot", "title": "TVPilot TV daemon", "version": "<build>"}`, `instructions` = the text of [`guide.md`](guide.md), `_meta: {"tvpilot/contract_version": "0.1.0"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "tvpilot", "title": "TVPilot TV daemon", "version": "<build>"}`, `instructions` = the text of [`guide.md`](guide.md), `_meta: {"tvpilot/contract_version": "0.2.0"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools in one page (no `nextCursor`), exactly the output of `bundle.py` |
@@ -126,7 +129,7 @@ The daemon registers `_tvpilot._tcp` (Android `NsdManager`). Instance name = the
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.1.0` | Contract version |
+| `cv` | `0.2.0` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID created at daemon install; stable across IP changes. Hosts key tokens by it |
@@ -337,6 +340,7 @@ are 0 when the epoch changed), windows opened/closed, IME shown/hidden, playback
 Settle policy (daemon-internal, informative): after an arrow key wait until no window-content-changed events
 for 120 ms (max 800 ms); after select/CENTER 300 ms quiet (max 3 s, plus window/app events); after launch or
 deep link until the target package is in front, then 500 ms quiet (max 8 s); after typing 150 ms quiet (max 1 s).
+Between the keys of a `tv_key` `keys` sequence only 100 ms quiet (max 300 ms); the last key settles as above.
 
 ## 9. Safety floor (enforced by the daemon)
 
@@ -393,6 +397,13 @@ Flow:
    → `needs-confirmation` again.
 4. One confirmation covers one activation. `tv_key` `CENTER` always takes `times: 1` (confirmed or not): a
    later press would land on a screen nobody classified.
+5. A `tv_key` `keys` sequence may end with one `CENTER` (never earlier in it). The daemon presses the keys
+   before it, then reads the screen afresh and classifies the focused element right before the `CENTER`, as
+   for a lone `CENTER` (same confirmation slot). If that needs confirmation, the sequence stops before the
+   `CENTER`: the result is `needs-confirmation` with `committed: true` (the earlier keys were pressed), its
+   message names them, and it carries `change`. The confirmed retry is the same call with `confirmed: true`
+   (its earlier keys are pressed again and must lead to the same element), or `key: "CENTER"` with
+   `confirmed: true` while that element still has focus.
 
 For `tv_type` with `submit: true` the check runs before anything is typed, on the field's hint first and then
 the usual context, and the wording treats the submit as a press of the field: the message reads
@@ -503,7 +514,7 @@ descriptions, and the results. Therefore:
 | `tv_wait_for` | read | `condition`, `value?`, `timeout_s?` ≤30 | `met`, `waited_ms`, `change`, `snapshot?`; `timeout` error otherwise |
 | `tv_focus` | action | `ref`, `epoch?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_select` | action, commit | `ref?` (default: focused), `epoch?`, `confirmed?`, `screenshot?` | + `via` click/center |
-| `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
+| `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, or instead `keys` (1-10 keys in order, at most one `CENTER`, last); `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed through the TVPilot IME, for fields that refuse set-text). `submit` sends the field's own editor action (search, go) through the IME, else ENTER |
 | `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
 | `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
@@ -515,7 +526,8 @@ descriptions, and the results. Therefore:
 "commit" = subject to the needs-confirmation check (section 9.2). Every action result's `snapshot` is present if
 and only if `change.epoch_changed`. Cross-field rules the schemas cannot express (daemon returns `bad-args`):
 `tv_volume set` needs `level`; `tv_media seek_*` needs `seconds` (`seek_to` ≥ 0); `tv_wait_for` `app`/`text`/
-`text_gone` need `value`; `long_press` and `CENTER` need `times: 1`.
+`text_gone` need `value`; `long_press` and `CENTER` need `times: 1`; `tv_key` needs exactly one of `key` and
+`keys`, and `times`/`long_press` go with `key` only; in `keys`, `CENTER` only once and last.
 
 `Key` enum: `UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD
 REWIND VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL`. `DEL` deletes

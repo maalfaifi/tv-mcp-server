@@ -55,9 +55,13 @@ SCENARIOS = {
     "tv_volume.set-without-level": "bad-args", "tv_snapshot.fields": None, "tv_type.set-text": None,
     "tv_type.append": None, "tv_type.ime-arabic": None, "tv_type.submit-needs-confirmation": "needs-confirmation",
     "tv_type.submit-confirmed": None, "tv_type.not-a-field": "not-actionable", "tv_info.with-ime": None,
+    # Contract 0.2.0: tv_key sequences.
+    "tv_key.sequence": None, "tv_key.sequence-needs-confirmation": "needs-confirmation",
+    "tv_key.sequence-confirmed": None, "tv_key.sequence-center-first": "bad-args",
+    "tv_key.sequence-with-times": "bad-args",
 }
 # Errors raised after a key may have been sent.
-COMMITTED = {"tv_key.timeout", "tv_focus.focus-failed"}
+COMMITTED = {"tv_key.timeout", "tv_focus.focus-failed", "tv_key.sequence-needs-confirmation"}
 
 
 def canonical(v):
@@ -154,6 +158,11 @@ class DaemonResponses(unittest.TestCase):
         failed = self.response("call.tv_focus.focus-failed")["structuredContent"]
         self.assertIn("change", failed)
         self.assertEqual(failed["error"]["details"]["focus"]["label"], "Netflix")
+        self.assertEqual(self.response("call.tv_key.sequence")["structuredContent"]["change"]["action"],
+                         "Pressed DOWN, RIGHT")
+        stopped = self.response("call.tv_key.sequence-needs-confirmation")["structuredContent"]
+        self.assertEqual(stopped["change"]["action"], "Pressed RIGHT x2, then stopped before CENTER")
+        self.assertEqual(stopped["error"]["details"]["confirmation"]["target"]["label"], "Buy Movie")
         info = self.response("call.tv_info.accessibility-off")["structuredContent"]
         self.assertFalse(info["capabilities"]["accessibility"])
         self.assertEqual(self.response("call.tv_snapshot.accessibility-off")["structuredContent"]["error"]["details"],

@@ -25,4 +25,10 @@ public enum ErrorCode {
         this.wire = wire;
         this.retryable = retryable;
     }
+
+    /** The code with this wire name. */
+    public static ErrorCode fromWire(String wire) {
+        for (ErrorCode c : values()) if (c.wire.equals(wire)) return c;
+        throw new IllegalArgumentException(wire);
+    }
 }

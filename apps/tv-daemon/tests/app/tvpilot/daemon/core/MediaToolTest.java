@@ -17,7 +17,7 @@ public class MediaToolTest {
         Daemon.Local local = new Daemon.Local();
         local.adb = tv.adb;
         local.keyServerApk = "/data/app/x/base.apk";
-        server = Daemon.mcpServer(RealContract.bundle(), "0.1.0", RealContract::mitv, tv, local, Log.NONE);
+        server = Daemon.mcpServer(RealContract.bundle(), "0.2.0", RealContract::mitv, tv, local, Log.NONE);
         noHelper = RealContract.server(tv);
     }
 

@@ -29,7 +29,7 @@ public class ToolsTest {
 
     public void testContractHasSixteenTools() {
         T.eq(16, bundle.tools.size());
-        T.eq("0.1.0", bundle.contractVersion);
+        T.eq("0.2.0", bundle.contractVersion);
     }
 
     public void testGuideIsVerbatim() {
@@ -37,7 +37,7 @@ public class ToolsTest {
         T.check(!r.containsKey("isError"), "success");
         T.eq(bundle.instructions, text(r));
         T.eq(bundle.instructions, map(r.get("structuredContent")).get("guide"));
-        T.eq("0.1.0", map(r.get("structuredContent")).get("contract_version"));
+        T.eq("0.2.0", map(r.get("structuredContent")).get("contract_version"));
     }
 
     static final String WORKING = "tv_back, tv_focus, tv_guide, tv_home, tv_info, tv_key, tv_launch, tv_list_apps, "
@@ -47,7 +47,7 @@ public class ToolsTest {
         Map<String, Object> r = call("tv_info", "{}");
         T.check(!r.containsKey("isError"), "success");
         Map<String, Object> sc = map(r.get("structuredContent"));
-        T.eq("0.1.0", sc.get("contract_version"));
+        T.eq("0.2.0", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
         T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":true,\"screenshot\":true,\"events\":false}",
                 Json.write(sc.get("capabilities")));
