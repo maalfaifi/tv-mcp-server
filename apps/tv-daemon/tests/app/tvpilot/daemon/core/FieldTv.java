@@ -39,6 +39,8 @@ final class FieldTv implements Device {
     String defaultIme = LATIN;
     String enabledImes = LATIN + ":" + BRIDGE;
     long imeSetAt = -1;
+    /** "ime set" to anything but ours has no effect (the switch back fails). */
+    boolean restoreBroken;
     /** Every value the fake ever saw typed (to check secrets never pass). */
     final List<String> typedLog = new ArrayList<>();
     final List<String> submitted = new ArrayList<>();
@@ -59,7 +61,9 @@ final class FieldTv implements Device {
                 return FakeLocalAdb.utf8("Input method " + OURS + ": now enabled for user #0\n");
             }
             if (service.startsWith("exec:ime set ")) {
-                defaultIme = service.substring("exec:ime set ".length());
+                String id = service.substring("exec:ime set ".length());
+                if (restoreBroken && !id.equals(OURS)) return FakeLocalAdb.utf8("Unknown input method\n");
+                defaultIme = id;
                 if (defaultIme.equals(OURS)) imeSetAt = now;
                 return FakeLocalAdb.utf8("Input method " + defaultIme + " selected for user #0\n");
             }

@@ -226,41 +226,69 @@ public final class TypeTool implements Tool {
                     + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
                     false, false));
         }
+        String now;
         try {
-            long since = tv.device.uptimeMs();
-            try {
-                ime.activate();
-            } catch (LocalAdb.NotConnected e) {
-                throw new TvState.Failure(TvState.localAdbMissing(e.status));
-            } catch (IOException e) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The daemon could not switch to its "
-                        + "keyboard. Nothing was typed. Call tv_info, then retry.", false, false));
-            }
-            if (!await(since)) {
-                // A field that is focused but not yet an input target starts input when clicked.
-                tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK);
-                if (!await(since)) {
-                    throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
-                            + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
-                            + "or use a deep link.", false, false));
-                }
-            }
-            refuseEditor(t, pkg);
-            if (!tv.device.imeCommit(text, append, pkg)) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
-                        + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
-                        false, false));
-            }
-            tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-            String now = valueOf(tv.look(), t);
-            if (submit && !tv.device.imeSubmit(pkg)) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
-                        + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
-            }
-            return now;
-        } finally {
+            now = imeSteps(t, pkg, text, append, submit);
+        } catch (TvState.Failure f) {
+            if (!ime.restore()) throw notRestored(f);
+            throw f;
+        } catch (Exception | Error e) {
             ime.restore(); // the user's keyboard comes back, whatever happened
+            throw e;
         }
+        if (!ime.restore()) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submit
+                    ? " and submitted" : "") + "." + RESTORE_FAILED, false, true), true);
+        }
+        return now;
+    }
+
+    static final String RESTORE_FAILED = " But the TV's own keyboard could not be switched back from the TVPilot "
+            + "keyboard: tell the user, and call tv_info, which switches it back when it can.";
+
+    /** f with the restore failure added to its message. */
+    @SuppressWarnings("unchecked")
+    private static TvState.Failure notRestored(TvState.Failure f) {
+        Map<String, Object> e = (Map<String, Object>) f.result.structured.get("error");
+        String message = e.get("message") + RESTORE_FAILED;
+        e.put("message", message);
+        return new TvState.Failure(f.result.withText(message), f.observe);
+    }
+
+    /** Activate, attach, check the editor, commit, (submit): viaIme switches back afterwards. */
+    private String imeSteps(Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
+            throws Exception {
+        long since = tv.device.uptimeMs();
+        try {
+            ime.activate();
+        } catch (LocalAdb.NotConnected e) {
+            throw new TvState.Failure(TvState.localAdbMissing(e.status));
+        } catch (IOException e) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The daemon could not switch to its "
+                    + "keyboard. Nothing was typed. Call tv_info, then retry.", false, false));
+        }
+        if (!await(since)) {
+            // A field that is focused but not yet an input target starts input when clicked.
+            tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK);
+            if (!await(since)) {
+                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
+                        + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
+                        + "or use a deep link.", false, false));
+            }
+        }
+        refuseEditor(t, pkg);
+        if (!tv.device.imeCommit(text, append, pkg)) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
+                    + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
+                    false, false));
+        }
+        tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
+        String now = valueOf(tv.look(), t);
+        if (submit && !tv.device.imeSubmit(pkg)) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
+                    + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
+        }
+        return now;
     }
 
     /**

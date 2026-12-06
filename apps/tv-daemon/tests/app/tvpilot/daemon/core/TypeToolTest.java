@@ -127,6 +127,23 @@ public class TypeToolTest {
         T.eq("Old", tv.values.get("name"));
     }
 
+    public void testAFailedSwitchBackIsReported() {
+        tv.restoreBroken = true;
+        Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + "}");
+        T.eq("internal", code(r));
+        Map<String, Object> e = map(sc(r).get("error"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "The text was typed. But the TV's own keyboard could not be switched back");
+        T.check(sc(r).containsKey("change"), "with what happened");
+        T.eq("Ann", tv.values.get("name"));
+        // A failure that also could not switch back says both.
+        tv.imeRefuses = true;
+        Map<String, Object> r2 = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
+        T.eq("not-actionable", code(r2));
+        T.contains((String) map(sc(r2).get("error")).get("message"), "Nothing was typed");
+        T.contains((String) map(sc(r2).get("error")).get("message"), "could not be switched back");
+    }
+
     public void testPasswordIsPolicyBlockedAndNothingHappens() {
         int pw = ref("pw");
         Map<String, Object> r = type("{\"text\":\"secret1\",\"ref\":" + pw + ",\"confirmed\":true}");
