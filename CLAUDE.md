@@ -12,11 +12,13 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `prototype/`: the original Python ADB prototype. **FROZEN**: a working reference and test bed, not developed
   further. Python standard library only (written for 3.10+; the Mac's python3 is 3.9.6 and the offline tests
   pass on it). See prototype/README.md.
-- `protocol/` (planned): language-neutral `tv_*` tool contract (JSON Schema).
+- `protocol/`: language-neutral `tv_*` tool contract, contract 0.1.0 (MCP tools as JSON Schema, `guide.md`
+  served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
+  self-contained tools/list the daemon serves.
 - `apps/tv-daemon/` (planned): the TV daemon. `apps/host/` (planned): new agent host + CLI + LAN web chat.
   `apps/ios/` (later).
 
-Tests: `scripts/test.sh` from the repo root runs every suite (now 11 prototype tests, all passing).
+Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 20 protocol contract tests, all passing).
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
@@ -36,7 +38,7 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
   `low` (hidden reasoning counts against max_tokens). Keys only via TVPILOT_API_KEY: never write them into the repo.
 
 ## Next steps
-1. Tool contract as JSON Schema in `protocol/` (decision A9).
+1. Done: tool contract in `protocol/` (decision A9).
 2. TV daemon in `apps/tv-daemon/`: Java Android app, MCP server over Streamable HTTP on the LAN,
    built with `build.sh` (decisions A5-A7, A19), with the safety floor (A21) and `tv_guide` (A23). Build only; ask the user before installing it on the TV.
 3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:
