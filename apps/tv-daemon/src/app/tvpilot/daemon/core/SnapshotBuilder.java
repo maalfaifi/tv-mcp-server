@@ -45,8 +45,8 @@ public final class SnapshotBuilder {
         /** Whether screenshots / key injection work in this build: hints only suggest what is available. */
         public boolean screenshots;
         public boolean keys;
-        /** A screenshot was requested with this snapshot: record "unavailable" (no capture path yet). */
-        public boolean screenshotRequested;
+        /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */
+        public String captureStatus;
     }
 
     // --------------------------------------------------------------------------------------- internals
@@ -132,7 +132,7 @@ public final class SnapshotBuilder {
         // 2. Epoch.
         String activity = pkg.equals(screen.eventPackage) ? screen.eventActivity : null;
         RefRegistry.Entered epoch = registry.enter(pkg, activity, fg == null ? null : fg.title);
-        if (opt.screenshotRequested) registry.capture("unavailable");
+        if (opt.captureStatus != null) registry.capture(opt.captureStatus);
 
         // 3. Elements, containers and texts.
         for (Win win : wins) {

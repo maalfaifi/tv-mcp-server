@@ -63,6 +63,13 @@ public final class ContractDump {
             {"tv_key.long-press", "tv_key", "{\"key\":\"CENTER\",\"long_press\":true}"},
             {"tv_key.power", "tv_key", "{\"key\":\"POWER\"}"},
             {"tv_key.long-press-times", "tv_key", "{\"key\":\"CENTER\",\"long_press\":true,\"times\":3}"},
+            {"tv_screenshot.launcher", "tv_screenshot", "{}"},
+            {"tv_screenshot.png", "tv_screenshot", "{\"format\":\"png\",\"max_side\":640}"},
+            {"tv_key.down-screenshot", "tv_key", "{\"key\":\"DOWN\",\"screenshot\":true}"},
+            {"tv_launch.netflix-again", "tv_launch", "{\"app\":\"com.netflix.ninja\"}"},
+            {"tv_screenshot.netflix", "tv_screenshot", "{}"},
+            {"tv_launch.tvplus-again", "tv_launch", "{\"app\":\"Xiaomi TV+\"}"},
+            {"tv_screenshot.tvplus", "tv_screenshot", "{}"},
         };
         for (String[] c : calls) {
             dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
@@ -71,6 +78,8 @@ public final class ContractDump {
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         dump(handler, out, "call.tv_key.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_key\",\"arguments\":{\"key\":\"UP\"}}}");
+        dump(handler, out, "call.tv_screenshot.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":"
+                + "\"tools/call\",\"params\":{\"name\":\"tv_screenshot\",\"arguments\":{}}}");
         tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "connected");
         tv.adb.failure = new app.tvpilot.daemon.core.adb.AdbException("timed out", true, true);
         dump(handler, out, "call.tv_key.timeout", "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\","

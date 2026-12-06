@@ -18,7 +18,7 @@ import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
 IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
-               "tv_home", "tv_wait_for", "tv_key"}
+               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
 EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
@@ -36,6 +36,9 @@ SCENARIOS = {
     "tv_home.before-keys": None, "tv_key.down": None, "tv_key.right-x2": None, "tv_key.long-press": None,
     "tv_key.power": "bad-args", "tv_key.long-press-times": "bad-args", "tv_key.waiting-for-user": "permission-missing",
     "tv_key.timeout": "timeout",
+    "tv_screenshot.launcher": None, "tv_screenshot.png": None, "tv_key.down-screenshot": None,
+    "tv_launch.netflix-again": None, "tv_screenshot.netflix": "capture-blocked", "tv_launch.tvplus-again": None,
+    "tv_screenshot.tvplus": None, "tv_screenshot.waiting-for-user": "permission-missing",
 }
 # Errors raised after a key may have been sent.
 COMMITTED = {"tv_key.timeout"}
@@ -117,7 +120,11 @@ class DaemonResponses(unittest.TestCase):
         conf = self.response("call.tv_open_link.needs-confirmation")["structuredContent"]["error"]["details"]["confirmation"]
         self.assertEqual(conf["category"], "settings")
         shot = self.response("call.tv_snapshot.screenshot")["structuredContent"]
-        self.assertEqual(shot["capture"]["status"], "unavailable")
+        self.assertEqual(shot["capture"]["status"], "ok")
+        self.assertEqual(self.response("call.tv_launch.netflix")["structuredContent"]["capture"]["status"], "blocked")
+        self.assertEqual(self.response("call.tv_screenshot.tvplus")["structuredContent"]["capture"]["status"], "black")
+        self.assertEqual(len(self.response("call.tv_screenshot.launcher")["content"]), 2)
+        self.assertEqual(len(self.response("call.tv_key.down-screenshot")["content"]), 2)
         self.assertEqual(self.response("call.tv_key.right-x2")["structuredContent"]["change"]["action"], "Pressed RIGHT x2")
         self.assertEqual(self.response("call.tv_key.waiting-for-user")["structuredContent"]["error"]["details"],
                          {"permission": "local_adb"})

@@ -11,6 +11,8 @@ public final class ToolResult {
     public final String text;
     public final Map<String, Object> structured;
     public final boolean isError;
+    /** MCP image content blocks that follow the text block (screenshots; never in structuredContent). */
+    private final java.util.List<Map<String, Object>> images = new java.util.ArrayList<>();
 
     private ToolResult(String text, Map<String, Object> structured, boolean isError) {
         this.text = text;
@@ -36,10 +38,21 @@ public final class ToolResult {
         return new ToolResult(message, Json.obj("error", error), true);
     }
 
+    /** Attaches an image after the text block. */
+    public ToolResult withImage(String mimeType, byte[] data) {
+        images.add(Json.obj("type", "image", "data", java.util.Base64.getEncoder().encodeToString(data),
+                "mimeType", mimeType));
+        return this;
+    }
+
+    public int imageCount() {
+        return images.size();
+    }
+
     public Map<String, Object> toJson() {
-        Map<String, Object> out = Json.obj(
-                "content", Json.arr(Json.obj("type", "text", "text", text)),
-                "structuredContent", structured);
+        java.util.List<Object> content = Json.arr(Json.obj("type", "text", "text", text));
+        content.addAll(images);
+        Map<String, Object> out = Json.obj("content", content, "structuredContent", structured);
         if (isError) out.put("isError", true);
         return out;
     }

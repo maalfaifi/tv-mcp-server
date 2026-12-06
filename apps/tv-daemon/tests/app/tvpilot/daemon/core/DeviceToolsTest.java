@@ -48,6 +48,7 @@ public class DeviceToolsTest {
     }
 
     public void testSnapshotScreenshotIsUnavailableNotAnError() {
+        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         Map<String, Object> r = call("tv_snapshot", "{\"screenshot\":true}");
         T.check(!r.containsKey("isError"), "not an error");
         T.eq("unavailable", map(sc(r).get("capture")).get("status"));
@@ -137,8 +138,8 @@ public class DeviceToolsTest {
         Map<String, Object> c = map(sc(home).get("change"));
         T.eq(true, c.get("epoch_changed"));
         T.eq(true, c.get("settled"));
-        T.eq("unavailable", map(sc(home).get("capture")).get("status"));
-        T.eq("unavailable", map(map(sc(home).get("snapshot")).get("perception")).get("capture"));
+        T.eq("ok", map(sc(home).get("capture")).get("status"));
+        T.eq("ok", map(map(sc(home).get("snapshot")).get("perception")).get("capture"));
         // HOME on the home screen: same epoch, no snapshot attached.
         Map<String, Object> again = call("tv_home", "{}");
         T.eq(false, map(sc(again).get("change")).get("epoch_changed"));

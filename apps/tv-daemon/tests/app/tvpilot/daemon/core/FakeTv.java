@@ -35,6 +35,16 @@ final class FakeTv implements Device {
     boolean accessibility = true;
     /** The daemon's local ADB link on this fake TV. */
     final FakeLocalAdb adb = new FakeLocalAdb();
+    final FakeCodec codec = new FakeCodec();
+
+    {
+        // Screen captures: Netflix is a secure window (no data), Xiaomi TV+ plays live video (black).
+        adb.output = service -> {
+            if (!service.startsWith("exec:screencap")) return new byte[0];
+            if ("netflix".equals(this.current)) return new byte[0];
+            return FakeCodec.raw(192, 108, this.current.startsWith("tvplus"));
+        };
+    }
     long now = 1_000_000;
     long lastChange = now;
     final Deque<String> stack = new ArrayDeque<>();

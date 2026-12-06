@@ -1,5 +1,6 @@
 package app.tvpilot.daemon.core;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -53,6 +54,8 @@ public final class TvState {
     public final Device device;
     /** The daemon's own ADB link (keys, screenshots), or null in builds without one. */
     public final LocalAdb adb;
+    /** Screenshots over that link, or null in builds without one. */
+    public final ScreenCapture capture;
     public final RefRegistry registry = new RefRegistry();
     private final AtomicBoolean busy = new AtomicBoolean();
     /**
@@ -74,8 +77,30 @@ public final class TvState {
     }
 
     public TvState(Device device, LocalAdb adb) {
+        this(device, adb, null);
+    }
+
+    public TvState(Device device, LocalAdb adb, ScreenCapture capture) {
         this.device = device;
         this.adb = adb;
+        this.capture = capture;
+        this.screenshots = capture != null;
+    }
+
+    /** A screenshot now; unavailable (never an exception) when there is no capture path or it failed. */
+    public ScreenCapture.Shot shoot(int maxSide, boolean png) {
+        if (capture == null) return ScreenCapture.Shot.unavailable();
+        try {
+            return capture.take(maxSide, png);
+        } catch (IOException e) {
+            return ScreenCapture.Shot.unavailable();
+        }
+    }
+
+    /** Puts capture into structured content and the image (status ok) into the result. */
+    static ToolResult attach(ToolResult r, ScreenCapture.Shot shot) {
+        if (shot != null && "ok".equals(shot.status)) r.withImage(shot.mimeType, shot.data);
+        return r;
     }
 
     /** The local ADB status, or unavailable when this build has no link. Never blocks. */
@@ -134,16 +159,16 @@ public final class TvState {
     }
 
     /** A full snapshot now; permission-missing when the service is off. */
-    public Snapshot snapshot(String region, int maxElements, boolean screenshot) throws Failure {
+    public Snapshot snapshot(String region, int maxElements, String captureStatus) throws Failure {
         UiScreen screen = device.capture();
         if (screen == null) throw new Failure(permissionMissing());
         SnapshotBuilder.Options o = options(region, maxElements);
-        o.screenshotRequested = screenshot;
+        o.captureStatus = captureStatus;
         return SnapshotBuilder.build(screen, registry, o);
     }
 
     public Snapshot snapshot() throws Failure {
-        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, false);
+        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null);
     }
 
     /** Waits for the policy; true if it settled before its deadline. */
@@ -260,9 +285,11 @@ public final class TvState {
             if (!done) return notDone.get();
             boolean settled = settle(settle, started, before.packageName);
             long elapsed = device.uptimeMs() - started;
+            // The screenshot is taken first, so the after-snapshot records its status for the right epoch.
+            ScreenCapture.Shot shot = screenshot ? shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
             Snapshot after;
             try {
-                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, screenshot);
+                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status);
             } catch (Failure f) {
                 return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
                         + "look before retrying.", false, true);
@@ -270,17 +297,17 @@ public final class TvState {
             Map<String, Object> change = ChangeSummary.diff(action, before, after, elapsed, settled);
             Map<String, Object> sc = Json.obj("change", change);
             if (after.epochId != before.epochId) sc.put("snapshot", after.json);
-            Map<String, Object> capture = screenshot ? unavailableCapture() : null;
+            Map<String, Object> capture = shot == null ? null : shot.json();
             if (capture != null) sc.put("capture", capture);
             if (extra != null) extra.add(sc);
-            return ToolResult.ok(Render.change(change, after, capture), sc);
+            return attach(ToolResult.ok(Render.change(change, after, capture), sc), shot);
         } finally {
             busy.set(false);
         }
     }
 
-    /** Screenshots arrive in a later stage: requesting one is answered with this, not an error. */
+    /** Capture metadata when no screenshot could be taken (no link, or it failed): not an error. */
     public static Map<String, Object> unavailableCapture() {
-        return Json.obj("status", "unavailable", "mime_type", null, "width", null, "height", null);
+        return ScreenCapture.Shot.unavailable().json();
     }
 }

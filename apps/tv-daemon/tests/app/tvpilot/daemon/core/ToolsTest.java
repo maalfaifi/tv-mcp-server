@@ -41,7 +41,7 @@ public class ToolsTest {
     }
 
     static final String WORKING = "tv_back, tv_guide, tv_home, tv_info, tv_key, tv_launch, tv_list_apps, tv_open_link, "
-            + "tv_snapshot, tv_wait_for";
+            + "tv_screenshot, tv_snapshot, tv_wait_for";
 
     public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("tv_info", "{}");
@@ -49,7 +49,7 @@ public class ToolsTest {
         Map<String, Object> sc = map(r.get("structuredContent"));
         T.eq("0.1.0", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
-        T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
+        T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":false,\"screenshot\":true,\"events\":false}",
                 Json.write(sc.get("capabilities")));
         T.eq("com.google.android.tvlauncher", map(sc.get("app")).get("package"));
         T.eq(".MainActivity", map(sc.get("app")).get("activity"));
@@ -116,7 +116,7 @@ public class ToolsTest {
             T.contains((String) err.get("message"), "tools that work: " + WORKING);
             unsupported++;
         }
-        T.eq(6, unsupported);
+        T.eq(5, unsupported);
     }
 
     public void testClipCountsCodePoints() {

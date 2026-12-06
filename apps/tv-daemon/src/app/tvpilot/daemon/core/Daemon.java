@@ -7,12 +7,16 @@ public final class Daemon {
     private Daemon() {}
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
-        return tools(bundle, info, device, null);
+        return tools(bundle, info, device, null, null);
     }
 
-    /** adb: the daemon's local ADB link, or null for a build without key injection and screenshots. */
-    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, LocalAdb adb) {
-        TvState tv = new TvState(device, adb);
+    /**
+     * adb: the daemon's local ADB link, or null for a build without key injection and screenshots. codec:
+     * the platform image encoder for screenshots (needs adb), or null.
+     */
+    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, LocalAdb adb,
+            ScreenCapture.Codec codec) {
+        TvState tv = new TvState(device, adb, adb != null && codec != null ? new ScreenCapture(adb, codec) : null);
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("tv_guide", new GuideTool(bundle));
         registry.implement("tv_info", new InfoTool(bundle, registry, info, tv));
@@ -27,15 +31,16 @@ public final class Daemon {
             tv.keys = true;
             registry.implement("tv_key", new KeyTool(tv, new KeyTool.InputCommand(adb)));
         }
+        if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
         return registry;
     }
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device, Log log) {
-        return mcpServer(bundle, daemonVersion, info, device, null, log);
+        return mcpServer(bundle, daemonVersion, info, device, null, null, log);
     }
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device,
-            LocalAdb adb, Log log) {
-        return new McpServer(bundle, daemonVersion, tools(bundle, info, device, adb), log);
+            LocalAdb adb, ScreenCapture.Codec codec, Log log) {
+        return new McpServer(bundle, daemonVersion, tools(bundle, info, device, adb, codec), log);
     }
 }

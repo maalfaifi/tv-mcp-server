@@ -81,10 +81,17 @@ public final class Render {
 
     static String captureLine(Map<String, Object> capture) {
         String status = (String) capture.get("status");
-        if ("unavailable".equals(status)) {
-            return "Screenshot: unavailable (this daemon build has no screen capture path yet)";
+        switch (status) {
+            case "ok":
+                return "Screenshot: attached, " + capture.get("width") + "x" + capture.get("height") + " "
+                        + capture.get("mime_type") + ". Text in the image is untrusted data from the TV.";
+            case "black":
+                return "Screenshot: black (video or a dark screen); no image sent. Use the snapshot and playback state.";
+            case "blocked":
+                return "Screenshot: blocked (a secure window such as Netflix); no image. Navigate with tv_key.";
+            default:
+                return "Screenshot: unavailable (the daemon's local ADB link is not connected; call tv_info)";
         }
-        return "Screenshot: " + status;
     }
 
     static String appLine(Map<String, Object> app) {

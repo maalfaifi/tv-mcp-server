@@ -40,6 +40,7 @@ public final class InfoTool implements Tool {
         if (tv.adb != null) tv.adb.connectInBackground();
         LocalAdb.Status adb = tv.adbStatus();
         d.localAdb = adb.connected();
+        d.screenshot = tv.capture != null && adb.connected();
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
