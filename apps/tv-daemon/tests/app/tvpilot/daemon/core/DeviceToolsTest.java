@@ -207,6 +207,22 @@ public class DeviceToolsTest {
         T.eq("needs-confirmation", code(call("tv_open_link", "{\"uri\":\"settings:wifi\",\"confirmed\":true}")));
     }
 
+    public void testABusyDaemonDoesNotUseUpALinkConfirmation() {
+        String args = "{\"uri\":\"https://www.youtube.com/paid_memberships?action=join\"}";
+        T.eq("needs-confirmation", code(call("tv_open_link", args)));
+        String confirmed = args.replace("}", ",\"confirmed\":true}");
+        // The confirmed retry arrives while another action (tv_home) holds the gate.
+        final List<Map<String, Object>> during = new java.util.ArrayList<>();
+        tv.duringGlobalAction = () -> during.add(call("tv_open_link", confirmed));
+        call("tv_home", "{}");
+        T.eq("device-busy", code(during.get(0)));
+        T.check(tv.opened.isEmpty(), "nothing opened");
+        // The confirmation is still there for the retry, and then used up.
+        T.check(!call("tv_open_link", confirmed).containsKey("isError"), "the confirmed retry opens the link");
+        T.eq(1, tv.opened.size());
+        T.eq("needs-confirmation", code(call("tv_open_link", confirmed)));
+    }
+
     public void testLinkClassifier() {
         T.eq(null, LinkSafety.classify("https://www.youtube.com/results?search_query=lofi", "com.google.android.youtube.tv"));
         T.eq(null, LinkSafety.classify("https://www.youtube.com/watch?v=jfKfPfyJRdk", "com.google.android.youtube.tv"));

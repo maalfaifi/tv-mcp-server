@@ -110,7 +110,11 @@ final class FakeTv implements Device {
         return pkg != null && !pkg.equals(handler) ? null : handler;
     }
 
-    @Override public void openLink(String uri, String handler) { show(SCREEN_OF.get(handler)); }
+    @Override
+    public void openLink(String uri, String handler) {
+        opened.add(uri);
+        show(SCREEN_OF.get(handler));
+    }
 
     /** Node actions performed: "focus|click windowId nodeId". The recorded screens never change on them. */
     final java.util.List<String> nodeActions = new java.util.ArrayList<>();
@@ -121,8 +125,16 @@ final class FakeTv implements Device {
         return false; // like Google TV, which ignores ACTION_FOCUS on its cards
     }
 
+    /** Runs inside the next global action (while that action holds the one-action gate), then clears. */
+    Runnable duringGlobalAction;
+    /** Links opened. */
+    final java.util.List<String> opened = new java.util.ArrayList<>();
+
     @Override
     public boolean globalAction(String which) {
+        Runnable during = duringGlobalAction;
+        duringGlobalAction = null;
+        if (during != null) during.run();
         if ("home".equals(which)) {
             show("launcher");
         } else if (!stack.isEmpty()) {

@@ -37,18 +37,18 @@ public final class LinkTool implements Tool {
                     ? "No app on the TV opens this link. Check the URI, or call tv_list_apps and tv_launch instead."
                     : "That package does not open this link (or is not installed). Try without package.");
         }
-        LinkSafety.Flag flag = LinkSafety.classify(uri, handler);
-        String key = "tv_open_link|" + uri + "\n" + (pkg == null ? "" : pkg);
-        long now = tv.device.uptimeMs();
-        if (flag != null && !(confirmed && tv.confirmations.take(key, now) != null)) {
-            long epoch;
-            synchronized (tv.registry) {
-                epoch = Math.max(1, tv.registry.epochId());
-            }
+        final LinkSafety.Flag flag = LinkSafety.classify(uri, handler);
+        final String key = "tv_open_link|" + uri + "\n" + (pkg == null ? "" : pkg);
+        // Inside the one-action gate: a confirmation is consumed only by the call that goes on to open the link
+        // (a device-busy refusal leaves it for the retry).
+        TvState.Check gate = flag == null ? null : run -> {
+            long now = tv.device.uptimeMs();
+            if (confirmed && tv.confirmations.take(key, now) != null) return null;
+            long epoch = Math.max(1, run.before.epochId);
             tv.confirmations.issue(key, new Confirmations.Pending(epoch, 0, uri, handler, now));
             return needsConfirmation(flag, handler, epoch);
-        }
-        return tv.action("Opened link in " + handler, () -> {
+        };
+        return tv.action(new TvState.Run("Opened link in " + handler), gate, run -> {
             tv.device.openLink(uri, handler);
             return true;
         }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover(), screenshot, null,
