@@ -67,8 +67,8 @@ public final class LinkTool implements Tool {
         return tv.action(new TvState.Run("Opened link in " + handler), gate, run -> {
             tv.device.openLink(uri, handler);
             return true;
-        }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover(), screenshot, null,
-                sc -> sc.put("handled_by", InfoTool.clip(handler, 200)));
+        }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),
+                screenshot, null, sc -> sc.put("handled_by", InfoTool.clip(handler, 200)));
     }
 
     static String describe(String category) {

@@ -41,6 +41,8 @@ public final class TvState {
         boolean handover;
         /** Read playback afresh for the after-state (media actions). */
         boolean freshPlayback;
+        /** On an opaque or tree-less screen, also wait for the pixels to stop changing ({@link ScreenStill}). */
+        boolean watchScreen;
 
         public Settle(long quietMs, long maxMs, String untilPackage) {
             this.quietMs = quietMs;
@@ -57,9 +59,17 @@ public final class TvState {
             freshPlayback = true;
             return this;
         }
+
+        public Settle watchScreen() {
+            watchScreen = true;
+            return this;
+        }
     }
 
     static final long POLL_MS = 50;
+    /** Still-screen quiet window, and how long an action's settle may watch the screen after the tree settled. */
+    static final long STILL_QUIET_MS = 600;
+    static final long STILL_MAX_MS = 6000;
     static final long TOP_CHECK_MS = 300;
     static final String ACCESSIBILITY_OFF = "The TVPilot accessibility service is off, so the daemon cannot read "
             + "the screen or act. Tell the user to enable it on the TV: Settings > Device Preferences > "
@@ -273,6 +283,29 @@ public final class TvState {
     }
 
     /**
+     * True when settling must watch the pixels: the tree cannot show change (opaque or none), screenshots are
+     * possible now, and no media is playing (video never stops moving).
+     */
+    public boolean needsSight(Snapshot s) {
+        if (capture == null || adb == null || !adb.status().connected()) return false;
+        if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
+        Map<String, Object> p = s.playback != null ? s.playback
+                : playback == null ? null : playback.get(PLAYBACK_TTL_MS);
+        return p == null || !"playing".equals(p.get("state"));
+    }
+
+    /** Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline) or BLIND. */
+    public String stillScreen(long deadline) throws InterruptedException {
+        return ScreenStill.await(() -> {
+            try {
+                return capture.signature();
+            } catch (IOException e) {
+                return null;
+            }
+        }, device, STILL_QUIET_MS, deadline);
+    }
+
+    /**
      * Foreground package: what activity events said, else (no event seen since the service connected) the
      * top-most app window covering at least half the screen; null if unknown.
      */
@@ -376,6 +409,7 @@ public final class TvState {
             }
             if (!done) return notDone.get();
             boolean settled = settle(settle, started, before.packageName);
+            if (settled && settle.watchScreen) settled = settledOnScreen();
             long elapsed = device.uptimeMs() - started;
             // The screenshot is taken first, so the after-snapshot records its status for the right epoch.
             ScreenCapture.Shot shot = screenshot ? shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
@@ -397,6 +431,16 @@ public final class TvState {
         } finally {
             busy.set(false);
         }
+    }
+
+    /** After the tree settled: on a screen the tree cannot describe, false while the pixels keep changing. */
+    private boolean settledOnScreen() throws InterruptedException {
+        UiScreen screen = device.capture();
+        if (screen == null) return true; // the after-snapshot reports it
+        // A throwaway registry: this look must not take the new epoch from the after-snapshot.
+        Snapshot s = SnapshotBuilder.build(screen, new RefRegistry(), options("all", InfoTool.MAX_ELEMENTS_DEFAULT));
+        if (!needsSight(s)) return true;
+        return !ScreenStill.MOVING.equals(stillScreen(device.uptimeMs() + STILL_MAX_MS));
     }
 
     /** A committed error with the change summary of what the action did (ErrorResult.change). */

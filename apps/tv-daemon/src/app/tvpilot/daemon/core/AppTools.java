@@ -98,7 +98,7 @@ public final class AppTools {
             }
             final String target = pkg;
             return tv.action("Launched " + target, () -> tv.device.launch(target),
-                    new TvState.Settle(LAUNCH_QUIET_MS, LAUNCH_MAX_MS, target).acceptHandover(), screenshot,
+                    new TvState.Settle(LAUNCH_QUIET_MS, LAUNCH_MAX_MS, target).acceptHandover().watchScreen(), screenshot,
                     () -> ToolResult.error(ErrorCode.APP_NOT_INSTALLED, "That app has no launcher activity, so it "
                             + "cannot be opened with tv_launch. Call tv_list_apps for apps that can."),
                     sc -> sc.put("package", target));

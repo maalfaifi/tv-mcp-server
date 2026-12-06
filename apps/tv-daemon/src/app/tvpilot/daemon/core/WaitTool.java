@@ -4,7 +4,8 @@ import java.util.Arrays;
 import java.util.Map;
 
 /**
- * tv_wait_for: settled, app, text, text_gone, ime_shown, ime_hidden, playing, paused. Playback is read afresh on
+ * tv_wait_for: settled (no accessibility events for a quiet window; on opaque or tree-less screens also a still
+ * screen, see {@link ScreenStill}), app, text, text_gone, ime_shown, ime_hidden, playing, paused. Playback is read afresh on
  * every poll (dumpsys over the local ADB link); without the link playing/paused are action-unsupported.
  * Read-only: it never takes the action gate.
  */
@@ -56,6 +57,12 @@ public final class WaitTool implements Tool {
             switch (condition) {
                 case "settled":
                     met = t - Math.max(tv.device.lastChangeMs(), start) >= SETTLED_QUIET_MS;
+                    // An opaque app can load for seconds without one accessibility event: watch the pixels.
+                    if (met && tv.needsSight(now) && ScreenStill.MOVING.equals(tv.stillScreen(deadline))) {
+                        return ToolResult.error(ErrorCode.TIMEOUT, "The screen was still changing after " + timeoutS
+                                + " s (an animation, a video or a slow load). Request a screenshot to see it, then "
+                                + "decide whether to wait again.");
+                    }
                     break;
                 case "app":
                     met = value.equals(tv.device.foregroundPackage()) || value.equals(now.packageName);
