@@ -25,7 +25,8 @@ TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract 
 | Playback (stage 4) | `core/MediaDump` parses `dumpsys media_session` (owner declined the notification listener) run over the local ADB link (~40 ms on the TV): picked session, state, title/subtitle (MediaDescription split from the right), position extrapolated with `elapsedRealtime`, actions; `duration_ms` is always null (the dump has none). `core/PlaybackSource` caches a reading 1 s for snapshots; media actions and playback waits read afresh; the navigator's intermediate looks skip it. `ChangeSummary.playback_changed` compares state/package/title/subtitle. Titles render only inside the wrapper |
 | `tv_media` (stage 4) | With a session: transport controls through the KeyServer helper (`media <pkg> <cmd> <ms>`: a `MediaController` built in the shell user's context, like the `media` command), `via: session`, seeking included; without a session or helper: media keys, `via: key`; seek without a seeking session → `action-unsupported`. Polls playback up to 1.5 s until play/pause/stop shows |
 | `tv_volume` (stage 4) | `core/AudioDump` parses the music stream from `dumpsys audio` (level scaled 0-100, muted, fixed-volume outputs). up/down/mute/unmute are volume keys through the helper (the TV shows its bar; mute/unmute only press when the state needs it); set is `media volume --stream 3 --set` |
-| `tv_wait_for` | All conditions, `playing`/`paused` from fresh playback readings (`action-unsupported` without the local ADB link) |
+| `tv_wait_for` | All conditions, `playing`/`paused` from fresh playback readings (`action-unsupported` without the local ADB link). `settled`: no accessibility events for 500 ms; when the tree is opaque or none, the local ADB link is up and no session with transport actions plays, also a still screen (`core/ScreenStill`, below), else `timeout` |
+| Still screen | `core/ScreenStill` over `ScreenCapture.signature()` (raw screencap reduced to a 64x36 mean-luma grid, no encoding). Settled when two grabs match over 600 ms (2.5 s on a sparse screen: loading pages are a spinner or splash on blank), or a small region (<= 20% of the cells) loops for 3 s on a page with content (a live preview on the focused card). Used by `tv_wait_for settled` and, for up to 6 s after the tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). Tree screens (launcher, Settings) take no screenshot. Needs the link connected (`tv_info` connects it) |
 | mDNS (stage 4) | `android/Discovery`: NsdManager registers `_tvpilot._tcp` on 8765 with instance = device name and TXT `cv`, `name`, `model`, `id`, `path=/mcp`, `auth=bearer` |
 | `tv_info` | `ime` and `media_session` are true when the build has them and the local ADB link is up (both work over it) |
 | Not done | Events (contract 0.2), token regeneration on the TV, `notifications/cancelled` |
@@ -61,6 +62,16 @@ DOWN + CENTER on a result, `tv_wait_for playing` met in 0.36 s (1.0 s wall); `tv
 the media session 0.85-0.87 s each (state confirmed in the result); `tv_wait_for paused` 0.42 s. `tv_snapshot`
 with playback 0.25-0.4 s wall. `tv_volume` up 0.94 s, down 0.68 s, set 1.28 s. That search field rotates its hint
 (the label), so its ref changes every few seconds: type into the focused field without a ref there.
+
+Measured over HTTP from the Mac (still-screen settle, on the MiTV, YouTube deep link to the lofi search; times
+from the call, results judged from frames the TV captured itself every ~0.5 s): before, `tv_open_link` settled
+after 1.1 s and `tv_wait_for settled` was met at 1.9 s while the spinner showed until 2.6 s and the results until
+3.7 s. Now, warm: spinner until 3.5 s, results complete at 4.5 s, `tv_open_link` returns settled at 6.6 s (5.6-7.7 s
+in runs without the frame capture); a following `tv_wait_for settled` 2.0-3.4 s (two grabs). Cold (YouTube
+force-stopped): results complete at 12.4 s, `tv_open_link` returns `settled: false` at 9.5 s (6 s watch cap),
+`tv_wait_for settled` met at 12.8 s. A grab costs ~1-1.4 s while YouTube loads (the 8 MB frame through adbd).
+Launcher unchanged: `tv_home` 0.67-0.72 s in the daemon, `tv_wait_for settled` 0.5-0.73 s, no screenshot.
+Known limit: a thumbnail that stalls for over a grab interval on an otherwise drawn page can pass as still.
 
 Debug knob: `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es nav_skip accessibility`
 (or `accessibility,predicted`) makes the navigator skip rungs; `--es nav_skip none` resets.
