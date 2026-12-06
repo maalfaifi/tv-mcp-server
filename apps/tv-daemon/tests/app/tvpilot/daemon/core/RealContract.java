@@ -13,7 +13,7 @@ final class RealContract {
         return Bundle.parse(Files.readAllBytes(new File(path).toPath()));
     }
 
-    /** A fake MiTV like the one on the owner's network, with stage-1 capabilities (all off). */
+    /** A fake MiTV like the one on the owner's network, (capabilities other than accessibility are off). */
     static DeviceInfo mitv() {
         DeviceInfo d = new DeviceInfo();
         d.id = "5f0c9a1e-7b2d-4c1a-9e8f-2d6b3a4c5e70";
@@ -30,7 +30,12 @@ final class RealContract {
         return d;
     }
 
+    /** The real contract over a fake TV built from the recorded fixtures. */
+    static McpServer server(FakeTv tv) throws Exception {
+        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, tv, Log.NONE);
+    }
+
     static McpServer server() throws Exception {
-        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, Log.NONE);
+        return server(new FakeTv());
     }
 }

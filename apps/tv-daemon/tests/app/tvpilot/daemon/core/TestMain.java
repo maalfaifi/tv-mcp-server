@@ -20,6 +20,7 @@ public final class TestMain {
             ToolsTest.class,
             UiJsonTest.class,
             SnapshotTest.class,
+            DeviceToolsTest.class,
             RealDumpsTest.class,
     };
 

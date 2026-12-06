@@ -100,7 +100,7 @@ public final class DaemonService extends Service {
             BearerAuth auth = new BearerAuth(() -> token);
             final String version = versionName();
             final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
-            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, log);
+            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);

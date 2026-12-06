@@ -4,9 +4,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * tv_info: device, contract version, capabilities and limits. Capabilities report honestly what this build
- * can do; with no accessibility service there is no foreground-app tracking yet, so {@code app.package} is
- * {@code ""} and {@code epoch} is the initial epoch 1.
+ * tv_info: device, contract version, capabilities and limits. Capabilities report honestly what works right
+ * now; without the accessibility service the epoch and app are only what events last said (or 1 and "").
  */
 public final class InfoTool implements Tool {
     // Limits fixed by the contract (protocol/README.md sections 6.7 and 12).
@@ -21,17 +20,41 @@ public final class InfoTool implements Tool {
     private final Bundle bundle;
     private final ToolRegistry registry;
     private final Supplier<DeviceInfo> device;
+    private final TvState tv;
 
-    public InfoTool(Bundle bundle, ToolRegistry registry, Supplier<DeviceInfo> device) {
+    public InfoTool(Bundle bundle, ToolRegistry registry, Supplier<DeviceInfo> device, TvState tv) {
         this.bundle = bundle;
         this.registry = registry;
         this.device = device;
+        this.tv = tv;
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public ToolResult call(Map<String, Object> arguments) {
         if (!arguments.isEmpty()) return ToolResult.error(ErrorCode.BAD_ARGS, "tv_info takes no arguments; call it with {}.");
         DeviceInfo d = device.get();
+        d.accessibility = tv.device.accessibility();
+        // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
+        long epoch = INITIAL_EPOCH;
+        Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
+        Snapshot now = null;
+        if (d.accessibility) {
+            try {
+                now = tv.snapshot();
+                epoch = now.epochId;
+                app = (Map<String, Object>) now.json.get("app");
+            } catch (TvState.Failure f) {
+                d.accessibility = false;
+            }
+        }
+        if (now == null) {
+            String fg = tv.device.foregroundPackage();
+            if (fg != null) app.put("package", clip(fg, 200));
+            synchronized (tv.registry) {
+                epoch = Math.max(INITIAL_EPOCH, tv.registry.epochId());
+            }
+        }
         Map<String, Object> structured = Json.obj(
                 "contract_version", bundle.contractVersion,
                 "mcp_protocol_versions", McpServer.PROTOCOL_VERSIONS,
@@ -60,13 +83,14 @@ public final class InfoTool implements Tool {
                         "wait_timeout_max_s", WAIT_TIMEOUT_MAX_S,
                         "type_text_max_chars", TYPE_TEXT_MAX_CHARS,
                         "screenshot_max_side", SCREENSHOT_MAX_SIDE),
-                "epoch", INITIAL_EPOCH,
-                "app", Json.obj("package", "", "activity", null, "label", null));
-        return ToolResult.ok(text(d), structured);
+                "epoch", epoch,
+                "app", app);
+        return ToolResult.ok(text(d, now), structured);
     }
 
     /** Daemon-authored only: the user-set device name (untrusted) is deliberately left out. */
-    private String text(DeviceInfo d) {
+    @SuppressWarnings("unchecked")
+    private String text(DeviceInfo d, Snapshot now) {
         StringBuilder sb = new StringBuilder();
         sb.append("TVPilot daemon ").append(d.daemonVersion).append(", contract ").append(bundle.contractVersion)
                 .append(". ").append(d.manufacturer).append(' ').append(d.model).append(", Android ")
@@ -81,7 +105,13 @@ public final class InfoTool implements Tool {
         sb.append("Tools that work in this daemon build: ")
                 .append(String.join(", ", registry.implementedNames()))
                 .append(". Every other tool returns action-unsupported until the daemon on the TV is updated.\n");
-        sb.append("Foreground app: unknown (needs the accessibility service, not implemented yet).");
+        if (now != null) {
+            sb.append("Foreground app: ").append(Render.appLine((Map<String, Object>) now.json.get("app")))
+                    .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree).append(").");
+        } else {
+            sb.append("Foreground app: unknown. The TVPilot accessibility service is off: tell the user to enable it "
+                    + "on the TV (Settings > Device Preferences > Accessibility > TVPilot).");
+        }
         return sb.toString();
     }
 

@@ -40,18 +40,36 @@ public class ToolsTest {
         T.eq("0.1.0", map(r.get("structuredContent")).get("contract_version"));
     }
 
-    public void testInfoReportsStageOneHonestly() {
+    static final String WORKING = "tv_back, tv_guide, tv_home, tv_info, tv_launch, tv_list_apps, tv_open_link, "
+            + "tv_snapshot, tv_wait_for";
+
+    public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("tv_info", "{}");
         T.check(!r.containsKey("isError"), "success");
         Map<String, Object> sc = map(r.get("structuredContent"));
         T.eq("0.1.0", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
-        T.eq("{\"accessibility\":false,\"local_adb\":false,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
+        T.eq("{\"accessibility\":true,\"local_adb\":false,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
                 Json.write(sc.get("capabilities")));
+        T.eq("com.google.android.tvlauncher", map(sc.get("app")).get("package"));
+        T.eq(".MainActivity", map(sc.get("app")).get("activity"));
+        T.eq(1L, ((Number) sc.get("epoch")).longValue());
         String t = text(r);
         T.contains(t, "Xiaomi MiTV-MOOQ0, Android 10 (SDK 29), 1920x1080");
-        T.contains(t, "Tools that work in this daemon build: tv_guide, tv_info.");
+        T.contains(t, "Tools that work in this daemon build: " + WORKING + ".");
+        T.contains(t, "Foreground app: com.google.android.tvlauncher/.MainActivity (epoch 1, tree good).");
         T.check(!t.contains("Living Room TV"), "the user-set (untrusted) device name stays out of the text");
+    }
+
+    public void testInfoWithAccessibilityOff() throws Exception {
+        FakeTv tv = new FakeTv();
+        tv.accessibility = false;
+        McpServer.Reply reply = RealContract.server(tv).handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":"
+                + "\"tools/call\",\"params\":{\"name\":\"tv_info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8));
+        Map<String, Object> sc = map(map(reply.body.get("result")).get("structuredContent"));
+        T.eq(false, map(sc.get("capabilities")).get("accessibility"));
+        T.eq("", map(sc.get("app")).get("package"));
+        T.eq(1L, ((Number) sc.get("epoch")).longValue());
     }
 
     public void testNoArgToolsRejectArguments() {
@@ -62,17 +80,17 @@ public class ToolsTest {
         }
     }
 
-    public void testEveryOtherToolIsUnsupported() {
+    public void testStageThreeToolsAreUnsupported() {
         int unsupported = 0;
         for (Map<String, Object> def : bundle.tools) {
             String name = (String) def.get("name");
-            if (name.equals("tv_guide") || name.equals("tv_info")) continue;
+            if (WORKING.contains(name)) continue;
             Map<String, Object> err = map(map(call(name, "{}").get("structuredContent")).get("error"));
             T.eq("action-unsupported", err.get("code"));
-            T.contains((String) err.get("message"), "tools that work: tv_guide, tv_info");
+            T.contains((String) err.get("message"), "tools that work: " + WORKING);
             unsupported++;
         }
-        T.eq(14, unsupported);
+        T.eq(7, unsupported);
     }
 
     public void testClipCountsCodePoints() {

@@ -1,0 +1,150 @@
+package app.tvpilot.daemon.android;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.net.Uri;
+import android.os.SystemClock;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import app.tvpilot.daemon.core.Device;
+import app.tvpilot.daemon.core.UiScreen;
+
+/**
+ * {@link Device} on the TV: the AccessibilityService for the tree, global actions and activity starts (an
+ * enabled accessibility service is exempt from Android 10's background activity-start limits), PackageManager
+ * for apps and links.
+ */
+final class AndroidDevice implements Device {
+    private final Context context;
+
+    AndroidDevice(Context context) {
+        this.context = context.getApplicationContext();
+    }
+
+    @Override
+    public boolean accessibility() {
+        return TvAccessibilityService.get() != null;
+    }
+
+    @Override
+    public UiScreen capture() {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        return s == null ? null : NodeCapture.capture(s);
+    }
+
+    @Override
+    public long uptimeMs() {
+        return SystemClock.uptimeMillis();
+    }
+
+    @Override
+    public long lastChangeMs() {
+        return TvAccessibilityService.EVENTS.lastChangeAtMs();
+    }
+
+    @Override
+    public String foregroundPackage() {
+        String[] fg = TvAccessibilityService.EVENTS.foreground();
+        return fg == null ? null : fg[0];
+    }
+
+    @Override
+    public void sleep(long ms) throws InterruptedException {
+        Thread.sleep(ms);
+    }
+
+    @Override
+    public List<App> launcherApps() {
+        PackageManager pm = context.getPackageManager();
+        Map<String, App> apps = new LinkedHashMap<>();
+        for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (ResolveInfo ri : pm.queryIntentActivities(i, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(context.getPackageName()) || apps.containsKey(pkg)) continue;
+                ApplicationInfo ai = ri.activityInfo.applicationInfo;
+                boolean system = (ai.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+                CharSequence label = ai.loadLabel(pm);
+                apps.put(pkg, new App(pkg, label == null ? pkg : label.toString(), system));
+            }
+        }
+        return new ArrayList<>(apps.values());
+    }
+
+    @Override
+    public String appLabel(String pkg) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            CharSequence l = pm.getApplicationInfo(pkg, 0).loadLabel(pm);
+            return l == null ? null : l.toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public String launcherPackage() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo ri = context.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        if (ri == null || ri.activityInfo == null || "android".equals(ri.activityInfo.packageName)) return null;
+        return ri.activityInfo.packageName;
+    }
+
+    @Override
+    public boolean launch(String pkg) {
+        PackageManager pm = context.getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        if (i == null) return false;
+        start(i);
+        return true;
+    }
+
+    @Override
+    public String resolveLink(String uri, String pkg) {
+        Intent i = view(uri, pkg);
+        PackageManager pm = context.getPackageManager();
+        ResolveInfo best = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
+        if (best != null && best.activityInfo != null && !"android".equals(best.activityInfo.packageName)) {
+            return best.activityInfo.packageName;
+        }
+        // No default (the resolver would ask): take the highest-priority handler instead of showing a chooser.
+        List<ResolveInfo> all = pm.queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY);
+        return all.isEmpty() ? null : all.get(0).activityInfo.packageName;
+    }
+
+    @Override
+    public void openLink(String uri, String handler) {
+        start(view(uri, handler));
+    }
+
+    @Override
+    public boolean globalAction(String which) {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        if (s == null) return false;
+        return s.performGlobalAction("home".equals(which) ? AccessibilityService.GLOBAL_ACTION_HOME
+                : AccessibilityService.GLOBAL_ACTION_BACK);
+    }
+
+    private static Intent view(String uri, String pkg) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+        i.addCategory(Intent.CATEGORY_BROWSABLE);
+        if (pkg != null) i.setPackage(pkg);
+        return i;
+    }
+
+    /** Starts from the accessibility service's context when connected (allowed from the background). */
+    private void start(Intent i) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        TvAccessibilityService s = TvAccessibilityService.get();
+        (s != null ? s : context).startActivity(i);
+    }
+}

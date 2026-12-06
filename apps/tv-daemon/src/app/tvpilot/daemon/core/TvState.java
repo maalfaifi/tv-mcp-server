@@ -1,0 +1,183 @@
+package app.tvpilot.daemon.core;
+
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+
+/**
+ * State shared by the tools: the device, the ref registry, the one-action-at-a-time gate (section 10.4), and
+ * the common action flow (before snapshot, act, settle, after snapshot, change summary).
+ */
+public final class TvState {
+    /** A tool failure carried as an exception inside the shared flow. */
+    public static final class Failure extends Exception {
+        private static final long serialVersionUID = 1L;
+        public final transient ToolResult result;
+
+        public Failure(ToolResult result) {
+            super(result.text);
+            this.result = result;
+        }
+    }
+
+    /** Settle policy (section 8, informative). */
+    public static final class Settle {
+        final long quietMs;
+        final long maxMs;
+        /** Package that must be in front before the quiet period counts, or null. */
+        final String untilPackage;
+
+        public Settle(long quietMs, long maxMs, String untilPackage) {
+            this.quietMs = quietMs;
+            this.maxMs = maxMs;
+            this.untilPackage = untilPackage;
+        }
+    }
+
+    static final long POLL_MS = 50;
+    static final String ACCESSIBILITY_OFF = "The TVPilot accessibility service is off, so the daemon cannot read "
+            + "the screen or act. Tell the user to enable it on the TV: Settings > Device Preferences > "
+            + "Accessibility > TVPilot. Then call tv_info to check.";
+
+    public final Device device;
+    public final RefRegistry registry = new RefRegistry();
+    private final AtomicBoolean busy = new AtomicBoolean();
+    /** Whether this build has screenshots / key injection (hints only suggest what exists). */
+    public boolean screenshots;
+    public boolean keys;
+
+    public TvState(Device device) {
+        this.device = device;
+    }
+
+    public static ToolResult permissionMissing() {
+        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
+        error.put("details", Json.obj("permission", "accessibility"));
+        return r;
+    }
+
+    public SnapshotBuilder.Options options(String region, int maxElements) {
+        SnapshotBuilder.Options o = new SnapshotBuilder.Options();
+        o.region = region;
+        o.maxElements = maxElements;
+        o.appLabel = device::appLabel;
+        o.screenshots = screenshots;
+        o.keys = keys;
+        return o;
+    }
+
+    /** A full snapshot now; permission-missing when the service is off. */
+    public Snapshot snapshot(String region, int maxElements, boolean screenshot) throws Failure {
+        UiScreen screen = device.capture();
+        if (screen == null) throw new Failure(permissionMissing());
+        SnapshotBuilder.Options o = options(region, maxElements);
+        o.screenshotRequested = screenshot;
+        return SnapshotBuilder.build(screen, registry, o);
+    }
+
+    public Snapshot snapshot() throws Failure {
+        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, false);
+    }
+
+    /** Waits for the policy; true if it settled before its deadline. */
+    public boolean settle(Settle s, long startedAt) throws InterruptedException {
+        long deadline = startedAt + s.maxMs;
+        boolean arrived = s.untilPackage == null;
+        long arrivedAt = startedAt;
+        while (true) {
+            long now = device.uptimeMs();
+            if (!arrived && s.untilPackage.equals(device.foregroundPackage())) {
+                arrived = true;
+                arrivedAt = now;
+            }
+            if (arrived) {
+                long quietSince = Math.max(device.lastChangeMs(), arrivedAt);
+                if (now - quietSince >= s.quietMs) {
+                    // Events can announce the activity while another window (a screensaver, the previous app
+                    // animating out) still covers the screen: only settle once the target is on top.
+                    if (s.untilPackage == null || onTop(s.untilPackage)) return true;
+                    arrivedAt = device.uptimeMs();
+                }
+            }
+            if (now >= deadline) return false;
+            device.sleep(Math.min(POLL_MS, Math.max(1, deadline - now)));
+        }
+    }
+
+    /** True if the top-most window covering at least half the screen belongs to pkg. */
+    boolean onTop(String pkg) {
+        UiScreen s = device.capture();
+        if (s == null) return true; // cannot tell; the after-snapshot will report permission-missing
+        long screenArea = (long) Math.max(1, s.width) * Math.max(1, s.height);
+        UiScreen.Window top = null;
+        for (UiScreen.Window w : s.windows) {
+            long area = (long) Math.max(0, w.bounds[2] - w.bounds[0]) * Math.max(0, w.bounds[3] - w.bounds[1]);
+            if (area * 2 < screenArea || "ime".equals(w.type)) continue;
+            if (top == null || w.layer > top.layer) top = w;
+        }
+        return top == null || pkg.equals(top.packageName);
+    }
+
+    /** The side effect of an action. Returns false when it could not be performed (nothing happened). */
+    public interface Act {
+        boolean run() throws Exception;
+    }
+
+    /** Builds the extra success fields of an action result (e.g. package, handled_by). */
+    public interface Extra {
+        void add(Map<String, Object> structured);
+    }
+
+    /**
+     * The common action flow. notDone is the error when act returns false (not committed). The result carries
+     * change, the snapshot if and only if the epoch changed, and capture if a screenshot was requested.
+     */
+    public ToolResult action(String action, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
+            Extra extra) throws Exception {
+        if (!device.accessibility()) return permissionMissing();
+        if (!busy.compareAndSet(false, true)) {
+            return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
+        }
+        try {
+            Snapshot before;
+            try {
+                before = snapshot();
+            } catch (Failure f) {
+                return f.result;
+            }
+            long started = device.uptimeMs();
+            boolean done;
+            try {
+                done = act.run();
+            } catch (Failure f) {
+                return f.result;
+            }
+            if (!done) return notDone.get();
+            boolean settled = settle(settle, started);
+            long elapsed = device.uptimeMs() - started;
+            Snapshot after;
+            try {
+                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, screenshot);
+            } catch (Failure f) {
+                return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
+                        + "look before retrying.", false, true);
+            }
+            Map<String, Object> change = ChangeSummary.diff(action, before, after, elapsed, settled);
+            Map<String, Object> sc = Json.obj("change", change);
+            if (after.epochId != before.epochId) sc.put("snapshot", after.json);
+            Map<String, Object> capture = screenshot ? unavailableCapture() : null;
+            if (capture != null) sc.put("capture", capture);
+            if (extra != null) extra.add(sc);
+            return ToolResult.ok(Render.change(change, after, capture), sc);
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    /** Screenshots arrive in a later stage: requesting one is answered with this, not an error. */
+    public static Map<String, Object> unavailableCapture() {
+        return Json.obj("status", "unavailable", "mime_type", null, "width", null, "height", null);
+    }
+}

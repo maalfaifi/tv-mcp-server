@@ -15,7 +15,7 @@ import java.io.IOException;
 import app.tvpilot.daemon.core.DeviceInfo;
 import app.tvpilot.daemon.core.Secrets;
 
-/** Reads tv_info's device facts from Android. Capabilities stay false: stage 1 implements none of them. */
+/** Reads tv_info's device facts from Android. accessibility is filled in by tv_info from the live service. */
 final class DeviceInfoProvider {
     private final Context context;
     private final String daemonVersion;

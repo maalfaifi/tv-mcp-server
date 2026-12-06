@@ -6,14 +6,22 @@ import java.util.function.Supplier;
 public final class Daemon {
     private Daemon() {}
 
-    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> device) {
+    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
+        TvState tv = new TvState(device);
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("tv_guide", new GuideTool(bundle));
-        registry.implement("tv_info", new InfoTool(bundle, registry, device));
+        registry.implement("tv_info", new InfoTool(bundle, registry, info, tv));
+        registry.implement("tv_snapshot", new SnapshotTool(tv));
+        registry.implement("tv_list_apps", new AppTools.ListApps(tv));
+        registry.implement("tv_launch", new AppTools.Launch(tv));
+        registry.implement("tv_open_link", new LinkTool(tv));
+        registry.implement("tv_back", new NavTools.Back(tv));
+        registry.implement("tv_home", new NavTools.Home(tv));
+        registry.implement("tv_wait_for", new WaitTool(tv));
         return registry;
     }
 
-    public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> device, Log log) {
-        return new McpServer(bundle, daemonVersion, tools(bundle, device), log);
+    public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device, Log log) {
+        return new McpServer(bundle, daemonVersion, tools(bundle, info, device), log);
     }
 }

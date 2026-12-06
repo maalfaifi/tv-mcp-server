@@ -1,0 +1,96 @@
+package app.tvpilot.daemon.core;
+
+import java.util.Arrays;
+import java.util.Map;
+
+/**
+ * tv_wait_for: settled, app, text, text_gone, ime_shown, ime_hidden. playing/paused need MediaSession, which
+ * this build does not have (action-unsupported). Read-only: it never takes the action gate.
+ */
+public final class WaitTool implements Tool {
+    static final long POLL_MS = 200;
+    static final long SETTLED_QUIET_MS = 500;
+
+    private final TvState tv;
+
+    public WaitTool(TvState tv) {
+        this.tv = tv;
+    }
+
+    @Override
+    public ToolResult call(Map<String, Object> arguments) throws Exception {
+        String condition;
+        String value;
+        int timeoutS;
+        try {
+            Args a = new Args("tv_wait_for", arguments, "condition", "value", "timeout_s");
+            condition = a.oneOf("condition", null, Arrays.asList("settled", "app", "text", "text_gone", "playing",
+                    "paused", "ime_shown", "ime_hidden"), true);
+            value = a.string("value", false, 200);
+            timeoutS = a.integer("timeout_s", 10, 1, InfoTool.WAIT_TIMEOUT_MAX_S);
+            if (value == null && (condition.equals("app") || condition.startsWith("text"))) {
+                throw a.bad("condition " + condition + " needs value");
+            }
+        } catch (TvState.Failure f) {
+            return f.result;
+        }
+        if (condition.equals("playing") || condition.equals("paused")) {
+            return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "Waiting for playback state needs MediaSession "
+                    + "access, which this daemon build does not have yet. Use tv_wait_for settled or app instead.");
+        }
+        Snapshot before;
+        try {
+            before = tv.snapshot();
+        } catch (TvState.Failure f) {
+            return f.result;
+        }
+        long start = tv.device.uptimeMs();
+        long deadline = start + timeoutS * 1000L;
+        Snapshot now = before;
+        while (true) {
+            long t = tv.device.uptimeMs();
+            boolean met;
+            switch (condition) {
+                case "settled":
+                    met = t - Math.max(tv.device.lastChangeMs(), start) >= SETTLED_QUIET_MS;
+                    break;
+                case "app":
+                    met = value.equals(tv.device.foregroundPackage()) || value.equals(now.packageName);
+                    break;
+                case "text":
+                    met = now.containsText(value);
+                    break;
+                case "text_gone":
+                    met = !now.containsText(value);
+                    break;
+                case "ime_shown":
+                    met = now.imeVisible;
+                    break;
+                default:
+                    met = !now.imeVisible;
+            }
+            if (met) break;
+            if (t >= deadline) {
+                return ToolResult.error(ErrorCode.TIMEOUT, "The condition " + condition + " was not met within "
+                        + timeoutS + " s. Call tv_snapshot to see the screen, then decide whether to wait again.");
+            }
+            tv.device.sleep(Math.min(POLL_MS, Math.max(1, deadline - t)));
+            try {
+                now = tv.snapshot();
+            } catch (TvState.Failure f) {
+                return f.result;
+            }
+        }
+        long waited = tv.device.uptimeMs() - start;
+        Snapshot after;
+        try {
+            after = tv.snapshot();
+        } catch (TvState.Failure f) {
+            return f.result;
+        }
+        Map<String, Object> change = ChangeSummary.diff("Waited for " + condition, before, after, waited, true);
+        Map<String, Object> sc = Json.obj("met", true, "waited_ms", waited, "change", change);
+        if (after.epochId != before.epochId) sc.put("snapshot", after.json);
+        return ToolResult.ok(Render.change(change, after, null), sc);
+    }
+}

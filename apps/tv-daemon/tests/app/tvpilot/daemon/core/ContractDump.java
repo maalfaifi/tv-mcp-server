@@ -19,7 +19,8 @@ public final class ContractDump {
         File out = new File(args[0]);
         if (!out.isDirectory() && !out.mkdirs()) throw new IllegalStateException("cannot create " + out);
         Bundle bundle = RealContract.bundle();
-        McpHttpHandler handler = new McpHttpHandler(RealContract.server(), new BearerAuth(() -> Fixtures.TOKEN));
+        FakeTv tv = new FakeTv();
+        McpHttpHandler handler = new McpHttpHandler(RealContract.server(tv), new BearerAuth(() -> Fixtures.TOKEN));
 
         dump(handler, out, "initialize", "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":"
                 + "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"dump\",\"version\":\"1\"}}}");
@@ -31,6 +32,41 @@ public final class ContractDump {
         }
         dump(handler, out, "call.tv_guide.bad-args", "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_guide\",\"arguments\":{\"x\":1}}}");
+
+        // Stage-2 scenarios on the fake TV replaying real dumps, in order (each starts where the last ended).
+        String[][] calls = {
+            {"tv_snapshot.screenshot", "tv_snapshot", "{\"screenshot\":true}"},
+            {"tv_snapshot.focus", "tv_snapshot", "{\"region\":\"focus\"}"},
+            {"tv_snapshot.dialog", "tv_snapshot", "{\"region\":\"dialog\"}"},
+            {"tv_snapshot.small", "tv_snapshot", "{\"max_elements\":10}"},
+            {"tv_launch.youtube", "tv_launch", "{\"app\":\"YouTube\"}"},
+            {"tv_snapshot.youtube", "tv_snapshot", "{}"},
+            {"tv_back.to-launcher", "tv_back", "{}"},
+            {"tv_launch.netflix", "tv_launch", "{\"app\":\"com.netflix.ninja\",\"screenshot\":true}"},
+            {"tv_snapshot.netflix", "tv_snapshot", "{}"},
+            {"tv_home.from-netflix", "tv_home", "{}"},
+            {"tv_home.again", "tv_home", "{}"},
+            {"tv_launch.not-installed", "tv_launch", "{\"app\":\"Tube\"}"},
+            {"tv_open_link.youtube-search", "tv_open_link", "{\"uri\":\"https://www.youtube.com/results?search_query=lofi\"}"},
+            {"tv_open_link.needs-confirmation", "tv_open_link", "{\"uri\":\"settings:wifi\"}"},
+            {"tv_open_link.confirmed", "tv_open_link", "{\"uri\":\"settings:wifi\",\"confirmed\":true}"},
+            {"tv_snapshot.settings", "tv_snapshot", "{}"},
+            {"tv_launch.tvplus", "tv_launch", "{\"app\":\"Xiaomi TV+\"}"},
+            {"tv_wait_for.app", "tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.mitv.tvhome.mitvplus\"}"},
+            {"tv_wait_for.text", "tv_wait_for", "{\"condition\":\"text\",\"value\":\"channel list\"}"},
+            {"tv_wait_for.timeout", "tv_wait_for", "{\"condition\":\"ime_shown\",\"timeout_s\":1}"},
+            {"tv_wait_for.playing", "tv_wait_for", "{\"condition\":\"playing\"}"},
+            {"tv_open_link.no-handler", "tv_open_link", "{\"uri\":\"https://example.com/\"}"},
+        };
+        for (String[] c : calls) {
+            dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
+        }
+        tv.accessibility = false;
+        for (String name : new String[] {"tv_snapshot", "tv_info", "tv_back", "tv_list_apps"}) {
+            dump(handler, out, "call." + name + ".accessibility-off", "{\"jsonrpc\":\"2.0\",\"id\":6,"
+                    + "\"method\":\"tools/call\",\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}");
+        }
         System.out.println("ContractDump: wrote " + out.list().length + " responses to " + out);
     }
 

@@ -17,7 +17,23 @@ import test_contract as contract  # noqa: E402  (also puts protocol/ on sys.path
 import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
-IMPLEMENTED = {"tv_guide", "tv_info"}
+IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
+               "tv_home", "tv_wait_for"}
+# Result of calling each tool with {} on the fake TV: None = success, else the error code.
+EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args"}
+# Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
+SCENARIOS = {
+    "tv_snapshot.screenshot": None, "tv_snapshot.focus": None, "tv_snapshot.dialog": None,
+    "tv_snapshot.small": None, "tv_launch.youtube": None, "tv_snapshot.youtube": None,
+    "tv_back.to-launcher": None, "tv_launch.netflix": None, "tv_snapshot.netflix": None,
+    "tv_home.from-netflix": None, "tv_home.again": None, "tv_launch.not-installed": "app-not-installed",
+    "tv_open_link.youtube-search": None, "tv_open_link.needs-confirmation": "needs-confirmation",
+    "tv_open_link.confirmed": None, "tv_snapshot.settings": None, "tv_launch.tvplus": None,
+    "tv_wait_for.app": None, "tv_wait_for.text": None, "tv_wait_for.timeout": "timeout",
+    "tv_wait_for.playing": "action-unsupported", "tv_open_link.no-handler": "app-not-installed",
+    "tv_snapshot.accessibility-off": "permission-missing", "tv_info.accessibility-off": None,
+    "tv_back.accessibility-off": "permission-missing", "tv_list_apps.accessibility-off": None,
+}
 
 
 def canonical(v):
@@ -65,10 +81,42 @@ class DaemonResponses(unittest.TestCase):
                 path, tool = self.tools[name]
                 self.check_call_result(result, tool, path)
                 if name in IMPLEMENTED:
-                    self.assertNotIn("isError", result)
+                    expected = EMPTY_ARGS.get(name)
+                    if expected is None:
+                        self.assertNotIn("isError", result)
+                    else:
+                        self.assertEqual(result["structuredContent"]["error"]["code"], expected)
                 else:
                     self.assertIs(result["isError"], True)
                     self.assertEqual(result["structuredContent"]["error"]["code"], "action-unsupported")
+
+    def test_stage_two_scenarios(self):
+        for case, expected in sorted(SCENARIOS.items()):
+            with self.subTest(case=case):
+                result = self.response("call." + case)
+                path, tool = self.tools[case.split(".")[0]]
+                self.check_call_result(result, tool, path)
+                sc = result["structuredContent"]
+                if expected is None:
+                    self.assertNotIn("isError", result)
+                else:
+                    self.assertEqual(sc["error"]["code"], expected)
+                    self.assertIs(sc["error"]["committed"], False)
+        # Spot checks of the flow.
+        launch = self.response("call.tv_launch.youtube")["structuredContent"]
+        self.assertTrue(launch["change"]["epoch_changed"])
+        self.assertEqual(launch["snapshot"]["perception"]["tree"], "opaque")
+        self.assertEqual(self.response("call.tv_snapshot.netflix")["structuredContent"]["snapshot"]["perception"]["tree"], "none")
+        again = self.response("call.tv_home.again")["structuredContent"]
+        self.assertFalse(again["change"]["epoch_changed"])
+        conf = self.response("call.tv_open_link.needs-confirmation")["structuredContent"]["error"]["details"]["confirmation"]
+        self.assertEqual(conf["category"], "settings")
+        shot = self.response("call.tv_snapshot.screenshot")["structuredContent"]
+        self.assertEqual(shot["capture"]["status"], "unavailable")
+        info = self.response("call.tv_info.accessibility-off")["structuredContent"]
+        self.assertFalse(info["capabilities"]["accessibility"])
+        self.assertEqual(self.response("call.tv_snapshot.accessibility-off")["structuredContent"]["error"]["details"],
+                         {"permission": "accessibility"})
 
     def test_tv_guide_matches_the_example(self):
         example = contract.load(os.path.join(contract.EXAMPLES_DIR, "tv_guide.output.json"))["payload"]

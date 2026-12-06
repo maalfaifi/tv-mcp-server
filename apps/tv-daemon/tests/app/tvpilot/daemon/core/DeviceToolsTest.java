@@ -1,0 +1,211 @@
+package app.tvpilot.daemon.core;
+
+import static app.tvpilot.daemon.core.Fixtures.map;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+/** The stage-2 tools over a fake TV that replays real node dumps. Schema checks live in test_daemon_contract.py. */
+public class DeviceToolsTest {
+    private final FakeTv tv = new FakeTv();
+    private final McpServer server;
+
+    public DeviceToolsTest() throws Exception {
+        server = RealContract.server(tv);
+    }
+
+    private Map<String, Object> call(String name, String args) {
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+                + name + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
+        T.eq(200, r.httpStatus);
+        return map(r.body.get("result"));
+    }
+
+    private static Map<String, Object> sc(Map<String, Object> result) {
+        return map(result.get("structuredContent"));
+    }
+
+    private static String text(Map<String, Object> result) {
+        return (String) map(((List<?>) result.get("content")).get(0)).get("text");
+    }
+
+    private static String code(Map<String, Object> result) {
+        T.eq(true, result.get("isError"));
+        return (String) map(sc(result).get("error")).get("code");
+    }
+
+    public void testSnapshotOfTheLauncher() {
+        Map<String, Object> r = call("tv_snapshot", "{}");
+        Map<String, Object> s = map(sc(r).get("snapshot"));
+        T.eq("good", map(s.get("perception")).get("tree"));
+        T.eq("Home", map(s.get("focus")).get("label"));
+        T.check(!sc(r).containsKey("capture"), "no capture unless asked");
+        String t = text(r);
+        T.contains(t, "<screen_content nonce=\"");
+        T.contains(t, "Row 1 \"Favorite Apps\": [8] card \"YouTube\"");
+        T.check(t.indexOf("YouTube") > t.indexOf("<screen_content"), "screen text only inside the wrapper");
+    }
+
+    public void testSnapshotScreenshotIsUnavailableNotAnError() {
+        Map<String, Object> r = call("tv_snapshot", "{\"screenshot\":true}");
+        T.check(!r.containsKey("isError"), "not an error");
+        T.eq("unavailable", map(sc(r).get("capture")).get("status"));
+        T.eq("unavailable", map(map(sc(r).get("snapshot")).get("perception")).get("capture"));
+        T.eq(1, ((List<?>) r.get("content")).size()); // no image block
+        T.contains(text(r), "Screenshot: unavailable");
+    }
+
+    public void testSnapshotArgumentChecks() {
+        T.eq("bad-args", code(call("tv_snapshot", "{\"region\":\"top\"}")));
+        T.eq("bad-args", code(call("tv_snapshot", "{\"max_elements\":5}")));
+        T.eq("bad-args", code(call("tv_snapshot", "{\"bogus\":1}")));
+    }
+
+    public void testAccessibilityOffIsPermissionMissing() {
+        tv.accessibility = false;
+        for (String tool : new String[] {"tv_snapshot", "tv_back", "tv_home"}) {
+            Map<String, Object> r = call(tool, "{}");
+            T.eq("permission-missing", code(r));
+            T.eq("accessibility", map(map(sc(r).get("error")).get("details")).get("permission"));
+            T.contains(text(r), "accessibility service is off");
+        }
+        T.eq("permission-missing", code(call("tv_launch", "{\"app\":\"YouTube\"}")));
+        T.eq("permission-missing", code(call("tv_wait_for", "{\"condition\":\"settled\"}")));
+        // tv_list_apps needs only PackageManager.
+        T.check(!call("tv_list_apps", "{}").containsKey("isError"), "list apps works without accessibility");
+    }
+
+    public void testListApps() {
+        Map<String, Object> r = call("tv_list_apps", "{}");
+        List<?> apps = (List<?>) sc(r).get("apps");
+        T.eq(6, apps.size());
+        T.eq("HK Tv+", map(apps.get(0)).get("label")); // sorted by label
+        T.eq("com.google.android.tvlauncher", sc(r).get("foreground"));
+        T.contains(text(r), "<screen_content nonce=");
+    }
+
+    public void testLaunchByLabelChangesEpochAndAttachesSnapshot() {
+        Map<String, Object> r = call("tv_launch", "{\"app\":\"youtube\"}");
+        T.check(!r.containsKey("isError"), text(r));
+        Map<String, Object> c = map(sc(r).get("change"));
+        T.eq(true, c.get("epoch_changed"));
+        T.eq(true, c.get("app_changed"));
+        T.eq("com.google.android.youtube.tv", c.get("package_after"));
+        T.eq("Launched com.google.android.youtube.tv", c.get("action"));
+        T.eq("com.google.android.youtube.tv", sc(r).get("package"));
+        Map<String, Object> s = map(sc(r).get("snapshot"));
+        T.eq("opaque", map(s.get("perception")).get("tree"));
+        T.eq(true, map(s.get("epoch")).get("is_new"));
+        T.contains(text(r), "New screen: epoch 1 → 2");
+    }
+
+    public void testLaunchErrors() {
+        Map<String, Object> r = call("tv_launch", "{\"app\":\"com.example.nothing\"}");
+        T.eq("app-not-installed", code(r));
+        Map<String, Object> near = call("tv_launch", "{\"app\":\"Tube\"}");
+        T.eq("app-not-installed", code(near));
+        List<?> candidates = (List<?>) map(map(sc(near).get("error")).get("details")).get("candidates");
+        T.check(candidates.contains("com.google.android.youtube.tv"), "candidates: " + candidates);
+        T.eq("bad-args", code(call("tv_launch", "{}")));
+    }
+
+    public void testBackAndHome() {
+        call("tv_launch", "{\"app\":\"com.netflix.ninja\"}");
+        Map<String, Object> back = call("tv_back", "{}");
+        T.eq("Pressed BACK", map(sc(back).get("change")).get("action"));
+        T.eq("com.google.android.tvlauncher", map(sc(back).get("change")).get("package_after"));
+        call("tv_launch", "{\"app\":\"Prime Video\"}");
+        Map<String, Object> home = call("tv_home", "{\"screenshot\":true}");
+        Map<String, Object> c = map(sc(home).get("change"));
+        T.eq(true, c.get("epoch_changed"));
+        T.eq(true, c.get("settled"));
+        T.eq("unavailable", map(sc(home).get("capture")).get("status"));
+        T.eq("unavailable", map(map(sc(home).get("snapshot")).get("perception")).get("capture"));
+        // HOME on the home screen: same epoch, no snapshot attached.
+        Map<String, Object> again = call("tv_home", "{}");
+        T.eq(false, map(sc(again).get("change")).get("epoch_changed"));
+        T.check(!sc(again).containsKey("snapshot"), "no snapshot without an epoch change");
+        T.contains(text(again), "Continue from this state");
+    }
+
+    public void testHomeDoesNotSettleUnderAScreensaver() {
+        call("tv_launch", "{\"app\":\"Netflix\"}");
+        UiScreen launcher = FakeTv.load("launcher");
+        UiScreen.Window dream = new UiScreen.Window();
+        dream.id = 309;
+        dream.type = "system";
+        dream.layer = 9;
+        dream.bounds = new int[] {0, 0, 1920, 1080};
+        dream.packageName = "com.mitv.dream";
+        launcher.windows.add(0, dream);
+        tv.cache.put("launcher", launcher);
+        Map<String, Object> c = map(sc(call("tv_home", "{}")).get("change"));
+        T.eq(false, c.get("settled"));
+        T.check(((Number) c.get("elapsed_ms")).longValue() >= 5000, "waited to the deadline");
+        tv.cache.remove("launcher");
+        T.eq(true, map(sc(call("tv_home", "{}")).get("change")).get("settled"));
+    }
+
+    public void testOpenYouTubeSearchLink() {
+        Map<String, Object> r = call("tv_open_link",
+                "{\"uri\":\"https://www.youtube.com/results?search_query=lofi\"}");
+        T.check(!r.containsKey("isError"), text(r));
+        T.eq("com.google.android.youtube.tv", sc(r).get("handled_by"));
+        T.eq(true, map(sc(r).get("change")).get("epoch_changed"));
+        T.eq("app-not-installed", code(call("tv_open_link", "{\"uri\":\"https://example.com/x\"}")));
+        T.eq("bad-args", code(call("tv_open_link", "{\"uri\":\"no scheme here\"}")));
+    }
+
+    public void testRiskyLinkNeedsConfirmationThenOneConfirmedRetry() {
+        String args = "{\"uri\":\"https://www.youtube.com/paid_memberships?action=join\"}";
+        Map<String, Object> r = call("tv_open_link", args);
+        T.eq("needs-confirmation", code(r));
+        Map<String, Object> conf = map(map(map(sc(r).get("error")).get("details")).get("confirmation"));
+        T.eq("subscription", conf.get("category"));
+        T.eq("Open link", conf.get("action"));
+        T.eq("[join]", conf.get("matched").toString());
+        T.eq(null, conf.get("target"));
+        T.eq(120, conf.get("expires_in_s"));
+        T.eq("com.google.android.youtube.tv", conf.get("package"));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        String confirmed = args.replace("}", ",\"confirmed\":true}");
+        T.check(!call("tv_open_link", confirmed).containsKey("isError"), "confirmed retry opens the link");
+        // One confirmation covers one activation.
+        T.eq("needs-confirmation", code(call("tv_open_link", confirmed)));
+        // A confirmation for another link does not carry over; an expired one is refused.
+        call("tv_open_link", "{\"uri\":\"settings:wifi\"}");
+        tv.now += 121_000;
+        T.eq("needs-confirmation", code(call("tv_open_link", "{\"uri\":\"settings:wifi\",\"confirmed\":true}")));
+    }
+
+    public void testLinkClassifier() {
+        T.eq(null, LinkSafety.classify("https://www.youtube.com/results?search_query=lofi", "com.google.android.youtube.tv"));
+        T.eq(null, LinkSafety.classify("https://www.youtube.com/watch?v=jfKfPfyJRdk", "com.google.android.youtube.tv"));
+        T.eq(null, LinkSafety.classify("https://www.netflix.com/title/80057281", "com.netflix.ninja"));
+        T.eq("purchase", LinkSafety.classify("https://example.com/buy?item=1", "x").category);
+        T.eq("purchase", LinkSafety.classify("https://example.com/p?price=%2414.99", "x").category);
+        T.eq("sign_in_out", LinkSafety.classify("https://accounts.example.com/Logout", "x").category);
+        T.eq("account_switch", LinkSafety.classify("https://x.com/switch+profile", "x").category);
+        T.eq("purchase", LinkSafety.classify("https://x.com/q?" + "شراء", "x").category);
+        T.eq("settings", LinkSafety.classify("https://x.com/", "com.android.tv.settings").category);
+        T.eq(null, LinkSafety.classify("https://x.com/playlist?list=PL1", "x")); // "pay" is not "playlist"
+    }
+
+    public void testWaitFor() {
+        Map<String, Object> app = call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.google.android.tvlauncher\"}");
+        T.eq(true, sc(app).get("met"));
+        T.eq("Waited for app", map(sc(app).get("change")).get("action"));
+        Map<String, Object> settled = call("tv_wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
+        T.eq(true, sc(settled).get("met"));
+        T.check(((Number) sc(settled).get("waited_ms")).longValue() >= 500, "waited for quiet");
+        T.eq(true, sc(call("tv_wait_for", "{\"condition\":\"text\",\"value\":\"favorite apps\"}")).get("met"));
+        T.eq(true, sc(call("tv_wait_for", "{\"condition\":\"ime_hidden\"}")).get("met"));
+        Map<String, Object> timeout = call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.netflix.ninja\",\"timeout_s\":2}");
+        T.eq("timeout", code(timeout));
+        T.eq(true, map(sc(timeout).get("error")).get("retryable"));
+        T.eq("action-unsupported", code(call("tv_wait_for", "{\"condition\":\"playing\"}")));
+        T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"text\"}")));
+        T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"x\",\"timeout_s\":31}")));
+    }
+}

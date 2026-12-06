@@ -1,0 +1,108 @@
+package app.tvpilot.daemon.core;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A fake TV backed by the real node dumps in tests/fixtures (path in -Dtvpilot.fixtures): launching an app or
+ * opening a link shows that app's recorded screen, BACK pops, HOME shows the launcher. Time is simulated, so
+ * settling and waiting run instantly.
+ */
+final class FakeTv implements Device {
+    static final String LAUNCHER = "com.google.android.tvlauncher";
+    static final List<App> APPS = Arrays.asList(
+            new App("com.google.android.youtube.tv", "YouTube", true),
+            new App("com.netflix.ninja", "Netflix", true),
+            new App("com.amazon.amazonvideo.livingroom", "Prime Video", false),
+            new App("com.mitv.tvhome.mitvplus", "Xiaomi TV+", true),
+            new App("com.google.android.youtube.tvmusic", "YouTube Music", true),
+            new App("com.shadeed.hktvplus", "HK Tv+", false));
+    private static final Map<String, String> SCREEN_OF = new HashMap<>();
+
+    static {
+        SCREEN_OF.put("com.google.android.youtube.tv", "youtube");
+        SCREEN_OF.put("com.netflix.ninja", "netflix");
+        SCREEN_OF.put("com.amazon.amazonvideo.livingroom", "prime");
+        SCREEN_OF.put("com.mitv.tvhome.mitvplus", "tvplus_menu");
+        SCREEN_OF.put("com.google.android.youtube.tvmusic", "youtubemusic");
+        SCREEN_OF.put("com.android.tv.settings", "settings");
+    }
+
+    boolean accessibility = true;
+    long now = 1_000_000;
+    long lastChange = now;
+    final Deque<String> stack = new ArrayDeque<>();
+    String current = "launcher";
+    final Map<String, UiScreen> cache = new HashMap<>();
+
+    static UiScreen load(String name) {
+        return Dumps.load(name);
+    }
+
+    void show(String name) {
+        if (!name.equals(current)) stack.push(current);
+        current = name;
+        lastChange = now;
+    }
+
+    @Override public boolean accessibility() { return accessibility; }
+
+    @Override
+    public UiScreen capture() {
+        if (!accessibility) return null;
+        return cache.computeIfAbsent(current, FakeTv::load);
+    }
+
+    @Override public long uptimeMs() { return now; }
+    @Override public long lastChangeMs() { return lastChange; }
+
+    @Override
+    public String foregroundPackage() {
+        return accessibility ? capture().eventPackage : null;
+    }
+
+    @Override public void sleep(long ms) { now += ms; }
+    @Override public List<App> launcherApps() { return APPS; }
+
+    @Override
+    public String appLabel(String pkg) {
+        if (LAUNCHER.equals(pkg)) return "Android TV Home";
+        for (App a : APPS) if (a.packageName.equals(pkg)) return a.label;
+        return null;
+    }
+
+    @Override public String launcherPackage() { return LAUNCHER; }
+
+    @Override
+    public boolean launch(String pkg) {
+        String s = SCREEN_OF.get(pkg);
+        if (s == null) return false;
+        show(s);
+        return true;
+    }
+
+    @Override
+    public String resolveLink(String uri, String pkg) {
+        String handler = uri.contains("youtube.com") ? "com.google.android.youtube.tv"
+                : uri.contains("netflix.com") ? "com.netflix.ninja"
+                : uri.startsWith("settings:") ? "com.android.tv.settings" : null;
+        return pkg != null && !pkg.equals(handler) ? null : handler;
+    }
+
+    @Override public void openLink(String uri, String handler) { show(SCREEN_OF.get(handler)); }
+
+    @Override
+    public boolean globalAction(String which) {
+        if ("home".equals(which)) {
+            show("launcher");
+        } else if (!stack.isEmpty()) {
+            current = stack.pop();
+            lastChange = now;
+        }
+        return true;
+    }
+}
