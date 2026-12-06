@@ -42,7 +42,8 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 
 ## Safety
 - Purchases, rentals, subscriptions or trials, sign-in or sign-out, account or profile switches, and settings
-  changes return `needs-confirmation` with a summary. Show the summary to the user and ask. Only if they say yes
+  changes return `needs-confirmation` with a summary. So does the first OK press in Prime Video or Netflix,
+  where the TV cannot read what it would press. Show the summary to the user and ask. Only if they say yes
   to that exact action, repeat the same call with `confirmed: true`. Never set `confirmed` on your own, and
   never reuse a yes for a different action.
 - Choosing a profile or account ("Who's watching?") is always the user's choice: ask them.

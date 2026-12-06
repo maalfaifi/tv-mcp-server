@@ -279,7 +279,8 @@ deep link until the target package is in front, then 500 ms quiet (max 8 s); aft
 
 The daemon is reachable by any MCP client, and in milestone 1 the agent is a general-purpose model with no TVPilot
 policy around it, so the daemon enforces a minimum itself. **This is a floor, not a policy engine**: keyword
-classification will miss things and flag harmless things. Claude Code's per-tool-call approval prompt is the
+classification will miss things and flag harmless things, and it cannot read opaque apps at all (hence
+`blind_press`; YouTube, which also rents movies, is not covered in 0.1). Claude Code's per-tool-call approval prompt is the
 second layer; a future host may add more, never less.
 
 ### 9.1 Always refused
@@ -304,6 +305,8 @@ volume keys are never flagged.)
 | `sign_in_out` | sign in, sign out, log in, log out, sign up, register, remove account; تسجيل الدخول، تسجيل الخروج، إنشاء حساب |
 | `account_switch` | switch account/profile, add account/profile, manage profiles, "Who's watching?", any element on a profile or account picker; تبديل الحساب، الملف الشخصي، من يشاهد |
 | `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged |
+
+| `blind_press` | `tv_select` or `tv_key CENTER` on an opaque or blind screen (`perception.tree` opaque/none) in an app with purchase flows: Prime Video (`com.amazon.amazonvideo.livingroom`) and Netflix (`com.netflix.ninja`) in 0.1. The daemon cannot read what would be pressed (decision A14). Asked once per app visit: after one confirmed blind press, further blind presses in that app pass until it leaves the foreground |
 
 Context = the target's label and detail, its row title, the focused field's hint (for `submit`), any
 `system_dialog` text, and the window title. For `tv_open_link`, the URI and the package that would handle it.
