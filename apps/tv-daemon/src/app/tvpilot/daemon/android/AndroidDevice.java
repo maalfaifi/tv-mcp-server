@@ -194,6 +194,11 @@ final class AndroidDevice implements Device {
     }
 
     @Override
+    public void imeArm(boolean armed) {
+        TvPilotIme.arm(armed);
+    }
+
+    @Override
     public boolean imeAttached(long sinceMs) {
         return TvPilotIme.attached(sinceMs);
     }

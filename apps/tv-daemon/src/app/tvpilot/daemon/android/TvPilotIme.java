@@ -1,6 +1,7 @@
 package app.tvpilot.daemon.android;
 
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -19,7 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * The TVPilot keyboard, with no visible keys. tv_type makes it the active input method only while it commits
  * text into a field that refuses accessibility set-text (core {@code ImeSwitch} switches back afterwards).
- * Committed text is never logged or kept.
+ * Committed text is never logged or kept. When a field starts input while tv_type is not typing through it
+ * (unarmed), it switches itself away to the previous input method.
  */
 public final class TvPilotIme extends InputMethodService {
     static final String ID = "app.tvpilot.daemon/.android.TvPilotIme";
@@ -27,6 +29,10 @@ public final class TvPilotIme extends InputMethodService {
 
     private static volatile TvPilotIme instance;
     private static volatile long startedAt = -1;
+    /** How long after an unarmed input start the IME waits before switching away (an arm racing it wins). */
+    private static final long SWITCH_AWAY_DELAY_MS = 300;
+    /** True while tv_type types through this IME; when false, the IME switches itself away. */
+    private static volatile boolean armed;
     private static volatile int imeAction;
     /** The attached editor's EditorInfo inputType and package (onStartInput), checked before every edit. */
     private static volatile int editorInputType;
@@ -55,6 +61,33 @@ public final class TvPilotIme extends InputMethodService {
         editorPackage = attribute == null ? null : attribute.packageName;
         // inputType 0 = no editor (a plain view took focus): nothing to type into.
         startedAt = attribute != null && attribute.inputType != 0 ? SystemClock.uptimeMillis() : -1;
+        if (!armed && startedAt >= 0) {
+            // Nobody is typing through us: the user was left on a keyboard with no keys (a crash, a failed
+            // switch back). Give the field back to another input method, without needing the ADB link.
+            main.postDelayed(() -> {
+                if (!armed && startedAt >= 0) switchAway();
+            }, SWITCH_AWAY_DELAY_MS);
+        }
+    }
+
+    /** Switches to the previous input method, else the next one (API 28+; earlier the daemon's recovery does). */
+    private void switchAway() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return;
+        try {
+            if (switchToPreviousInputMethod()) return;
+        } catch (RuntimeException e) {
+            // fall through to the next one
+        }
+        try {
+            switchToNextInputMethod(false);
+        } catch (RuntimeException e) {
+            // nothing more the IME can do; tv_info's recovery switches back over the link
+        }
+    }
+
+    /** tv_type sets this while it types through the IME (Device#imeArm). */
+    static void arm(boolean on) {
+        armed = on;
     }
 
     @Override

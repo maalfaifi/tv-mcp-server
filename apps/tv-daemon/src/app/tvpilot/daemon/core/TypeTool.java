@@ -229,16 +229,23 @@ public final class TypeTool implements Tool {
                     false, false));
         }
         String now;
+        boolean restored;
+        tv.device.imeArm(true); // ours on purpose: the IME must not switch itself away now
         try {
-            now = imeSteps(t, pkg, text, append, submit);
-        } catch (TvState.Failure f) {
-            if (!ime.restore()) throw notRestored(f);
-            throw f;
-        } catch (Exception | Error e) {
-            ime.restore(); // the user's keyboard comes back, whatever happened
-            throw e;
+            try {
+                now = imeSteps(t, pkg, text, append, submit);
+            } catch (TvState.Failure f) {
+                if (!ime.restore()) throw notRestored(f);
+                throw f;
+            } catch (Exception | Error e) {
+                ime.restore(); // the user's keyboard comes back, whatever happened
+                throw e;
+            }
+            restored = ime.restore();
+        } finally {
+            tv.device.imeArm(false); // if ours is still the default, it switches itself away at the next field
         }
-        if (!ime.restore()) {
+        if (!restored) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submit
                     ? " and submitted" : "") + "." + RESTORE_FAILED, false, true), true);
         }

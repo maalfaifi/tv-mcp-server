@@ -125,6 +125,19 @@ public class TypeToolTest {
         T.eq(false, map(sc(r).get("error")).get("committed"));
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq("Old", tv.values.get("name"));
+        T.eq(Arrays.asList(true, false), tv.armLog); // disarmed on failures too
+    }
+
+    public void testTheImeIsArmedOnlyWhileTyping() {
+        T.eq("ime", field(type("{\"text\":\"Ann\",\"ref\":" + ref("name") + "}")).get("method"));
+        T.eq(Arrays.asList(true, false), tv.armLog);
+        // set_text never arms it.
+        T.eq("set_text", field(type("{\"text\":\"x\",\"ref\":" + ref("q") + "}")).get("method"));
+        T.eq(Arrays.asList(true, false), tv.armLog);
+        // A failed switch back leaves it disarmed: it switches itself away at the next field.
+        tv.restoreBroken = true;
+        T.eq("internal", code(type("{\"text\":\"Bo\",\"ref\":" + ref("name") + "}")));
+        T.eq(false, tv.armed);
     }
 
     public void testAFailedSwitchBackIsReported() {

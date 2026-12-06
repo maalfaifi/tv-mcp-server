@@ -173,9 +173,20 @@ final class FieldTv implements Device {
 
     @Override public String imeId() { return OURS; }
 
+    /** Whether tv_type has the IME armed now, and every change of it. */
+    boolean armed;
+    final List<Boolean> armLog = new ArrayList<>();
+
+    @Override
+    public void imeArm(boolean armed) {
+        this.armed = armed;
+        armLog.add(armed);
+    }
+
     @Override
     public boolean imeAttached(long sinceMs) {
-        return !imeRefuses && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
+        // Unarmed, the real IME switches itself away instead of taking input.
+        return !imeRefuses && armed && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
     }
 
     /** The field keyboard input goes to. */
