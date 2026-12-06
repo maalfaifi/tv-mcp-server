@@ -214,6 +214,73 @@ public class SafetyFloorTest {
         T.eq("policy-blocked", ((java.util.Map<?, ?>) SafetyFloor.typingBlocked(it).structured.get("error")).get("code"));
     }
 
+    /** A one-digit box (EditText) at x. */
+    private static UiNode box(String id, int x, int maxLength, String digit) {
+        UiNode b = node(id, "android.widget.EditText", x, 400, x + 90, 500);
+        b.editable = true;
+        b.focusable = true;
+        b.inputType = 0x02;
+        b.maxLength = maxLength;
+        b.text = digit;
+        b.actions = UiNode.ACT_FOCUS | UiNode.ACT_SET_TEXT;
+        return b;
+    }
+
+    public void testSplitPinBoxesAreMaskedAndBlocked() {
+        UiNode row = node("pin_row", "android.widget.LinearLayout", 600, 400, 1200, 500);
+        String[] digits = {"7", "3", "9", "1"};
+        for (int i = 0; i < 4; i++) row.children.add(box("d" + i, 600 + i * 100, 1, digits[i]));
+        row.children.get(0).focused = true;
+        Snapshot s = build(screen(MOVIES, MOVIES + ".ParentalPin", row));
+        String json = Json.write(s.json);
+        T.check(!json.contains("\"7\"") && !json.contains("\"3\"") && !json.contains("\"9\""), "no digit leaves: " + json);
+        Snapshot.Item it = s.focused();
+        T.eq(true, it.sensitive);
+        T.eq(UiNode.MASK, it.value);
+        T.eq("policy-blocked", ((java.util.Map<?, ?>) SafetyFloor.typingBlocked(it).structured.get("error")).get("code"));
+        // Boxes without a max length, each in a wrapper: small and square, one character each.
+        UiNode row2 = node("code", "android.widget.LinearLayout", 600, 400, 1200, 500);
+        for (int i = 0; i < 6; i++) {
+            UiNode wrap = node("w" + i, "android.widget.FrameLayout", 600 + i * 100, 400, 690 + i * 100, 500);
+            wrap.children.add(box("e" + i, 600 + i * 100, -1, "5"));
+            row2.children.add(wrap);
+        }
+        UiNode.markSplitPins(row2);
+        for (UiNode w : row2.children) {
+            T.check(w.children.get(0).isSensitive(), "wrapped box");
+            T.eq(UiNode.MASK, w.children.get(0).text);
+        }
+        // Dumps and fixtures never carry them either.
+        UiScreen dump = screen(MOVIES, MOVIES + ".ParentalPin", node("r", "android.widget.LinearLayout", 0, 0, 1, 1));
+        for (int i = 0; i < 4; i++) dump.windows.get(0).root.children.add(box("f" + i, 600 + i * 100, 1, "8"));
+        T.check(!Json.write(UiJson.write(dump)).contains("\"8\""), "dump masked");
+    }
+
+    public void testOtherBoxGroupsAreNotPins() {
+        // Three boxes (a time, a channel) or seven: not a PIN.
+        for (int count : new int[] {3, 7}) {
+            UiNode row = node("row", "android.widget.LinearLayout", 0, 400, 1920, 500);
+            for (int i = 0; i < count; i++) row.children.add(box("d" + i, i * 100, 1, "2"));
+            UiNode.markSplitPins(row);
+            for (UiNode b : row.children) T.check(!b.isSensitive(), count + " boxes");
+        }
+        // Four ordinary wide text fields of a form.
+        UiNode form = node("form", "android.widget.LinearLayout", 0, 0, 1920, 1080);
+        for (int i = 0; i < 4; i++) {
+            UiNode f = node("f" + i, "android.widget.EditText", 200, i * 100, 1200, i * 100 + 80);
+            f.editable = true;
+            f.text = "x";
+            form.children.add(f);
+        }
+        UiNode.markSplitPins(form);
+        for (UiNode f : form.children) T.check(!f.isSensitive(), "form field");
+        // Four square boxes that each hold more than one character.
+        UiNode grid = node("grid", "android.widget.LinearLayout", 0, 0, 1920, 1080);
+        for (int i = 0; i < 4; i++) grid.children.add(box("g" + i, i * 100, -1, "ab"));
+        UiNode.markSplitPins(grid);
+        for (UiNode g : grid.children) T.check(!g.isSensitive(), "multi-character box");
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");

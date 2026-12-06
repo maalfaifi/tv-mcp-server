@@ -34,6 +34,7 @@ public final class UiJson {
             wm.put("active", w.active);
             wm.put("bounds", bounds(w.bounds));
             wm.put("package", w.packageName);
+            UiNode.markSplitPins(w.root); // dumps never carry a split PIN's digits either
             wm.put("root", w.root == null ? null : node(w.root));
             windows.add(wm);
         }
@@ -111,6 +112,7 @@ public final class UiJson {
             w.bounds = readBounds(wm.get("bounds"));
             w.packageName = (String) wm.get("package");
             w.root = wm.get("root") == null ? null : readNode((Map<String, Object>) wm.get("root"));
+            UiNode.markSplitPins(w.root);
             s.windows.add(w);
         }
         return s;
