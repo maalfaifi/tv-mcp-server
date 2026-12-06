@@ -4,8 +4,9 @@ import java.util.Arrays;
 import java.util.Map;
 
 /**
- * tv_wait_for: settled, app, text, text_gone, ime_shown, ime_hidden. playing/paused need MediaSession, which
- * this build does not have (action-unsupported). Read-only: it never takes the action gate.
+ * tv_wait_for: settled, app, text, text_gone, ime_shown, ime_hidden, playing, paused. Playback is read afresh on
+ * every poll (dumpsys over the local ADB link); without the link playing/paused are action-unsupported.
+ * Read-only: it never takes the action gate.
  */
 public final class WaitTool implements Tool {
     static final long POLL_MS = 200;
@@ -34,13 +35,15 @@ public final class WaitTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        if (condition.equals("playing") || condition.equals("paused")) {
-            return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "Waiting for playback state needs MediaSession "
-                    + "access, which this daemon build does not have yet. Use tv_wait_for settled or app instead.");
+        boolean media = condition.equals("playing") || condition.equals("paused");
+        if (media && (tv.playback == null || !tv.playback.available())) {
+            return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "Playback state is read over the daemon's local ADB "
+                    + "link, which is not connected (call tv_info). Use tv_wait_for settled or app, or a screenshot.");
         }
+        long maxAge = media ? 0 : TvState.PLAYBACK_TTL_MS;
         Snapshot before;
         try {
-            before = tv.snapshot();
+            before = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         } catch (TvState.Failure f) {
             return f.result;
         }
@@ -66,6 +69,12 @@ public final class WaitTool implements Tool {
                 case "ime_shown":
                     met = now.imeVisible;
                     break;
+                case "playing":
+                    met = now.playback != null && "playing".equals(now.playback.get("state"));
+                    break;
+                case "paused":
+                    met = now.playback != null && "paused".equals(now.playback.get("state"));
+                    break;
                 default:
                     met = !now.imeVisible;
             }
@@ -76,7 +85,7 @@ public final class WaitTool implements Tool {
             }
             tv.device.sleep(Math.min(POLL_MS, Math.max(1, deadline - t)));
             try {
-                now = tv.snapshot();
+                now = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
             } catch (TvState.Failure f) {
                 return f.result;
             }
@@ -84,7 +93,7 @@ public final class WaitTool implements Tool {
         long waited = tv.device.uptimeMs() - start;
         Snapshot after;
         try {
-            after = tv.snapshot();
+            after = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         } catch (TvState.Failure f) {
             return f.result;
         }

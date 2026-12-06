@@ -40,11 +40,16 @@ final class FakeTv implements Device {
     {
         // Screen captures: Netflix is a secure window (no data), Xiaomi TV+ plays live video (black).
         adb.output = service -> {
+            if (service.equals("exec:dumpsys media_session")) return FakeLocalAdb.utf8(this.mediaDump);
+            if (service.equals("exec:dumpsys audio")) return FakeLocalAdb.utf8(this.audioDump);
             if (!service.startsWith("exec:screencap")) return new byte[0];
             if ("netflix".equals(this.current)) return new byte[0];
             return FakeCodec.raw(192, 108, this.current.startsWith("tvplus"));
         };
     }
+    /** What dumpsys media_session / audio print on this TV (tests set real dumps). */
+    String mediaDump = "";
+    String audioDump = "";
     long now = 1_000_000;
     long lastChange = now;
     final Deque<String> stack = new ArrayDeque<>();

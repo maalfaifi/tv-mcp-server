@@ -14,6 +14,8 @@ public final class Daemon {
         public ScreenCapture.Codec codec;
         /** The daemon's own APK, which holds the key injector run in the shell user's context (needs adb). */
         public String keyServerApk;
+        /** The TV's SystemClock.elapsedRealtime() (PlaybackState's clock); null: the device's uptime clock. */
+        public java.util.function.LongSupplier elapsedRealtime;
     }
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
@@ -37,6 +39,8 @@ public final class Daemon {
         registry.implement("tv_focus", new FocusTools.Focus(tv));
         registry.implement("tv_select", new FocusTools.Select(tv));
         if (adb != null) {
+            tv.playback = new PlaybackSource(adb, local.elapsedRealtime != null ? local.elapsedRealtime
+                    : device::uptimeMs, device::uptimeMs);
             tv.keys = true;
             KeyTool.Sender input = new KeyTool.InputCommand(adb);
             KeyTool.Sender keys = local.keyServerApk == null ? input

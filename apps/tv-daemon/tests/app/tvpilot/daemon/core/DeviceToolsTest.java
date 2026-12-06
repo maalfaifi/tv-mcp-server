@@ -232,7 +232,7 @@ public class DeviceToolsTest {
         Map<String, Object> timeout = call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"com.netflix.ninja\",\"timeout_s\":2}");
         T.eq("timeout", code(timeout));
         T.eq(true, map(sc(timeout).get("error")).get("retryable"));
-        T.eq("action-unsupported", code(call("tv_wait_for", "{\"condition\":\"playing\"}")));
+        T.eq("timeout", code(call("tv_wait_for", "{\"condition\":\"playing\",\"timeout_s\":1}"))); // no session
         T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"text\"}")));
         T.eq("bad-args", code(call("tv_wait_for", "{\"condition\":\"app\",\"value\":\"x\",\"timeout_s\":31}")));
     }

@@ -72,6 +72,8 @@ public final class ContractDump {
             {"tv_screenshot.tvplus", "tv_screenshot", "{}"},
         };
         for (String[] c : calls) {
+            // YouTube playing, from a real dump, for the playback wait and the snapshots around it.
+            tv.mediaDump = c[0].equals("tv_wait_for.playing") ? MediaDumpTest.dump("media_session.playing") : "";
             dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
         }

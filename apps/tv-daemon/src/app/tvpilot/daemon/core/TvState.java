@@ -39,6 +39,8 @@ public final class TvState {
          * trampolines into another package (YouTube Music opens YouTube's activity).
          */
         boolean handover;
+        /** Read playback afresh for the after-state (media actions). */
+        boolean freshPlayback;
 
         public Settle(long quietMs, long maxMs, String untilPackage) {
             this.quietMs = quietMs;
@@ -48,6 +50,11 @@ public final class TvState {
 
         public Settle acceptHandover() {
             handover = true;
+            return this;
+        }
+
+        public Settle freshPlayback() {
+            freshPlayback = true;
             return this;
         }
     }
@@ -71,6 +78,11 @@ public final class TvState {
     public KeyTool.Sender keySender;
     /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
     public volatile Navigator.Result lastNavigation;
+
+    /** Playback state over the local ADB link, or null in builds without one. */
+    public PlaybackSource playback;
+    /** How old a playback reading a snapshot may reuse (ms). */
+    public static final long PLAYBACK_TTL_MS = 1000;
 
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
     public boolean screenshots;
@@ -164,11 +176,32 @@ public final class TvState {
 
     /** A full snapshot now; permission-missing when the service is off. */
     public Snapshot snapshot(String region, int maxElements, String captureStatus) throws Failure {
+        return snapshot(region, maxElements, captureStatus, PLAYBACK_TTL_MS);
+    }
+
+    /**
+     * A snapshot whose playback reading is at most playbackMaxAgeMs old (0: read now; negative: leave playback
+     * null, for the navigator's many intermediate looks).
+     */
+    public Snapshot snapshot(String region, int maxElements, String captureStatus, long playbackMaxAgeMs)
+            throws Failure {
         UiScreen screen = device.capture();
         if (screen == null) throw new Failure(permissionMissing());
         SnapshotBuilder.Options o = options(region, maxElements);
         o.captureStatus = captureStatus;
-        return SnapshotBuilder.build(screen, registry, o);
+        Snapshot s = SnapshotBuilder.build(screen, registry, o);
+        if (playback != null && playbackMaxAgeMs >= 0) s.setPlayback(playback.get(playbackMaxAgeMs));
+        return s;
+    }
+
+    /** A snapshot with a playback reading taken now. */
+    public Snapshot snapshotFresh() throws Failure {
+        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, 0);
+    }
+
+    /** A snapshot without playback: intermediate looks that never reach a result. */
+    public Snapshot look() throws Failure {
+        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
     }
 
     public Snapshot snapshot() throws Failure {
@@ -328,7 +361,8 @@ public final class TvState {
             ScreenCapture.Shot shot = screenshot ? shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
             Snapshot after;
             try {
-                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status);
+                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status,
+                        settle.freshPlayback ? 0 : PLAYBACK_TTL_MS);
             } catch (Failure f) {
                 return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
                         + "look before retrying.", false, true);

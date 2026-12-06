@@ -10,7 +10,9 @@ import java.util.function.Function;
 /** A local ADB link for tests: a settable state, a log of the services run, and scripted outputs. */
 final class FakeLocalAdb implements LocalAdb {
     volatile Status status = new Status(CONNECTED, "connected to 127.0.0.1:5555");
+    /** Services run, except read-only dumpsys reads (kept in {@link #reads}). */
     final List<String> ran = Collections.synchronizedList(new ArrayList<>());
+    final List<String> reads = Collections.synchronizedList(new ArrayList<>());
     int connectCalls;
     /** Output per service; default empty. May throw an AdbException via {@link #failure}. */
     Function<String, byte[]> output = s -> new byte[0];
@@ -29,6 +31,10 @@ final class FakeLocalAdb implements LocalAdb {
     @Override
     public byte[] run(String service, long timeoutMs, int maxBytes) throws IOException {
         if (!status.connected()) throw new NotConnected(status);
+        if (service.startsWith("exec:dumpsys ")) {
+            reads.add(service);
+            return output.apply(service);
+        }
         ran.add(service);
         if (failure != null) throw failure;
         return output.apply(service);

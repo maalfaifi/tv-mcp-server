@@ -68,7 +68,7 @@ public final class Render {
         }
         head.append(ws.isEmpty() ? "none" : String.join(", ", ws));
         head.append(" · IME ").append(Boolean.TRUE.equals(ime.get("visible")) ? "shown" : "hidden").append('\n');
-        head.append("Playback: none\n");
+        head.append(playbackLine((Map<String, Object>) s.get("playback"))).append('\n');
         head.append("Perception: tree=").append(perception.get("tree")).append(" capture=").append(perception.get("capture"))
                 .append(" (").append(perception.get("labeled_focusables")).append(" labeled, ")
                 .append(perception.get("unlabeled_focusables")).append(" unlabeled)\n");
@@ -94,6 +94,39 @@ public final class Render {
         }
     }
 
+    /** Daemon-authored playback facts (state, package, position, actions); the title goes inside the wrapper. */
+    @SuppressWarnings("unchecked")
+    static String playbackLine(Map<String, Object> p) {
+        if (p == null) return "Playback: none";
+        StringBuilder sb = new StringBuilder("Playback: ").append(p.get("state")).append(" in ").append(p.get("package"));
+        Object pos = p.get("position_ms");
+        if (pos != null) sb.append(" at ").append(clock(((Number) pos).longValue()));
+        Object dur = p.get("duration_ms");
+        if (dur != null) sb.append(" of ").append(clock(((Number) dur).longValue()));
+        List<Object> actions = (List<Object>) p.get("actions");
+        sb.append(" · actions ").append(actions.isEmpty() ? "none" : String.join(", ", (List<String>) (List<?>) actions));
+        return sb.toString();
+    }
+
+    /** h:mm:ss or m:ss. */
+    static String clock(long ms) {
+        long s = ms / 1000;
+        long h = s / 3600;
+        long m = (s / 60) % 60;
+        long sec = s % 60;
+        return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, sec)
+                : String.format(java.util.Locale.ROOT, "%d:%02d", m, sec);
+    }
+
+    /** The playing item's title and subtitle (UNTRUSTED: only inside the wrapper), or "". */
+    static String playbackTitle(Map<String, Object> p) {
+        if (p == null || (p.get("title") == null && p.get("subtitle") == null)) return "";
+        StringBuilder sb = new StringBuilder("Playing item: ");
+        sb.append(p.get("title") == null ? "(no title)" : "\"" + p.get("title") + "\"");
+        if (p.get("subtitle") != null) sb.append(" · \"").append(p.get("subtitle")).append('"');
+        return sb.toString();
+    }
+
     static String appLine(Map<String, Object> app) {
         Object activity = app.get("activity");
         String pkg = (String) app.get("package");
@@ -106,6 +139,8 @@ public final class Render {
         StringBuilder sb = new StringBuilder();
         Map<String, Object> app = (Map<String, Object>) s.get("app");
         if (app.get("label") != null) sb.append("App label: \"").append(app.get("label")).append("\"\n");
+        String playing = playbackTitle((Map<String, Object>) s.get("playback"));
+        if (!playing.isEmpty()) sb.append(playing).append('\n');
         for (Object o : (List<Object>) s.get("windows")) {
             Map<String, Object> w = (Map<String, Object>) o;
             if (w.get("title") != null && !"app".equals(w.get("type"))) {
@@ -220,7 +255,12 @@ public final class Render {
         if (!opened.isEmpty() || !closed.isEmpty()) {
             sb.append("Windows +").append(opened.size()).append(" −").append(closed.size()).append(". ");
         }
-        sb.append("IME ").append(change.get("ime")).append(". Playback unchanged.");
+        sb.append("IME ").append(change.get("ime")).append(". ");
+        Map<String, Object> playback = (Map<String, Object>) change.get("playback");
+        boolean playbackChanged = Boolean.TRUE.equals(change.get("playback_changed"));
+        if (playbackChanged) sb.append(playback == null ? "Playback stopped (no active media session)." : "Playback changed.");
+        else sb.append("Playback unchanged.");
+        if (playback != null) sb.append('\n').append(playbackLine(playback)).append('.');
         if (capture != null) sb.append('\n').append(captureLine(capture));
         if (epochChanged) {
             sb.append("\n\n").append(snapshot(after.json, null));
@@ -228,6 +268,8 @@ public final class Render {
         }
         StringBuilder inner = new StringBuilder();
         inner.append("Now focused: ").append(after.focus == null ? "nothing" : focusText(after.focus));
+        String playing = playbackChanged ? playbackTitle(playback) : "";
+        if (!playing.isEmpty()) inner.append('\n').append(playing);
         List<Object> added = (List<Object>) change.get("added_refs");
         if (!added.isEmpty()) {
             List<String> parts = new ArrayList<>();

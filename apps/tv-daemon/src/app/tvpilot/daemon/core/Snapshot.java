@@ -41,6 +41,14 @@ public final class Snapshot {
     public final List<String> texts = new java.util.ArrayList<>();
     /** Title of the foreground app window, or null (UNTRUSTED). */
     public String windowTitle;
+    /** $defs/Playback or null (title and subtitle UNTRUSTED). */
+    public Map<String, Object> playback;
+
+    /** Sets playback here and in the JSON. */
+    void setPlayback(Map<String, Object> p) {
+        playback = p;
+        json.put("playback", p);
+    }
 
     /** One element's facts, before truncation. Screen-derived strings are UNTRUSTED. */
     public static final class Item {

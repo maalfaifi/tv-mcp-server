@@ -35,7 +35,7 @@ public final class FocusTools {
         return new Navigator.Tv() {
             @Override
             public Snapshot look() throws TvState.Failure {
-                return tv.snapshot();
+                return tv.look();
             }
 
             @Override
@@ -294,7 +294,7 @@ public final class FocusTools {
         String launcher = tv.device.launcherPackage();
         if (!"card".equals(card.role) || launcher == null || !launcher.equals(card.windowPackage)) return null;
         tv.settle(new TvState.Settle(250, 1500, null), tv.device.uptimeMs());
-        Snapshot s = tv.snapshot();
+        Snapshot s = tv.look();
         Snapshot.Item f = s.focused();
         if (f == null || f.windowId == card.windowId || !launcher.equals(f.windowPackage) || f.rowKey == null) return null;
         if (!OPEN_LABELS.contains(f.label.trim().toLowerCase(java.util.Locale.ROOT))) return null;
