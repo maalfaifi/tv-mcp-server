@@ -23,8 +23,8 @@ of them on the device. The **agent** is any MCP client: it runs the loop and tal
 - **Milestone 1** (decisions A20-A22): Claude Code connects straight to the daemon. There is no TVPilot host
   or prompt: the daemon's MCP `instructions` ([`protocol/guide.md`](protocol/guide.md)), tool descriptions and
   results are all the model gets. Claude Code's approval prompt is a second safety layer on top of the
-  daemon's floor (no typing into password fields, confirmation before purchases, sign-in/out, account
-  switches and settings changes).
+  daemon's floor (no typing into password fields, confirmation before purchases, subscriptions,
+  sign-in/out, account switches and settings changes).
 - **Later:** `apps/host` (a Python agent host with CLI and LAN web chat, bring-your-own OpenAI-compatible LLM)
   is postponed; after it, a Swift port in an iOS app. The tool contract is language-neutral JSON Schema, so
   any of them talks to the same daemon.
@@ -87,7 +87,7 @@ scripts/live-suite.sh T1 T9      # some of them
 ```
 
 Results go to `build/live-suite/<timestamp>/` (not committed); judge each task from its final screen, and record
-runs in the doc.
+runs in the doc. Run 1 (2026-12-06) passed 8 of 10, including the milestone 1 exit test (T1).
 
 ## Docs
 
