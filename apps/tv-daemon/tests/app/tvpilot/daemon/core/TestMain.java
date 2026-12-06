@@ -13,6 +13,9 @@ import java.util.Comparator;
 public final class TestMain {
     private static final Class<?>[] SUITES = {
             JsonTest.class,
+            BearerAuthTest.class,
+            McpServerTest.class,
+            HttpServerTest.class,
     };
 
     public static void main(String[] args) throws Exception {
