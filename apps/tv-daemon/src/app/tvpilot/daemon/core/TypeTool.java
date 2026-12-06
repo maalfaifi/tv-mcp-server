@@ -286,6 +286,7 @@ public final class TypeTool implements Tool {
             }
         }
         refuseEditor(t, pkg);
+        refuseOtherField(t);
         if (!tv.device.imeCommit(text, append, pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                     + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
@@ -316,6 +317,18 @@ public final class TypeTool implements Tool {
         throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
                 + "than [" + t.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
                 + "retry.", false, false));
+    }
+
+    /**
+     * Fails (nothing typed) unless the field with input focus, the one the keyboard attached to, is the target
+     * node itself: focus can move to another ordinary field of the same app (an app moving it on open, a
+     * click that landed elsewhere), which the editor checks cannot tell apart.
+     */
+    private void refuseOtherField(Snapshot.Item t) throws Exception {
+        if (hasFocus(tv.look(), t)) return;
+        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+                + "than [" + t.ref + "] (focus moved). Nothing was typed. Call tv_snapshot, select the field with "
+                + "tv_select, and retry.", false, false));
     }
 
     private boolean await(long since) throws InterruptedException {

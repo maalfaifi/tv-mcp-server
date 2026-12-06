@@ -35,6 +35,8 @@ final class FieldTv implements Device {
     boolean focusIgnored;
     /** The field keyboard input really goes to (null: the focused one), e.g. a password field next to it. */
     String imeLandsOn;
+    /** The field input focus moves to when our keyboard becomes active (the app moves it), or null. */
+    String focusJumpsTo;
     /** The package the attached editor reports. */
     String editorPackage = PKG;
     String defaultIme = LATIN;
@@ -69,6 +71,7 @@ final class FieldTv implements Device {
                 }
                 defaultIme = id;
                 if (defaultIme.equals(OURS)) imeSetAt = now;
+                if (defaultIme.equals(OURS) && focusJumpsTo != null) focused = focusJumpsTo;
                 return FakeLocalAdb.utf8("Input method " + defaultIme + " selected for user #0\n");
             }
             if (service.equals("shell:input keyevent 66")) submitted.add(focused + ":enter");

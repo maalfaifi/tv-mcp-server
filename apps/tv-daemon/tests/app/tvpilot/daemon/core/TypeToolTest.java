@@ -189,6 +189,19 @@ public class TypeToolTest {
         T.eq(FieldTv.LATIN, tv.defaultIme);
     }
 
+    public void testImeNeverTypesIntoAnotherFieldOfTheSameApp() {
+        tv.values.put("q", "kept");
+        tv.focusJumpsTo = "q"; // an ordinary text field of the same app, not the target
+        Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + ",\"submit\":true}");
+        T.eq("not-actionable", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.contains((String) map(sc(r).get("error")).get("message"), "Nothing was typed");
+        T.check(tv.typedLog.isEmpty() && tv.submitted.isEmpty(), "nothing typed or submitted");
+        T.eq("kept", tv.values.get("q"));
+        T.eq("Old", tv.values.get("name"));
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+    }
+
     public void testImeFailsWhenTheFieldRefusesFocus() {
         tv.focused = "q";
         tv.focusRefused = true;
