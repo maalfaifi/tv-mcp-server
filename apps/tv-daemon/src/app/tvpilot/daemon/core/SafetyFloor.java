@@ -289,6 +289,8 @@ public final class SafetyFloor {
      */
     public static Flag classify(Snapshot s, Snapshot.Item target) {
         if (target == null || "opaque".equals(s.tree) || "none".equals(s.tree)) return null;
+        Flag prompt = systemPrompt(s, target);
+        if (prompt != null) return prompt;
         boolean inSettings = isSettingsPackage(target.windowPackage)
                 || ("app".equals(target.windowType) && isSettingsPackage(s.packageName));
         if (inSettings) return settings(s, target);
@@ -304,6 +306,52 @@ public final class SafetyFloor {
                     InfoTool.clip(target.label.isEmpty() ? "profile picker" : target.label, 80))), "picker");
         }
         return f;
+    }
+
+    /** Packages that show Android's runtime-permission and install prompts. */
+    static final List<String> PERMISSION_PACKAGES = Collections.unmodifiableList(Arrays.asList(
+            "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+            "com.android.packageinstaller", "com.google.android.packageinstaller"));
+    static final String SYSTEM_UI = "com.android.systemui";
+    /** Words of the "Allow USB debugging?" prompt (System UI), English and Arabic (normalized). */
+    private static final String[] DEBUGGING_WORDS = {"debugging", "تصحيح"};
+
+    /**
+     * Granting a system prompt is a settings change (a daemon decision, documented in apps/tv-daemon/README.md):
+     * "Allow" (and its variants: "Always allow", "Allow only while using the app", "السماح") on a permission
+     * prompt, and "Allow"/"OK"/"Always allow" on System UI's "Allow USB debugging?" prompt, which hands an ADB
+     * key full control of the TV. "Deny" and "Cancel" are never flagged.
+     */
+    static Flag systemPrompt(Snapshot s, Snapshot.Item t) {
+        String pkg = t.windowPackage != null ? t.windowPackage : s.packageName;
+        if (pkg == null) return null;
+        boolean permission = PERMISSION_PACKAGES.contains(pkg);
+        boolean usb = false;
+        if (!permission && SYSTEM_UI.equals(pkg)) {
+            List<String> context = new ArrayList<>(s.texts);
+            context.addAll(s.dialogTexts);
+            if (t.windowTitle != null) context.add(t.windowTitle);
+            for (String c : context) {
+                for (String w : words(c)) {
+                    for (String d : DEBUGGING_WORDS) if (w.equals(d) || (arabic(d) && wordMatches(w, d, true))) usb = true;
+                }
+            }
+        }
+        if (!permission && !usb) return null;
+        boolean grant = isAllow(t.label) || (usb && (t.checkable
+                || CONFIRM_LABELS.contains(String.join(" ", words(t.label)))));
+        if (!grant) return null;
+        String what = t.label.isEmpty() ? (usb ? "Allow USB debugging" : "Allow") : t.label;
+        return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(InfoTool.clip(what, 80))), "dialog");
+    }
+
+    /** "Allow", "Always allow", "Allow all the time", "السماح", "اسمح"...: a label that grants. */
+    static boolean isAllow(String label) {
+        List<String> ws = words(label);
+        if (ws.isEmpty()) return false;
+        if (ws.contains("allow")) return !ws.contains("don't") && !ws.contains("dont") && !ws.contains("not");
+        for (String w : ws) if (wordMatches(w, "سماح", true) || wordMatches(w, "اسمح", true)) return !ws.contains("عدم");
+        return false;
     }
 
     /** Settings rules: toggles, sliders, checkables, destructive labels; other categories only as the action. */

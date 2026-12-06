@@ -281,6 +281,34 @@ public class SafetyFloorTest {
         for (UiNode g : grid.children) T.check(!g.isSensitive(), "multi-character box");
     }
 
+    static final String PERMS = "com.google.android.permissioncontroller";
+    static final String SYSTEMUI = "com.android.systemui";
+
+    public void testGrantingASystemPromptIsASettingsChange() {
+        String q = "Allow Movies to record audio?";
+        for (String allow : new String[] {"Allow", "Always allow", "Allow only while using the app", "ALLOW",
+                "السماح", "السماح دائمًا", "اسمح"}) {
+            SafetyFloor.Flag f = flag(PERMS, allow, q);
+            T.check(f != null, "flagged: " + allow);
+            T.eq("settings", f.category);
+            T.eq("dialog", f.source);
+        }
+        T.eq("settings", flag("com.android.permissioncontroller", "Allow", q).category);
+        T.eq("settings", flag("com.google.android.packageinstaller", "Allow", q).category);
+        for (String deny : new String[] {"Deny", "Don't allow", "Deny & don't ask again", "عدم السماح", "رفض"}) {
+            T.check(flag(PERMS, deny, q) == null, "not flagged: " + deny);
+        }
+        // The USB debugging prompt: Allow, OK and the "Always allow" checkbox.
+        String usb = "Allow USB debugging?";
+        T.eq("settings", flag(SYSTEMUI, "Allow", usb, "The computer's RSA key fingerprint is: 12:AB").category);
+        T.eq("settings", flag(SYSTEMUI, "OK", usb).category);
+        T.eq("settings", flag(SYSTEMUI, "موافق", "هل تريد السماح بتصحيح أخطاء USB؟").category);
+        T.check(flag(SYSTEMUI, "Cancel", usb) == null, "cancel passes");
+        // Other System UI screens and other apps' "Allow" buttons are not prompts.
+        T.check(flag(SYSTEMUI, "OK", "Volume") == null, "a System UI OK elsewhere");
+        T.check(flag(MOVIES, "Allow", "Allow notifications from friends") == null, "an app's own Allow");
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");
