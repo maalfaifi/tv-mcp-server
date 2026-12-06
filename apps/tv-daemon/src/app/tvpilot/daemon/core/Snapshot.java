@@ -71,6 +71,10 @@ public final class Snapshot {
         /** UiNode.ACT_* bits. */
         public int actions;
 
+        public boolean has(int action) {
+            return (actions & action) != 0;
+        }
+
         public int centerX() {
             return (bounds[0] + bounds[2]) / 2;
         }

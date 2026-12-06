@@ -1,0 +1,404 @@
+package app.tvpilot.daemon.core;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Moves focus to an element (tv_focus, and tv_select before it presses). A ladder of three rungs, cheapest first,
+ * each verified by reading the screen:
+ * <ol>
+ * <li><b>accessibility</b>: ACTION_FOCUS on the node, verified about 150 ms later (Google TV often ignores it).</li>
+ * <li><b>predicted</b>: a D-pad path computed from the row structure, row first (vertical moves to the target's
+ *     row, then sideways along it), each leg sent as one batch of keys and verified with one look. A leg that
+ *     ends anywhere unexpected hands over to the next rung from where focus is.</li>
+ * <li><b>stepped</b>: one key at a time, reading the screen after each, with the rules the prototype learned on
+ *     the real TV: row first (RIGHT on the top tab bar switches tabs), a carousel is "stuck" only if both the
+ *     focused bounds and label are unchanged (fixed-focus carousels scroll items under a fixed slot), relocate
+ *     the target by label preferring focusable matches, a visit-count loop guard, dead-end detection, and at
+ *     most {@link #MAX_PRESSES} presses in all.</li>
+ * </ol>
+ * Pure Java: the TV is behind {@link Tv}. Failure messages are daemon-authored and name elements by ref only.
+ */
+public final class Navigator {
+    public static final int MAX_PRESSES = 25;
+    /** Accessibility focus is judged after this long. */
+    static final long A11Y_VERIFY_MS = 150;
+    static final long ARROW_QUIET_MS = 120;
+    static final long ARROW_MAX_MS = 800;
+
+    /** What navigation needs from the TV. */
+    public interface Tv {
+        /** A fresh snapshot (refs stay stable within the epoch). */
+        Snapshot look() throws TvState.Failure;
+
+        /** ACTION_FOCUS on the target's node; false if refused or unsupported. */
+        boolean focusNode(Snapshot.Item target);
+
+        /** Whether D-pad keys can be injected. */
+        boolean keys();
+
+        /** Sends these keys (UP/DOWN/LEFT/RIGHT) in order, as fast as the TV takes them. */
+        void press(List<String> keys) throws IOException;
+
+        /** Waits until the screen is quiet for quietMs (at most maxMs). */
+        void settle(long quietMs, long maxMs) throws InterruptedException;
+
+        long now();
+    }
+
+    /** The outcome, with what it cost. */
+    public static final class Result {
+        public boolean ok;
+        /** already, accessibility, predicted, stepped; or the rung that failed. */
+        public String rung = "already";
+        public int presses;
+        public int looks;
+        public long elapsedMs;
+        /** Keys in order, e.g. "DOWN x2, RIGHT x3". */
+        public String keys = "";
+        /** The latest screen and the focused element on it (null if nothing has focus). */
+        public Snapshot last;
+        public Snapshot.Item focus;
+        /** Failure kind: no-keys, dead-end, loop, lost-focus, target-gone, screen-changed, limit. */
+        public String failure;
+        /** Daemon-authored, refs only. */
+        public String message;
+        /** Something may have changed on the TV (a key or an accessibility focus was sent). */
+        public boolean committed;
+        /** Whether ACTION_FOCUS was tried and what it did: untried, refused, ignored, worked. */
+        public String accessibility = "untried";
+    }
+
+    private final Tv tv;
+    private final List<String> sent = new ArrayList<>();
+    private Result res;
+    private long started;
+
+    public Navigator(Tv tv) {
+        this.tv = tv;
+    }
+
+    /** Moves focus to target, found in start (the screen the ref came from). */
+    public Result focus(Snapshot start, Snapshot.Item target) throws IOException, InterruptedException, TvState.Failure {
+        res = new Result();
+        started = tv.now();
+        res.last = start;
+        res.focus = start.focused();
+        Snapshot.Item t = target;
+        if (onTarget(start, t)) return ok("already");
+
+        // Rung 1: accessibility focus.
+        if (t.has(UiNode.ACT_FOCUS) || t.focusable) {
+            if (tv.focusNode(t)) {
+                res.committed = true;
+                tv.settle(40, A11Y_VERIFY_MS);
+                Snapshot s = look();
+                if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
+                Snapshot.Item tt = relocate(s, target, t);
+                if (tt != null && onTarget(s, tt)) {
+                    res.accessibility = "worked";
+                    return ok("accessibility");
+                }
+                res.accessibility = "ignored";
+                if (tt != null) t = tt;
+            } else {
+                res.accessibility = "refused";
+            }
+        }
+        if (!tv.keys()) return fail("accessibility", "no-keys", t);
+
+        Snapshot s = res.last;
+        if (s.focused() == null) {
+            // Wake focus on screens that start unfocused.
+            send("DOWN");
+            s = stepLook();
+            if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
+            t = relocate(s, target, t);
+            if (t == null) return fail("stepped", "target-gone", null);
+            if (onTarget(s, t)) return ok("stepped");
+        }
+
+        // Rung 2: predict a row-first path, one batch per leg, verify each leg once.
+        for (int leg = 0; leg < 2; leg++) {
+            List<String> path = predict(s, s.focused(), t);
+            if (path == null || path.isEmpty() || res.presses + path.size() > MAX_PRESSES) break;
+            sendAll(path);
+            tv.settle(ARROW_QUIET_MS + 30, ARROW_MAX_MS + 120L * path.size());
+            s = look();
+            if (s.epochId != start.epochId) return fail("predicted", "screen-changed", null);
+            Snapshot.Item tt = relocate(s, target, t);
+            if (tt == null) return fail("predicted", "target-gone", null);
+            t = tt;
+            if (onTarget(s, t)) return ok("predicted");
+            if (s.focused() == null) return fail("predicted", "lost-focus", t);
+        }
+
+        // Rung 3: step and observe.
+        Set<String> stuck = new HashSet<>();
+        Map<String, Integer> visits = new HashMap<>();
+        while (res.presses < MAX_PRESSES) {
+            Snapshot.Item f = s.focused();
+            if (f == null) return fail("stepped", "lost-focus", t);
+            String state = state(f);
+            int v = visits.containsKey(state) ? visits.get(state) + 1 : 1;
+            visits.put(state, v);
+            if (v > 2) return fail("stepped", "loop", t);
+            List<String> options = new ArrayList<>();
+            for (String d : directions(f, t)) if (!stuck.contains(d)) options.add(d);
+            if (options.isEmpty()) return fail("stepped", "dead-end", t);
+            String dir = options.get(0);
+            send(dir);
+            s = stepLook();
+            if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
+            Snapshot.Item after = s.focused();
+            // Same bounds and label: stuck. Same bounds, new label: a fixed-focus carousel scrolled.
+            if (after != null && state(after).equals(state)) stuck.add(dir);
+            else stuck.clear();
+            Snapshot.Item tt = relocate(s, target, t);
+            if (tt == null) return fail("stepped", "target-gone", null);
+            t = tt;
+            if (onTarget(s, t)) return ok("stepped");
+        }
+        return fail("stepped", "limit", t);
+    }
+
+    // ------------------------------------------------------------------------------------- keys and looks
+
+    private void send(String key) throws IOException {
+        sendAll(Collections.singletonList(key));
+    }
+
+    private void sendAll(List<String> keys) throws IOException {
+        res.committed = true; // from here a key may have been sent, whatever happens
+        tv.press(keys);
+        res.presses += keys.size();
+        sent.addAll(keys);
+    }
+
+    private Snapshot look() throws TvState.Failure {
+        Snapshot s = tv.look();
+        res.looks++;
+        res.last = s;
+        res.focus = s.focused();
+        return s;
+    }
+
+    private Snapshot stepLook() throws TvState.Failure, InterruptedException {
+        tv.settle(ARROW_QUIET_MS, ARROW_MAX_MS);
+        return look();
+    }
+
+    private Result ok(String rung) {
+        res.ok = true;
+        res.rung = rung;
+        return finish();
+    }
+
+    private Result finish() {
+        res.elapsedMs = tv.now() - started;
+        res.keys = runs(sent);
+        return res;
+    }
+
+    /** "DOWN x2, RIGHT" */
+    static String runs(List<String> keys) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < keys.size(); ) {
+            int j = i;
+            while (j < keys.size() && keys.get(j).equals(keys.get(i))) j++;
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(keys.get(i));
+            if (j - i > 1) sb.append(" x").append(j - i);
+            i = j;
+        }
+        return sb.toString();
+    }
+
+    private Result fail(String rung, String kind, Snapshot.Item t) {
+        res.ok = false;
+        res.rung = rung;
+        res.failure = kind;
+        Snapshot.Item f = res.focus;
+        String at = f == null ? "nothing has focus" : "focus is at [" + f.ref + "]";
+        String target = t == null ? "the target" : "the target [" + t.ref + "]";
+        String last = sent.isEmpty() ? "" : " after " + sent.get(sent.size() - 1);
+        String pressed = res.presses + (res.presses == 1 ? " press" : " presses");
+        boolean otherRow = f != null && t != null && (f.rowKey == null || !f.rowKey.equals(t.rowKey));
+        String hint = otherRow ? " " + capital(target) + " is in another row: move to that row first (tv_focus on an "
+                + "element in it, or tv_key " + vertical(f, t) + "), or use tv_key." : " Try another route or use tv_key.";
+        switch (kind) {
+            case "no-keys":
+                res.message = "The app ignored accessibility focus and key injection is not available, so focus could "
+                        + "not be moved to " + target + "; " + at + ".";
+                break;
+            case "dead-end":
+                res.message = "Focus stopped at [" + f.ref + "]" + last + " (dead end) after " + pressed
+                        + " and cannot reach " + target + "." + hint;
+                break;
+            case "loop":
+                res.message = "Focus went in circles around [" + f.ref + "] after " + pressed + " without reaching "
+                        + target + "." + hint;
+                break;
+            case "lost-focus":
+                res.message = "Focus disappeared after " + pressed + " while moving to " + target + ". Call "
+                        + "tv_snapshot to see the screen.";
+                break;
+            case "target-gone":
+                res.message = "The target left the screen after " + pressed + " (the screen changed); " + at
+                        + ". Use the latest snapshot.";
+                break;
+            case "screen-changed":
+                res.message = "The screen changed (a new epoch) after " + pressed + " while moving focus; " + at
+                        + ". Use the latest snapshot: old refs are invalid.";
+                break;
+            default:
+                res.message = "Gave up after " + pressed + " without reaching " + target + "; " + at + "." + hint;
+        }
+        return finish();
+    }
+
+    private static String capital(String s) {
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String vertical(Snapshot.Item f, Snapshot.Item t) {
+        return t.centerY() < f.centerY() ? "UP" : "DOWN";
+    }
+
+    // ------------------------------------------------------------------------------------- geometry
+
+    private static String state(Snapshot.Item f) {
+        return f.bounds[0] + "," + f.bounds[1] + "," + f.bounds[2] + "," + f.bounds[3] + "|" + f.label;
+    }
+
+    /** Focus is on the target: the same element, or (fixed-focus carousels) the same label in the same row. */
+    static boolean onTarget(Snapshot s, Snapshot.Item t) {
+        Snapshot.Item f = s.focused();
+        if (f == null || t == null) return false;
+        if (f.ref == t.ref) return true;
+        if (t.label.isEmpty() || !t.label.equals(f.label)) return false;
+        return f.rowKey == null ? t.rowKey == null : f.rowKey.equals(t.rowKey);
+    }
+
+    /**
+     * The target on a newer screen: the same ref with the same label, else an element with the same label
+     * (focusable first, same row first, nearest to where it was), else null.
+     */
+    static Snapshot.Item relocate(Snapshot s, Snapshot.Item original, Snapshot.Item lastSeen) {
+        Snapshot.Item same = s.items.get(lastSeen.ref);
+        if (same != null && same.label.equals(lastSeen.label)) return same;
+        if (original.label.isEmpty()) return null;
+        Snapshot.Item best = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (Snapshot.Item it : s.items.values()) {
+            if (!it.label.equals(original.label)) continue;
+            int score = (it.focusable ? 0 : 1_000_000)
+                    + (lastSeen.rowKey != null && lastSeen.rowKey.equals(it.rowKey) ? 0 : 100_000)
+                    + Math.abs(it.centerX() - lastSeen.centerX()) + Math.abs(it.centerY() - lastSeen.centerY());
+            if (score < bestScore) {
+                bestScore = score;
+                best = it;
+            }
+        }
+        return best;
+    }
+
+    /** Candidate directions from focus toward the target, best first: along a shared row, else row first. */
+    static List<String> directions(Snapshot.Item f, Snapshot.Item t) {
+        int dx = t.centerX() - f.centerX();
+        int dy = t.centerY() - f.centerY();
+        String h = dx > 0 ? "RIGHT" : "LEFT";
+        String v = dy > 0 ? "DOWN" : "UP";
+        List<String> out = new ArrayList<>();
+        if (f.rowKey != null && f.rowKey.equals(t.rowKey)) {
+            if ("horizontal".equals(f.rowOrientation)) {
+                out.add(h);
+                return out;
+            }
+            if ("vertical".equals(f.rowOrientation)) {
+                out.add(v);
+                return out;
+            }
+        }
+        // Reach the target's row first: TV screens are rows of carousels under a tab bar, and moving sideways in
+        // the wrong row scrolls a carousel or, on the tab bar, switches the whole page.
+        if (Math.abs(dx) < 10) {
+            out.add(v);
+        } else if (Math.abs(dy) < 10) {
+            out.add(h);
+        } else if (Math.abs(dy) > 40) {
+            out.add(v);
+            out.add(h);
+        } else {
+            out.add(h);
+            out.add(v);
+        }
+        return out;
+    }
+
+    /**
+     * The next leg of a row-first path, or null when the layout is not predictable: along the row when focus is
+     * already in the target's row, else the vertical moves to it (counting the row bands in between). Only rows
+     * of horizontal carousels and vertical lists are predicted; loose elements in the way, grids and side-by-side
+     * rows make the stepped rung take over.
+     */
+    static List<String> predict(Snapshot s, Snapshot.Item f, Snapshot.Item t) {
+        if (f == null || f.rowKey == null || t.rowKey == null || !t.focusable) return null;
+        if (f.rowKey.equals(t.rowKey)) {
+            Snapshot.RowInfo row = row(s, f.rowKey);
+            if (row == null || "grid".equals(row.orientation)) return null;
+            List<Integer> focusables = new ArrayList<>();
+            for (int r : row.refs) {
+                Snapshot.Item it = s.items.get(r);
+                if (it != null && it.focusable) focusables.add(r);
+            }
+            int a = focusables.indexOf(f.ref);
+            int b = focusables.indexOf(t.ref);
+            if (a < 0 || b < 0 || a == b) return null;
+            boolean horizontal = "horizontal".equals(row.orientation);
+            String key = horizontal ? (b > a ? "RIGHT" : "LEFT") : (b > a ? "DOWN" : "UP");
+            return Collections.nCopies(Math.abs(b - a), key);
+        }
+        if (!"horizontal".equals(f.rowOrientation) || !"horizontal".equals(t.rowOrientation)) return null;
+        // Row bands strictly between focus and target, top to bottom.
+        int top = Math.min(f.centerY(), t.centerY());
+        int bottom = Math.max(f.centerY(), t.centerY());
+        List<int[]> bands = new ArrayList<>();
+        for (Snapshot.Item it : s.items.values()) {
+            if (!it.focusable || it.windowId != f.windowId) continue;
+            if (it.rowKey == null) {
+                if (it.centerY() > top && it.centerY() < bottom) return null; // a loose element in the way
+                continue;
+            }
+            if (it.rowKey.equals(f.rowKey) || it.rowKey.equals(t.rowKey)) continue;
+            if (it.centerY() <= top || it.centerY() >= bottom) continue;
+            if (!"horizontal".equals(it.rowOrientation)) return null;
+            boolean merged = false;
+            for (int[] band : bands) {
+                if (it.centerY() >= band[0] && it.centerY() <= band[1]) {
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) bands.add(new int[] {it.bounds[1], it.bounds[3]});
+        }
+        // Side-by-side rows (same band as the focus or target row) are not predictable.
+        for (Snapshot.Item it : s.items.values()) {
+            if (it.rowKey == null || it.rowKey.equals(f.rowKey) || it.rowKey.equals(t.rowKey) || !it.focusable) continue;
+            if (Math.abs(it.centerY() - f.centerY()) < 10 || Math.abs(it.centerY() - t.centerY()) < 10) return null;
+        }
+        String key = t.centerY() > f.centerY() ? "DOWN" : "UP";
+        return Collections.nCopies(bands.size() + 1, key);
+    }
+
+    private static Snapshot.RowInfo row(Snapshot s, String key) {
+        for (Snapshot.RowInfo r : s.rows) if (r.key.equals(key)) return r;
+        return null;
+    }
+}
