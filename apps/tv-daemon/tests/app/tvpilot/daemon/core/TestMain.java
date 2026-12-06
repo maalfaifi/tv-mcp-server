@@ -25,6 +25,7 @@ public final class TestMain {
             AdbWireTest.class,
             LocalAdbTest.class,
             KeyToolTest.class,
+            KeyServerClientTest.class,
             ScreenshotTest.class,
     };
 

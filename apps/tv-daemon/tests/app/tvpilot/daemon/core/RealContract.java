@@ -32,7 +32,10 @@ final class RealContract {
 
     /** The real contract over a fake TV built from the recorded fixtures. */
     static McpServer server(FakeTv tv) throws Exception {
-        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, tv, tv.adb, tv.codec, Log.NONE);
+        Daemon.Local local = new Daemon.Local();
+        local.adb = tv.adb;
+        local.codec = tv.codec;
+        return Daemon.mcpServer(bundle(), "0.1.0", RealContract::mitv, tv, local, Log.NONE);
     }
 
     static McpServer server() throws Exception {

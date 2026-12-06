@@ -117,8 +117,11 @@ public final class DaemonService extends Service {
             final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
             // The key lives in private storage (files/adb) and is created on the first connect, not here.
             LocalAdbLink adb = new LocalAdbLink(new AdbKeyStore(getFilesDir()), AdbKeys.keyName(android.os.Build.MODEL), log);
-            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), adb,
-                    new AndroidCodec(), log);
+            Daemon.Local local = new Daemon.Local();
+            local.adb = adb;
+            local.codec = new AndroidCodec();
+            local.keyServerApk = getPackageCodePath();
+            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);

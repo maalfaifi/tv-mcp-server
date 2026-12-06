@@ -40,6 +40,19 @@ public interface LocalAdb {
         }
     }
 
+    /** A long-lived, two-way device stream (a helper process's stdin/stdout). */
+    interface Pipe {
+        /** Writes all of data; waits for the device's flow control up to timeoutMs. */
+        void write(byte[] data, long timeoutMs) throws IOException;
+
+        /** Reads up to len bytes; -1 at the end. Blocks until data, the end, or timeoutMs. */
+        int read(byte[] b, int off, int len, long timeoutMs) throws IOException;
+
+        boolean isClosed();
+
+        void close();
+    }
+
     /** The current state; never blocks. */
     Status status();
 
@@ -52,4 +65,7 @@ public interface LocalAdb {
      * {@link app.tvpilot.daemon.core.adb.AdbException} saying whether the command may have started.
      */
     byte[] run(String service, long timeoutMs, int maxBytes) throws IOException;
+
+    /** Opens a long-lived stream to a service; throws like {@link #run}. */
+    Pipe open(String service, long timeoutMs) throws IOException;
 }

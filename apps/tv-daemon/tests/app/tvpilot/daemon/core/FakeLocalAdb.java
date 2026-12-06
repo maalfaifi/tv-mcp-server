@@ -34,6 +34,63 @@ final class FakeLocalAdb implements LocalAdb {
         return output.apply(service);
     }
 
+    /** Opens a pipe served by pipeHandler (null: the service is refused). */
+    Function<String, FakePipe> pipes = s -> null;
+
+    @Override
+    public Pipe open(String service, long timeoutMs) throws IOException {
+        if (!status.connected()) throw new NotConnected(status);
+        ran.add(service);
+        FakePipe p = pipes.apply(service);
+        if (p == null) throw new app.tvpilot.daemon.core.adb.AdbException("refused", false, false);
+        return p;
+    }
+
+    /** A scripted pipe: what the helper prints first, and its answer to each written line. */
+    static final class FakePipe implements Pipe {
+        final StringBuilder toRead = new StringBuilder();
+        final List<String> written = new ArrayList<>();
+        Function<String, String> reply = line -> "ok\n";
+        boolean closed;
+
+        FakePipe(String greeting) {
+            toRead.append(greeting);
+        }
+
+        @Override
+        public synchronized void write(byte[] data, long timeoutMs) throws IOException {
+            if (closed) throw new app.tvpilot.daemon.core.adb.AdbException("closed", true, false);
+            String line = new String(data, StandardCharsets.UTF_8);
+            written.add(line.trim());
+            String r = reply.apply(line.trim());
+            if (r == null) closed = true;
+            else toRead.append(r);
+        }
+
+        @Override
+        public synchronized int read(byte[] b, int off, int len, long timeoutMs) throws IOException {
+            if (toRead.length() == 0) {
+                if (closed) return -1;
+                throw new app.tvpilot.daemon.core.adb.AdbException("timed out", true, true);
+            }
+            byte[] d = toRead.toString().getBytes(StandardCharsets.UTF_8);
+            int n = Math.min(len, d.length);
+            System.arraycopy(d, 0, b, off, n);
+            toRead.delete(0, n);
+            return n;
+        }
+
+        @Override
+        public synchronized boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public synchronized void close() {
+            closed = true;
+        }
+    }
+
     String last() {
         return ran.isEmpty() ? null : ran.get(ran.size() - 1);
     }

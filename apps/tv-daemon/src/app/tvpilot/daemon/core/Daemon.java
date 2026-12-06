@@ -6,17 +6,24 @@ import java.util.function.Supplier;
 public final class Daemon {
     private Daemon() {}
 
-    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
-        return tools(bundle, info, device, null, null);
+    /** What the platform adds beyond the accessibility-backed {@link Device}; every field may be null. */
+    public static final class Local {
+        /** The daemon's local ADB link: tv_key, screenshots. */
+        public LocalAdb adb;
+        /** Image encoder for screenshots (needs adb). */
+        public ScreenCapture.Codec codec;
+        /** The daemon's own APK, which holds the key injector run in the shell user's context (needs adb). */
+        public String keyServerApk;
     }
 
-    /**
-     * adb: the daemon's local ADB link, or null for a build without key injection and screenshots. codec:
-     * the platform image encoder for screenshots (needs adb), or null.
-     */
-    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, LocalAdb adb,
-            ScreenCapture.Codec codec) {
-        TvState tv = new TvState(device, adb, adb != null && codec != null ? new ScreenCapture(adb, codec) : null);
+    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
+        return tools(bundle, info, device, new Local());
+    }
+
+    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, Local local) {
+        LocalAdb adb = local.adb;
+        TvState tv = new TvState(device, adb,
+                adb != null && local.codec != null ? new ScreenCapture(adb, local.codec) : null);
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("tv_guide", new GuideTool(bundle));
         registry.implement("tv_info", new InfoTool(bundle, registry, info, tv));
@@ -29,18 +36,21 @@ public final class Daemon {
         registry.implement("tv_wait_for", new WaitTool(tv));
         if (adb != null) {
             tv.keys = true;
-            registry.implement("tv_key", new KeyTool(tv, new KeyTool.InputCommand(adb)));
+            KeyTool.Sender input = new KeyTool.InputCommand(adb);
+            KeyTool.Sender keys = local.keyServerApk == null ? input
+                    : new KeyServerClient(adb, local.keyServerApk, input);
+            registry.implement("tv_key", new KeyTool(tv, keys));
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
         return registry;
     }
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device, Log log) {
-        return mcpServer(bundle, daemonVersion, info, device, null, null, log);
+        return mcpServer(bundle, daemonVersion, info, device, new Local(), log);
     }
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device,
-            LocalAdb adb, ScreenCapture.Codec codec, Log log) {
-        return new McpServer(bundle, daemonVersion, tools(bundle, info, device, adb, codec), log);
+            Local local, Log log) {
+        return new McpServer(bundle, daemonVersion, tools(bundle, info, device, local), log);
     }
 }

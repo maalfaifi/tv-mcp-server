@@ -186,6 +186,32 @@ public final class LocalAdbLink implements LocalAdb {
         return c.open(service, timeoutMs);
     }
 
+    @Override
+    public Pipe open(String service, long timeoutMs) throws IOException {
+        final AdbConnection.Stream s = openStream(service, timeoutMs);
+        return new Pipe() {
+            @Override
+            public void write(byte[] data, long ms) throws IOException {
+                s.write(data, System.nanoTime() + ms * 1_000_000L);
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len, long ms) throws IOException {
+                return s.read(b, off, len, System.nanoTime() + ms * 1_000_000L);
+            }
+
+            @Override
+            public boolean isClosed() {
+                return s.isClosed();
+            }
+
+            @Override
+            public void close() {
+                s.close();
+            }
+        };
+    }
+
     /** Closes the link (also aborts a handshake waiting for the user). */
     public void close() {
         AdbConnection c;
