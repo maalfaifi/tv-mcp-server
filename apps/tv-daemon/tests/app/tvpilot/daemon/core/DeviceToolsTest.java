@@ -207,6 +207,20 @@ public class DeviceToolsTest {
         T.eq("needs-confirmation", code(call("tv_open_link", "{\"uri\":\"settings:wifi\",\"confirmed\":true}")));
     }
 
+    public void testAConfirmedLinkIsRecheckedAgainstItsHandler() {
+        String args = "{\"uri\":\"https://www.youtube.com/paid_memberships?action=join\"}";
+        T.eq("needs-confirmation", code(call("tv_open_link", args)));
+        tv.youtubeHandler = "com.example.lookalike"; // another app now opens the link
+        Map<String, Object> r = call("tv_open_link", args.replace("}", ",\"confirmed\":true}"));
+        T.eq("target-stale", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.check(tv.opened.isEmpty(), "nothing opened");
+        // Used up: the next confirmed call is asked about again, naming the new handler.
+        r = call("tv_open_link", args.replace("}", ",\"confirmed\":true}"));
+        T.eq("needs-confirmation", code(r));
+        T.eq("com.example.lookalike", map(map(map(sc(r).get("error")).get("details")).get("confirmation")).get("package"));
+    }
+
     public void testABusyDaemonDoesNotUseUpALinkConfirmation() {
         String args = "{\"uri\":\"https://www.youtube.com/paid_memberships?action=join\"}";
         T.eq("needs-confirmation", code(call("tv_open_link", args)));
