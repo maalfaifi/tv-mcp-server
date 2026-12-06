@@ -130,4 +130,64 @@ public class RealDumpsTest {
             T.check(text.length() < 12500, f + ": rendering size");
         }
     }
+
+    public void testMovieBoxProUnlabeledIconsGetIdAndPositionHints() {
+        // MovieBoxPro's top bar: download, TV guide, search and favorites are unlabeled icons with view ids.
+        Snapshot s = build("movieboxpro");
+        Map<String, String> hints = new java.util.LinkedHashMap<>();
+        for (Snapshot.Item it : s.items.values()) if (it.labelHint != null) hints.put(it.labelHint, it.label);
+        T.check(hints.containsKey("search") && hints.containsKey("tv guide") && hints.containsKey("favorite")
+                && hints.containsKey("download"), "hints: " + hints);
+        for (String label : hints.values()) T.eq("", label); // hints only for unlabeled elements
+        // Cards without a meaningful id get none; labeled elements never carry one.
+        for (Map<String, Object> e : list(s, "elements")) {
+            if (!"".equals(e.get("label"))) T.check(!e.containsKey("label_hint"), "labeled: " + e);
+        }
+        T.eq("partial", s.tree);
+        T.eq(15L, ((Number) perception(s).get("labeled_focusables")).longValue()); // 9 labels + 6 id hints
+        T.contains((String) perception(s).get("hint"), "view-id hint");
+        String text = Render.snapshot(s.json, null);
+        T.contains(text, "button (unlabeled; id \"search\"; top left, 4th of 11 from left)");
+        T.contains(text, "card (unlabeled; bottom left, 1st of 7 from left)");
+    }
+
+    public void testIdWords() {
+        T.eq("search btn", SnapshotBuilder.idWords("com.example:id/search_btn"));
+        T.eq("tv guide", SnapshotBuilder.idWords("com.movieboxpro.androidtv:id/ivTvGuide"));
+        T.eq("meida track", SnapshotBuilder.idWords("pkg:id/tv_meidaTrack"));
+        T.eq("bottom controller more", SnapshotBuilder.idWords("pkg:id/ll_bottom_controller_more"));
+        T.eq("play", SnapshotBuilder.idWords("pkg:id/ic_iv_play".replace("ic_iv", "iv")));
+        T.eq("srtcelsect", SnapshotBuilder.idWords("pkg:id/tv_srtcelsect"));
+        T.eq("pin entry", SnapshotBuilder.idWords("pkg:id/PINEntry"));
+        T.eq(null, SnapshotBuilder.idWords(null));
+        T.eq(null, SnapshotBuilder.idWords("pkg:id/main_container"));
+        T.eq(null, SnapshotBuilder.idWords("pkg:id/content"));
+        T.eq(null, SnapshotBuilder.idWords("pkg:id/item_42"));
+        T.eq("iv", SnapshotBuilder.idWords("pkg:id/iv")); // a lone widget word stays
+    }
+
+    public void testPlayerOverlayIconsMakeAnOpaqueTreeActionable() {
+        // An overlay of unlabeled id'd icons over a full-screen video view: the video surface gets no hint.
+        UiNode root = SnapshotTest.node("r", "android.widget.FrameLayout", 0, 0, 1920, 1080);
+        UiNode video = SnapshotTest.node("v", "android.widget.FrameLayout", 0, 0, 1920, 1080);
+        video.viewId = "pkg:id/video_view";
+        video.focusable = true;
+        root.children.add(video);
+        String[] ids = {"iv_play", "tv_srtcelsect", "iv_media_quality"};
+        for (int i = 0; i < ids.length; i++) {
+            UiNode b = SnapshotTest.node("b" + i, "android.widget.ImageView", 227 + i * 180, 816, 407 + i * 180, 944);
+            b.focusable = true;
+            b.clickable = true;
+            b.viewId = "pkg:id/" + ids[i];
+            b.focused = i == 0;
+            root.children.add(b);
+        }
+        Snapshot s = SnapshotBuilder.build(SnapshotTest.screen("pkg", "pkg.Player", root), new RefRegistry(),
+                SnapshotTest.options());
+        T.eq("partial", s.tree); // three id'd icons of four focusables: no longer opaque, so refs can be used
+        for (Snapshot.Item it : s.items.values()) {
+            if (it.bounds[2] - it.bounds[0] == 1920) T.eq(null, it.labelHint);
+        }
+        T.contains(Render.snapshot(s.json, null), "Focused: [1] button (unlabeled) (row 0) id \"play\"");
+    }
 }

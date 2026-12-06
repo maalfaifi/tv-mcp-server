@@ -297,6 +297,7 @@ public final class SafetyFloor {
         Flag f = standalone(target.label, "label");
         if (f == null) f = text(target.label, "label");
         if (f == null) f = text(target.detail, "label");
+        if (f == null && target.label.isEmpty()) f = text(target.labelHint, "id"); // e.g. btn_subscribe
         if (f == null) f = text(target.rowTitle, "row");
         if (f == null) for (String d : s.dialogTexts) if ((f = text(d, "dialog")) != null) break;
         if (f == null) f = text(target.windowTitle, "window");

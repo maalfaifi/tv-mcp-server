@@ -153,6 +153,7 @@ public final class Confirmations {
     private static String source(String s) {
         switch (s) {
             case "row": return "its row title";
+            case "id": return "its view id";
             case "dialog": return "the dialog text";
             case "window": return "the window title";
             case "page": return "the page text";

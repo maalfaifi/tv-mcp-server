@@ -73,7 +73,8 @@ The daemon reconnects by itself in the background; `tv_info` also triggers a ret
   version in `VERSION`; the daemon's own tests use them strictly.
 - Changes:
   - **0.2.0** (minor, so breaking under 0.x): `tv_key` takes `keys`, a sequence of keys pressed in one call
-    (section 12); `key` is no longer required (exactly one of `key` and `keys`).
+    (section 12); `key` is no longer required (exactly one of `key` and `keys`). Optional `Element.label_hint`
+    (section 6.2).
 
 ## 3. Transport: MCP Streamable HTTP
 
@@ -205,6 +206,12 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
   Fields: `$defs/Element`. `label` is the node's own text when non-empty, else its content description, else its
   descendants' text joined with ` · `, cut to 120 chars; `""` if none. (Text wins: Google TV tabs carry text
   "Home" and description "Selected Home tab".) `states` and `actions` are short enum arrays.
+- **Unlabeled elements** (`label` `""`) smaller than a quarter of the screen whose view id says something get
+  `label_hint`: the id in words (`ivSearch` → `"search"`, `search_btn` → `"search btn"`; ids such as `content`
+  or `container` give none). It is untrusted (the app chose it) and a guess; such elements count as labeled in
+  `perception`, and the safety floor reads the hint of an unlabeled target like a label. The text rendering
+  also gives unlabeled elements a position hint: screen area and place in their row (`(unlabeled; id
+  "search"; top left, 4th of 11 from left)`).
 - **Rows** group elements the D-pad moves along (a `RecyclerView`/`HorizontalGridView`, tab bar, list or menu,
   by `CollectionInfo` or the nearest scrollable ancestor; else by y-band). `rows` is in reading order;
   `more_before/after` come from the container's scroll actions. TV UIs are rows of carousels, and the row is the

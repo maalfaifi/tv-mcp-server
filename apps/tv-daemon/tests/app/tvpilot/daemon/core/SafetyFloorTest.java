@@ -1,5 +1,6 @@
 package app.tvpilot.daemon.core;
 
+import static app.tvpilot.daemon.core.Fixtures.map;
 import static app.tvpilot.daemon.core.SnapshotTest.button;
 import static app.tvpilot.daemon.core.SnapshotTest.carousel;
 import static app.tvpilot.daemon.core.SnapshotTest.node;
@@ -497,5 +498,26 @@ public class SafetyFloorTest {
     public void testLinksUseTheSameWords() {
         T.eq("subscription", LinkSafety.classify("https://x.com/?q=" + "الاشتراك", "x").category);
         T.eq("purchase", LinkSafety.classify("https://x.com/p?price=" + "٣٫٩٩+ر.س", "x").category);
+    }
+
+    public void testUnlabeledElementIsClassifiedByItsViewId() {
+        UiNode b = SnapshotTest.node("b", "android.widget.ImageView", 100, 100, 200, 200);
+        b.focusable = true;
+        b.clickable = true;
+        b.focused = true;
+        b.viewId = "com.example:id/btn_subscribe";
+        Snapshot s = build(screen(MOVIES, MOVIES + ".Main", b, button("x", "Trailer", 300, 100, 600, 160)));
+        Snapshot.Item it = s.focused();
+        T.eq("", it.label);
+        SafetyFloor.Flag f = SafetyFloor.classify(s, it);
+        T.check(f != null, "flagged by its id");
+        T.eq("subscription", f.category);
+        T.eq("id", f.source);
+        T.contains((String) map(map(map(Confirmations.needsConfirmation(f, s, it, "Select [1]", "retry").structured
+                .get("error")).get("details")).get("confirmation")).get("summary"), "its view id matched");
+        // A harmless id passes.
+        b.viewId = "com.example:id/btn_trailer";
+        Snapshot s2 = build(screen(MOVIES, MOVIES + ".Main", b, button("x", "Trailer", 300, 100, 600, 160)));
+        T.eq(null, SafetyFloor.classify(s2, s2.focused()));
     }
 }

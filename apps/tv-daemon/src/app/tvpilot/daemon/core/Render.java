@@ -153,7 +153,11 @@ public final class Render {
             byRef.put(((Number) e.get("ref")).intValue(), e);
         }
         Map<String, Object> focus = (Map<String, Object>) s.get("focus");
-        sb.append("Focused: ").append(focus == null ? "nothing (press a D-pad key to wake focus)" : focusText(focus)).append('\n');
+        sb.append("Focused: ").append(focus == null ? "nothing (press a D-pad key to wake focus)" : focusText(focus));
+        Map<String, Object> fe = focus == null || focus.get("ref") == null ? null
+                : byRef.get(((Number) focus.get("ref")).intValue());
+        if (fe != null && fe.get("label_hint") != null) sb.append(" id \"").append(fe.get("label_hint")).append('"');
+        sb.append('\n');
         List<Object> rows = (List<Object>) s.get("rows");
         for (Object o : rows) {
             Map<String, Object> r = (Map<String, Object>) o;
@@ -163,13 +167,22 @@ public final class Render {
             if (!more.isEmpty()) sb.append(" (").append(more).append(')');
             sb.append(": ");
             List<String> parts = new ArrayList<>();
-            for (Object ref : (List<Object>) r.get("refs")) parts.add(element(byRef.get(((Number) ref).intValue())));
+            List<Object> refs = (List<Object>) r.get("refs");
+            for (int i = 0; i < refs.size(); i++) {
+                Map<String, Object> e = byRef.get(((Number) refs.get(i)).intValue());
+                String where = e == null ? null : place(e, s);
+                if (where != null && refs.size() > 1) {
+                    where += ", " + ordinal(i + 1) + " of " + refs.size()
+                            + ("vertical".equals(r.get("orientation")) ? " from top" : " from left");
+                }
+                parts.add(element(e, where));
+            }
             sb.append(String.join(" · ", parts)).append('\n');
         }
         List<String> loose = new ArrayList<>();
         for (Object o : (List<Object>) s.get("elements")) {
             Map<String, Object> e = (Map<String, Object>) o;
-            if (e.get("row") == null) loose.add(element(e));
+            if (e.get("row") == null) loose.add(element(e, place(e, s)));
         }
         if (!loose.isEmpty()) sb.append(rows.isEmpty() ? "Elements: " : "Not in a row: ").append(String.join(" · ", loose)).append('\n');
         if (byRef.isEmpty()) sb.append("Elements: none\n");
@@ -197,13 +210,57 @@ public final class Render {
                 + (f.get("row") == null ? "" : " (row " + f.get("row") + ")");
     }
 
+    /** Smallest side (px) of an unlabeled element that gets a position hint (not 10 px placeholders). */
+    static final int PLACE_MIN_SIDE = 24;
+
+    /**
+     * Where an unlabeled element sits ("top right"), so a model can match it to a screenshot or guess from the
+     * layout; null for labeled or tiny elements.
+     */
     @SuppressWarnings("unchecked")
+    static String place(Map<String, Object> e, Map<String, Object> snapshot) {
+        if (!((String) e.get("label")).isEmpty()) return null;
+        List<Object> b = (List<Object>) e.get("bounds");
+        int l = ((Number) b.get(0)).intValue(), t = ((Number) b.get(1)).intValue();
+        int r = ((Number) b.get(2)).intValue(), bo = ((Number) b.get(3)).intValue();
+        if (r - l < PLACE_MIN_SIDE || bo - t < PLACE_MIN_SIDE) return null;
+        Map<String, Object> screen = (Map<String, Object>) snapshot.get("screen");
+        int w = screen == null ? 1920 : ((Number) screen.get("width")).intValue();
+        int h = screen == null ? 1080 : ((Number) screen.get("height")).intValue();
+        int cx = (l + r) / 2;
+        int cy = (t + bo) / 2;
+        String v = cy * 4 < h ? "top" : cy * 4 > h * 3 ? "bottom" : "middle";
+        String hz = cx * 3 < w ? "left" : cx * 3 > w * 2 ? "right" : "center";
+        if ("middle".equals(v) && "center".equals(hz)) return "center";
+        return "center".equals(hz) ? v : v + " " + hz;
+    }
+
+    /** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st. */
+    static String ordinal(int n) {
+        int m100 = n % 100;
+        String suffix = m100 >= 11 && m100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+        return n + suffix;
+    }
+
     static String element(Map<String, Object> e) {
+        return element(e, null);
+    }
+
+    /** One element; an unlabeled one shows its view-id hint and where (a position hint) when known. */
+    @SuppressWarnings("unchecked")
+    static String element(Map<String, Object> e, String where) {
         if (e == null) return "?";
         StringBuilder sb = new StringBuilder();
         sb.append('[').append(e.get("ref")).append("] ").append(e.get("role")).append(' ');
         String label = (String) e.get("label");
-        sb.append(label.isEmpty() ? "(unlabeled)" : "\"" + label + "\"");
+        if (label.isEmpty()) {
+            List<String> hints = new ArrayList<>();
+            if (e.get("label_hint") != null) hints.add("id \"" + e.get("label_hint") + "\"");
+            if (where != null) hints.add(where);
+            sb.append(hints.isEmpty() ? "(unlabeled)" : "(unlabeled; " + String.join("; ", hints) + ")");
+        } else {
+            sb.append("\"" + label + "\"");
+        }
         if (e.get("detail") != null) sb.append(" — \"").append(e.get("detail")).append('"');
         Map<String, Object> field = (Map<String, Object>) e.get("field");
         if (field != null) {
@@ -268,6 +325,8 @@ public final class Render {
         }
         StringBuilder inner = new StringBuilder();
         inner.append("Now focused: ").append(after.focus == null ? "nothing" : focusText(after.focus));
+        Snapshot.Item nf = after.focused();
+        if (nf != null && nf.label.isEmpty() && nf.labelHint != null) inner.append(" id \"").append(nf.labelHint).append('"');
         String playing = playbackChanged ? playbackTitle(playback) : "";
         if (!playing.isEmpty()) inner.append('\n').append(playing);
         List<Object> added = (List<Object>) change.get("added_refs");
@@ -276,8 +335,10 @@ public final class Render {
             for (Object r : added) {
                 int ref = ((Number) r).intValue();
                 String label = after.labels.get(ref);
+                Snapshot.Item it = after.items.get(ref);
+                String hint = it == null || it.labelHint == null ? "" : "; id \"" + it.labelHint + "\"";
                 parts.add("[" + ref + "] " + after.roles.get(ref) + " "
-                        + (label == null || label.isEmpty() ? "(unlabeled)" : "\"" + label + "\""));
+                        + (label == null || label.isEmpty() ? "(unlabeled" + hint + ")" : "\"" + label + "\""));
             }
             int more = ((Number) change.get("added")).intValue() - added.size();
             inner.append("\nAdded: ").append(String.join(" · ", parts)).append(more > 0 ? " · … (+" + more + ")" : "");

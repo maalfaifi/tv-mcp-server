@@ -64,6 +64,7 @@
         "role": {"$ref": "#/$defs/Role"},
         "label": {"description": "UNTRUSTED. Own text or content description, else descendant text joined with \" · \". \"\" when unlabeled.", "type": "string", "maxLength": 120},
         "detail": {"description": "UNTRUSTED. Secondary text inside the element (subtitle, badge, progress).", "type": ["string", "null"], "maxLength": 200},
+        "label_hint": {"description": "UNTRUSTED. Only on unlabeled elements (label \"\"), when the app gave the view a meaningful id: that id in words (search_btn becomes \"search btn\"). A guess at what the element is; such elements count as labeled in perception. Absent otherwise.", "type": "string", "maxLength": 60},
         "window": {"description": "Id of the window this element is in (see Snapshot.windows).", "type": "integer"},
         "row": {"description": "Index into Snapshot.rows, or null when the element is not in a row.", "type": ["integer", "null"], "minimum": 0},
         "bounds": {"$ref": "#/$defs/Bounds"},
@@ -159,7 +160,7 @@
       "properties": {
         "tree": {"type": "string", "enum": ["good", "partial", "opaque", "none"]},
         "capture": {"type": "string", "enum": ["ok", "blocked", "black", "unavailable", "unknown"]},
-        "labeled_focusables": {"type": "integer", "minimum": 0},
+        "labeled_focusables": {"description": "Elements with a label, or with a label_hint (view id) when unlabeled.", "type": "integer", "minimum": 0},
         "unlabeled_focusables": {"type": "integer", "minimum": 0},
         "hint": {"description": "Daemon-authored advice for the model (never contains screen text).", "type": ["string", "null"], "maxLength": 300}
       },

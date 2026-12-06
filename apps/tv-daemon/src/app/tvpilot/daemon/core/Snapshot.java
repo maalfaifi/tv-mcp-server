@@ -55,6 +55,8 @@ public final class Snapshot {
         public int ref;
         public String role;
         public String label;
+        /** For unlabeled elements: the view id in words, or null (UNTRUSTED). */
+        public String labelHint;
         public String detail;
         public int[] bounds;
         /** Row key (unique within the snapshot), or null when the element is in no row. */

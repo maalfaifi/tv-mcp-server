@@ -66,6 +66,8 @@ public final class SnapshotBuilder {
         int ref;
         String role;
         String label;
+        /** For unlabeled elements: the view id in words (UNTRUSTED), or null. */
+        String labelHint;
         String detail;
         boolean ime;
         boolean focused;
@@ -150,6 +152,10 @@ public final class SnapshotBuilder {
         // 4. Labels, roles, identities, refs (assigned in reading order so new screens read 1, 2, 3...).
         for (El e : els) {
             e.label = label(e);
+            // Hints are for buttons and cards, not for full-screen surfaces (a player's or a web app's view).
+            boolean small = (long) e.node.width() * e.node.height() * 4
+                    < (long) Math.max(1, screen.width) * Math.max(1, screen.height);
+            e.labelHint = e.label.isEmpty() && small ? idWords(e.node.viewId) : null;
             e.detail = detail(e);
             e.role = role(e);
             e.identity = e.win.w.id + "|" + e.node.id + "|" + e.label;
@@ -336,6 +342,7 @@ public final class SnapshotBuilder {
             it.ref = e.ref;
             it.role = e.role;
             it.label = e.label;
+            it.labelHint = e.labelHint;
             it.detail = e.detail;
             it.bounds = n.bounds.clone();
             if (e.container != null) {
@@ -682,6 +689,31 @@ public final class SnapshotBuilder {
         return clip(String.join(" · ", descendantTexts(n)), LABEL_MAX);
     }
 
+    /** Leading view-id words that only name the widget type (iv_play, tv_title, ll_bar): dropped from hints. */
+    private static final Set<String> WIDGET_WORDS = new HashSet<>(Arrays.asList("iv", "tv", "ic", "img", "ll", "rl",
+            "fl", "cl", "lay", "layout", "view", "id"));
+    /** View ids that say nothing about the element. */
+    private static final Set<String> GENERIC_IDS = new HashSet<>(Arrays.asList("content", "container", "root",
+            "main container", "item", "layout", "view", "frame", "parent"));
+
+    /**
+     * The view id resource name in words, for unlabeled elements: "pkg:id/search_btn" becomes "search btn",
+     * "tv_meidaTrack" "meida track", "ll_bottom_controller_more" "bottom controller more". Null when there is no
+     * id or it says nothing (content, container, ...). UNTRUSTED: the app chose it.
+     */
+    static String idWords(String viewId) {
+        if (viewId == null || viewId.isEmpty()) return null;
+        int slash = viewId.indexOf(":id/");
+        String name = slash >= 0 ? viewId.substring(slash + 4) : viewId.substring(viewId.lastIndexOf('/') + 1);
+        name = name.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2");
+        List<String> words = new ArrayList<>();
+        for (String w : name.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (!w.isEmpty()) words.add(w);
+        if (words.size() > 1 && WIDGET_WORDS.contains(words.get(0))) words.remove(0); // once: ivTvGuide is "tv guide"
+        String out = String.join(" ", words);
+        if (out.isEmpty() || out.matches("[0-9 ]+") || GENERIC_IDS.contains(out.replaceAll("( [0-9]+)+$", ""))) return null;
+        return clip(out, 60);
+    }
+
     /** Secondary text inside an element that has its own label (subtitle, badge, progress). */
     private String detail(El e) {
         String own = e.node.editable ? null : ownText(e.node);
@@ -834,6 +866,7 @@ public final class SnapshotBuilder {
                 "window", e.win.w.id, "row", e.finalRow >= 0 ? (Object) e.finalRow : null,
                 "bounds", Json.arr(n.bounds[0], n.bounds[1], n.bounds[2], n.bounds[3]),
                 "states", states, "actions", actions);
+        if (e.labelHint != null) m.put("label_hint", e.labelHint);
         if ("text_field".equals(e.role)) m.put("field", field(n));
         m.put("class_name", clip(n.shortClass(), 80));
         m.put("resource_id", resourceId(n));
@@ -912,10 +945,13 @@ public final class SnapshotBuilder {
     private Map<String, Object> perception(El focus) {
         int labeled = 0;
         int unlabeled = 0;
+        int hinted = 0;
         El only = null;
         for (El e : els) {
             if (e.ime) continue;
-            if (e.label.isEmpty()) unlabeled++;
+            // An unlabeled element with a view-id hint can be told apart and acted on by ref: it counts as labeled.
+            if (e.labelHint != null) hinted++;
+            if (e.label.isEmpty() && e.labelHint == null) unlabeled++;
             else labeled++;
             only = e;
         }
@@ -929,10 +965,18 @@ public final class SnapshotBuilder {
         else if (labeled * 10 >= total * 3) tree = "partial";
         else tree = "opaque";
         return Json.obj("tree", tree, "capture", registry.capture(), "labeled_focusables", labeled,
-                "unlabeled_focusables", unlabeled, "hint", hint(tree, focus));
+                "unlabeled_focusables", unlabeled, "hint", hint(tree, focus, hinted));
     }
 
     /** Daemon-authored advice; never contains screen text. Only suggests tools this build can run. */
+    private String hint(String tree, El focus, int hinted) {
+        String h = hint(tree, focus);
+        if (hinted == 0 || "opaque".equals(tree) || "none".equals(tree)) return h;
+        String ids = hinted + " element" + (hinted == 1 ? " has" : "s have") + " no label, only a view-id hint (label_hint, "
+                + "the app's internal name): a guess at what it is, so check with a screenshot before pressing.";
+        return h == null ? ids : h + " " + ids;
+    }
+
     private String hint(String tree, El focus) {
         String capture = registry.capture();
         String sight = opt.keys && "blocked".equals(capture)
