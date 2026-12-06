@@ -20,25 +20,26 @@ Tests: `scripts/test.sh` from the repo root runs every suite (now 11 prototype t
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
-- TV IP on the home Wi-Fi: **192.168.8.102**. Developer options / network debugging may still need enabling on the TV.
-- ADB has NOT been connected yet. Nothing has been run against the real TV.
-- The model endpoint is not set up yet. The user will provide an OpenAI-compatible API
-  (base URL, model name, key) when asked. Don't hard-code keys; use the
-  TVPILOT_BASE_URL / TVPILOT_MODEL / TVPILOT_API_KEY env vars.
+- TV: Xiaomi MiTV (model MiTV_MOOQ0, Android 10 / API 29, Google TV launcher `com.google.android.tvlauncher`,
+  1920x1080) at **192.168.8.102:5555**. ADB is connected and authorized ("Always allow" from this Mac).
+  If `adb connect` says "No route to host", the TV is likely asleep; wake it and retry.
+- Already sideloaded by the user: `local.tvhelper` (Bluetooth remote fix, built with the same no-Gradle approach).
+  Play Protect blocks low targetSdk APKs on this TV: use targetSdk 34.
+- Prototype verified on the real TV: perception on the launcher, the D-pad navigator (row-first moves,
+  fixed-focus carousels, focusable-first relocate, loop guard), and "Open YouTube" end to end.
+- `screencap` on this TV prints debug lines before the PNG (prototype/tvpilot/adb.py strips them).
+- Each `uiautomator dump` takes ~2-2.5 s, so ADB navigation costs ~5 s per key press.
+- Per-app perception: docs/app-perception-audit.md. Launcher/Settings/Xiaomi TV+ have good trees; YouTube,
+  YouTube Music, Prime are screenshot-only; Netflix is fully blind via ADB (empty tree, capture blocked).
+- Model: users bring their own OpenAI-compatible LLM. For testing: Ollama Cloud,
+  TVPILOT_BASE_URL=https://ollama.com/v1, TVPILOT_MODEL=glm-5.3-flash, with vision. Use reasoning effort
+  `low` (hidden reasoning counts against max_tokens). Keys only via TVPILOT_API_KEY: never write them into the repo.
 
-## Next steps (prototype bring-up; run the Python commands from `prototype/`)
-1. Check `adb` is installed (`brew install android-platform-tools` if not).
-2. `adb connect 192.168.8.102:5555`. The user must accept "Allow debugging" on the TV.
-   If refused, the TV may use Wireless debugging on a random port: try `adb mdns services`.
-3. Smoke-test perception without a model:
-   `cd prototype && python3 -c "from tvpilot import Adb; from tvpilot.ui import parse_ui; a=Adb('192.168.8.102:5555'); print(parse_ui(a.ui_dump_xml(), a.current_app()).to_prompt())"`
-   Check that the focused element is detected on the real launcher. Fix prototype/tvpilot/ui.py if it isn't.
-4. Test the D-pad navigator on the home screen (prototype/tvpilot/navigator.py, `focus_element`) before involving the model.
-5. Ask the user for the API details, then run a simple task:
-   `cd prototype && python3 main.py --device 192.168.8.102:5555 "Open YouTube"`.
-
-Beyond the prototype, the agreed next work is the tool contract in `protocol/` and the TV daemon in
-`apps/tv-daemon/` (decisions A5-A9 in docs/architecture-decisions.md).
+## Next steps
+1. Tool contract as JSON Schema in `protocol/` (decision A9).
+2. TV daemon in `apps/tv-daemon/`: Java Android app, MCP server over Streamable HTTP on the LAN,
+   built with `build.sh` (decisions A5-A7, A19). Build only; ask the user before installing it on the TV.
+3. Then the new agent host in `apps/host/` against the daemon. The prototype stays frozen.
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (prototype/tvpilot/agent.py enforces a confirmation).

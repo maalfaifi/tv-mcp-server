@@ -8,7 +8,7 @@ draft, **this file wins**. The draft stays as background reasoning.
 ```
  Clients (chat)                 Agent host = the brain                  TV = executor only
  ───────────────                ─────────────────────                   ──────────────────
- CLI on the Mac        ──►      Python agent on the Mac          ──MCP──►  TVPilot daemon (Kotlin,
+ CLI on the Mac        ──►      Python agent on the Mac          ──MCP──►  TVPilot daemon (Java,
  LAN web chat page     ──►      (later: Swift port in the                  sideloaded on the TV)
  (later: iOS app)               iOS app)                                   tv_* tools run here
                                 BYO OpenAI-compatible LLM
@@ -40,6 +40,7 @@ loop, it only executes tools. Users bring their own OpenAI-compatible model; TVP
 | A16 | **Screenshots go to the user's LLM only when needed** (visual apps, weak tree), never on password/PIN screens, with a setting to turn vision off. | |
 | A17 | **Mac phase UI**: CLI plus a LAN web chat page that uses the same client API the iOS app will use later. | |
 | A18 | **Speed target**: under 15 s for "open YouTube and search for X". | |
+| A19 | **The daemon is written in Java and built without Gradle** (aapt2 + javac + d8 + apksigner via `build.sh`), like the user's TV Helper app. | Reuses the existing toolchain (Homebrew openjdk@17, `~/Android/sdk-min`); Kotlin would need extra installs. No third-party libraries: Android's own `org.json` plus a small HTTP server on `ServerSocket`. Supersedes "Kotlin" in the draft. |
 
 ## Tool contract v0 (to be specified as JSON Schema)
 
