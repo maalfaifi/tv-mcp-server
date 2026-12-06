@@ -3,8 +3,19 @@ package app.tvpilot.daemon.core;
 import java.util.ArrayList;
 import java.util.Map;
 
-/** tv_open_link: a VIEW intent, after the safety floor's link check (section 9.2). */
+/**
+ * tv_open_link: a VIEW intent, after the safety floor's link check (section 9.2). Only web links and a few known
+ * TV app schemes are opened ({@link #SCHEMES}); intent:, content:, file:, javascript: and the rest are refused
+ * with bad-args (a daemon rule: they can reach components and data no web link should).
+ */
 public final class LinkTool implements Tool {
+    /**
+     * Schemes tv_open_link opens: the web, YouTube's and Netflix's app schemes, the Play Store, and "settings:"
+     * (always needs confirmation).
+     */
+    static final java.util.List<String> SCHEMES = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+            "https", "http", "vnd.youtube", "youtube", "nflx", "market", "settings"));
+
     private final TvState tv;
 
     public LinkTool(TvState tv) {
@@ -26,6 +37,11 @@ public final class LinkTool implements Tool {
             int colon = uri.indexOf(':');
             if (colon < 1 || !uri.substring(0, colon).matches("[A-Za-z][A-Za-z0-9+.-]*")) {
                 throw a.bad("uri needs a scheme, e.g. https://www.youtube.com/results?search_query=lofi");
+            }
+            String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
+            if (!SCHEMES.contains(scheme)) {
+                throw a.bad("the \"" + InfoTool.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
+                        + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
             }
         } catch (TvState.Failure f) {
             return f.result;

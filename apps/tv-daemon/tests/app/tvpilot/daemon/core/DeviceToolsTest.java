@@ -223,6 +223,20 @@ public class DeviceToolsTest {
         T.eq("needs-confirmation", code(call("tv_open_link", confirmed)));
     }
 
+    public void testOnlyWebAndKnownAppSchemesAreOpened() {
+        for (String uri : new String[] {"intent://scan/#Intent;scheme=zxing;package=com.x;end", "content://x/y",
+                "file:///sdcard/a.html", "javascript:alert(1)", "data:text/html,hi", "tel:123", "package:com.x",
+                "INTENT:foo"}) {
+            Map<String, Object> r = call("tv_open_link", "{\"uri\":\"" + uri + "\"}");
+            T.eq("bad-args", code(r));
+            T.contains((String) map(sc(r).get("error")).get("message"), "use an https link");
+        }
+        T.check(tv.opened.isEmpty(), "nothing opened");
+        T.check(!call("tv_open_link", "{\"uri\":\"HTTPS://www.youtube.com/watch?v=x\"}").containsKey("isError"),
+                "scheme case does not matter");
+        T.eq("app-not-installed", code(call("tv_open_link", "{\"uri\":\"market://details?id=com.x\"}"))); // allowed
+    }
+
     public void testLinkClassifier() {
         T.eq(null, LinkSafety.classify("https://www.youtube.com/results?search_query=lofi", "com.google.android.youtube.tv"));
         T.eq(null, LinkSafety.classify("https://www.youtube.com/watch?v=jfKfPfyJRdk", "com.google.android.youtube.tv"));
