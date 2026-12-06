@@ -4,7 +4,7 @@ A sideloaded Android TV app, `app.tvpilot.daemon` (label **TVPilot**), that runs
 TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract in
 [`protocol/README.md`](../../protocol/README.md). Java, no Gradle, no third-party libraries (decision A19).
 
-## Status: stage 3a (local ADB, keys, screenshots)
+## Status: stage 3b (focus, select, safety floor)
 
 | Area | State |
 |---|---|
@@ -12,13 +12,16 @@ TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract 
 | MCP methods | Done: `initialize` (2025-06-18, falls back to 2025-03-26), `notifications/*`, `ping`, `tools/list` (exactly `protocol/bundle.py` output, 16 tools), `tools/call` |
 | AccessibilityService | `TvAccessibilityService`: all interactive windows (app, IME, system dialogs; the daemon's own excluded), view ids, not-important views, all event types; no key filtering. Window-state events of real activities give the epoch (no key injection, no shell) |
 | Snapshot pipeline | In core (Mac-tested): elements, labels, roles, rows (collection/scrollable parent, else y-band; Leanback row titles), texts, focus, masked text fields, perception, priority order and caps, refs/epochs (`RefRegistry`), nonce-wrapped text, `ChangeSummary` |
-| Working tools | `tv_guide`, `tv_info` (accessibility reported live, current epoch and app), `tv_snapshot` (`screenshot: true` answers capture `unavailable`), `tv_list_apps` (LEANBACK_LAUNCHER + LAUNCHER, system apps included; works without accessibility), `tv_launch` (package or exact label), `tv_open_link` (VIEW intent; settings/purchase/subscription/sign-in/account-switch links return `needs-confirmation`), `tv_back`/`tv_home` (accessibility global actions), `tv_wait_for` (settled, app, text, text_gone, ime_shown, ime_hidden) |
+| Working tools | `tv_guide`, `tv_info` (accessibility reported live, current epoch and app), `tv_snapshot` (`screenshot: true` answers capture `unavailable`), `tv_list_apps` (LEANBACK_LAUNCHER + LAUNCHER, system apps included; works without accessibility), `tv_launch` (package or exact label), `tv_open_link` (VIEW intent; settings/purchase/subscription/sign-in/account-switch links return `needs-confirmation`), `tv_back`/`tv_home` (accessibility global actions), `tv_wait_for` (settled, app, text, text_gone, ime_shown, ime_hidden), `tv_key`, `tv_screenshot`, `tv_focus`, `tv_select` |
 | Without the service | The server keeps running; tree/action tools return `permission-missing` (`details.permission: accessibility`) |
 | Local ADB (stage 3a) | `core/adb/`: ADB wire protocol (CNXN/AUTH/OPEN/OKAY/WRTE/CLSE, checksums, max payload), AUTH with the daemon's own 2048-bit RSA key (mincrypt public-key format, SHA-1 DigestInfo signature), many concurrent streams on one connection with flow control and timeouts. `LocalAdbLink` connects lazily to `127.0.0.1:5555` (started by `tv_info`, `tv_key`, screenshots), states `connected` / `connecting` / `waiting-for-user` / `unauthorized` / `unavailable`; it never re-sends AUTH while the TV's prompt is up, waits 60 s after a refused prompt, and reconnects silently with the same key |
-| `tv_key` | Contract keys to Android keycodes (no POWER/SLEEP). Keys go to `KeyServer` (`shell/`), a helper the daemon starts once from its own APK with `app_process` in the shell user's context and feeds one line per key; if it cannot start, `input keyevent` (one command per call, `times` batched, `--longpress`). Settle: arrows 120 ms quiet (max 0.8 s), HOME until the launcher, others 300 ms (max 3 s). `committed` says whether a key may have been sent. CENTER passes `TvState.commitGuard`, empty until the stage-3b safety floor |
+| `tv_key` | Contract keys to Android keycodes (no POWER/SLEEP). Keys go to `KeyServer` (`shell/`), a helper the daemon starts once from its own APK with `app_process` in the shell user's context and feeds one line per key; if it cannot start, `input keyevent` (one command per call, `times` batched, `--longpress`). Settle: arrows 120 ms quiet (max 0.8 s), HOME until the launcher, others 300 ms (max 3 s). `committed` says whether a key may have been sent. CENTER passes the safety floor's check on the focused element (`needs-confirmation`, nothing pressed) |
 | Screenshots | `tv_screenshot`, and `screenshot: true` on `tv_snapshot` and the action tools: raw `exec:screencap` (debug-line prefix skipped; `screencap -p` as fallback), `blocked` when there is no image data, `black` when 98% of a 64x36 grid is near-black (no image sent), else box-scaled to `max_side` (default 960) and JPEG 70 (or PNG), sent as an MCP image block; the status becomes the epoch's `perception.capture` |
 | Without local ADB | `tv_key` and `tv_screenshot` return `permission-missing` with `details.permission: local_adb` and a message saying what the user must do (accept the prompt, or turn on network debugging); `screenshot: true` answers capture `unavailable`; `tv_info` shows `local_adb: false` and the link state in its text |
-| Not yet (stage 3b/4) | `tv_focus`, `tv_select`, `tv_type`, `tv_media`, `tv_volume` (`action-unsupported`); the key part of the safety floor; `tv_back`/`tv_home` still use accessibility global actions; `tv_wait_for` playing/paused; IME, MediaSession, mDNS, token regeneration on the TV, `notifications/cancelled` |
+| `tv_focus` (stage 3b) | `core/Navigator` ladder: already focused; (a) accessibility `ACTION_FOCUS` (settle 40/150 ms, one look); a DOWN to wake focus if none; (b) predicted path, up to 2 legs from row/column positions (a leg that changes nothing drops to (c)); (c) stepped, one key at a time, row first, relocating the target by label, loop guard, at most 25 presses. Failures are `focus-failed` naming refs only, with `details.presses`; the rung used is in `change.action` |
+| `tv_select` (stage 3b) | Safety floor first (before any side effect), then `tv_focus`'s ladder, then CENTER through KeyServer (`ACTION_CLICK` only for elements that cannot take focus, or without local ADB; `FocusTools.CLICK_PACKAGES` is the per-app quirk list, empty). Launcher quirk: CENTER on an Android TV Home app card opens its card menu (Open / Move / Remove from favorites; same with `input keyevent`, ENTER and `ACTION_CLICK`), so when that menu appears with Open focused, `tv_select` presses CENTER once more and says so in `change.action`; `tv_key` stays raw |
+| Safety floor (stage 3b) | `core/SafetyFloor` per protocol/README.md section 9: purchase, subscription, sign_in_out, account_switch, settings; English whole words, Arabic word starts with prefixes (و ف ب ل ك ال ...) and suffixes after normalization (tashkeel, tatweel, alef forms, ى/ي, ة/ه, Arabic-Indic digits); prices; context from row title, system dialogs, window titles and profile pickers. In Settings packages: toggles, sliders, checkables and rows containing a switch (`Item.control`, e.g. System sounds) are `settings`; destructive words anywhere; other categories only when the label starts with them, so menu entries that only open sub-pages (Accounts & Sign In) pass; OK/Yes/Continue read the page. Opaque and blind trees are never classified. `core/Confirmations`: one store for select, CENTER and links; 120 s; a confirmed retry must match epoch, ref, label and package (else `target-stale`), one press per confirmation. `SafetyFloor.typingBlocked` is the `policy-blocked` hook for `tv_type` |
+| Not yet (stage 4) | `tv_type`, `tv_media`, `tv_volume` (`action-unsupported`); `tv_back`/`tv_home` keep accessibility global actions (measured: no faster as keys, and they work without local ADB); `tv_wait_for` playing/paused; IME, MediaSession, mDNS, token regeneration on the TV, `notifications/cancelled` |
 
 Measured on the MiTV: `tv_snapshot` over HTTP from the Mac 70-180 ms on the launcher, 30-110 ms in YouTube and
 Netflix; `tv_launch` 1-3.5 s; `tv_open_link` to a YouTube search about 3.4 s; `tv_home` 0.8-3.6 s.
@@ -34,6 +37,17 @@ scaling and JPEG ~0.15 s; 1.2-1.5 s while live video plays), ~0.36 s when blocke
 channel overlay forces GPU composition) and sometimes `black` (hardware video overlay). A screenshot attached
 to `tv_launch` of YouTube can be `black`: it settles on YouTube's black splash. Further speed-up left for
 later: capture and scale in the shell-side helper (as scrcpy does) instead of moving 8 MB through adbd.
+
+Measured over HTTP from the Mac (stage 3b, on the MiTV launcher and Settings): rung (a) works on the launcher
+(cards in every row, partly offscreen cards, tabs) and in Settings, 0 presses, 0.3-0.44 s in the daemon, 0.4-1.25 s
+wall. With rungs skipped (debug knob below): predicted path to a far card DOWN x2 RIGHT x2, 1.5 s in the daemon,
+1.9 s wall; stepped, same keys, 2.3 s / 2.6 s; tab bar RIGHT x2 0.8 s. `tv_select` of the YouTube card (focus,
+CENTER, CENTER on Open) ~3 s wall including the KeyServer start; the launcher Settings button 1.6-1.9 s.
+`needs-confirmation` answers in ~0.13 s with focus unchanged. `tv_home` 1.07-1.15 s vs `tv_key HOME` 1.04 s;
+`tv_back` ~0.85 s vs `tv_key BACK` ~0.93 s. Tab refs go `target-stale` once the page scrolls (correct).
+
+Debug knob: `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es nav_skip accessibility`
+(or `accessibility,predicted`) makes the navigator skip rungs; `--es nav_skip none` resets.
 
 ## Local ADB and the one-time prompt
 
@@ -152,10 +166,14 @@ synthetic trees and on the real dumps in `tests/fixtures`, and the tools against
 that replays those dumps. Stage 3a adds ADB framing, checksums, the key encoding and a signature round trip
 (`AdbWireTest`), the client and `LocalAdbLink` against `FakeAdbd`, a small adbd on a real socket (prompt once,
 silent reconnect, refusal back-off, chunked and concurrent streams, timeouts), `tv_key`, the key helper client,
-and raw-screencap parsing, black detection and scaling with fake frames (`ScreenshotTest`). Then `ContractDump`
+and raw-screencap parsing, black detection and scaling with fake frames (`ScreenshotTest`). Stage 3b adds the
+safety floor's classifier (`SafetyFloorTest`: English and Arabic, normalization, false positives, context, the
+real launcher and Settings dumps), the navigator on `GridTv`, a fake Google TV home with tabs, fixed-focus and
+row-memory rows, walls, dropped keys and the card menu (`NavigatorTest`, including the prototype's navigator
+tests), and `tv_focus`/`tv_select` with the confirmation lifecycle (`FocusToolsTest`). Then `ContractDump`
 writes the daemon's real responses, and `tests/test_daemon_contract.py` checks them with the validator from
 `protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result
-(61 responses, including launch, back, home, deep link, needs-confirmation, waits, keys, screenshots ok/black/
+(78 responses, including focus/select ok, focus-failed, needs-confirmation, target-stale, typing policy-blocked, launch, back, home, deep link, needs-confirmation, waits, keys, screenshots ok/black/
 blocked, local ADB waiting-for-user, key timeout and accessibility-off cases)
 must satisfy its canonical `outputSchema`.
 
