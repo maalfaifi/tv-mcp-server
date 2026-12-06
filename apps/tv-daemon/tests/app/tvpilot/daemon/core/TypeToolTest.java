@@ -185,6 +185,24 @@ public class TypeToolTest {
         T.contains((String) map(sc(r).get("change")).get("action"), ", then submitted");
     }
 
+    public void testSubmitFocusesTheFieldBeforeEnter() {
+        tv.focused = "name";
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
+        T.eq("set_text", field(r).get("method"));
+        T.check(tv.actions.contains("focus q"), "focused first");
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+    }
+
+    public void testSubmitNeverPressesEnterWhenFocusDidNotMove() {
+        tv.focused = "name";
+        tv.focusIgnored = true; // ACTION_FOCUS says yes, focus stays on "name"
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
+        T.eq("not-actionable", code(r));
+        T.eq(true, map(sc(r).get("error")).get("committed")); // the text was typed
+        T.check(tv.submitted.isEmpty(), "ENTER never pressed: " + tv.submitted);
+        T.eq("lofi", tv.values.get("q"));
+    }
+
     public void testSubmitThroughTheIme() {
         Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + ",\"submit\":true}");
         T.eq("ime", field(r).get("method"));

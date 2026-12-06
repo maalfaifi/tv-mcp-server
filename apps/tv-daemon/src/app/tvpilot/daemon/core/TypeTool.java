@@ -185,13 +185,29 @@ public final class TypeTool implements Tool {
         return null;
     }
 
-    /** ENTER on the field (focused first): submits single-line fields through their editor action. */
+    /** True when the focused element of s is the field t (same node in the same window). */
+    static boolean hasFocus(Snapshot s, Snapshot.Item t) {
+        Snapshot.Item f = s.focused();
+        return f != null && f.windowId == t.windowId && t.nodeId.equals(f.nodeId);
+    }
+
+    /** ENTER on the field (focused first, and checked): submits single-line fields through their editor action. */
     private void enter(Snapshot.Item t) throws Exception {
         if (tv.keySender == null) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.PERMISSION_MISSING, "The text was typed, but submitting "
                     + "needs the daemon's local ADB link, which is not connected. Call tv_info.", false, true), true);
         }
-        if (!t.focused) tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
+        if (!hasFocus(tv.look(), t)) {
+            tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
+            tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
+            if (!hasFocus(tv.look(), t)) {
+                // ENTER goes to whatever has focus: never press it on something else.
+                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
+                        + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
+                        + "then select the field and press CENTER or use the on-screen keyboard's search key.",
+                        false, true), true);
+            }
+        }
         try {
             tv.keySender.send(KEYCODE_ENTER, 1, false);
         } catch (IOException e) {
