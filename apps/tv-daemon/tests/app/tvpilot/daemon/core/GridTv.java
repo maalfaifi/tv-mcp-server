@@ -48,6 +48,12 @@ final class GridTv implements Device {
     int fr;
     /** ACTION_FOCUS moves focus (else the launcher ignores it, like Google TV). */
     boolean a11yFocus;
+    /** Like Android TV Home with an accessibility service on: pressing a card opens its context menu. */
+    boolean menuOnPress;
+    /** The card whose menu is open, or null; the menu's focused item. */
+    String menuFor;
+    int menuSel;
+    static final String[] MENU = {"Open", "Move", "Remove from favorites"};
     /** ACTION_CLICK presses the node (else it is refused). */
     boolean clickWorks;
     /** Leanback rows remember their selection; false: nearest column. */
@@ -127,6 +133,22 @@ final class GridTv implements Device {
         keyCount++;
         if (dropEvery > 0 && keyCount % dropEvery == 0) return;
         lastChange = now;
+        if (menuFor != null) {
+            if ("CENTER".equals(k)) {
+                if (menuSel == 0) pressed.add(menuFor);
+                menuFor = null;
+            } else if ("BACK".equals(k)) {
+                menuFor = null;
+            } else if ("DOWN".equals(k) || "UP".equals(k)) {
+                menuSel = Math.max(0, Math.min(MENU.length - 1, menuSel + ("DOWN".equals(k) ? 1 : -1)));
+            }
+            return;
+        }
+        if ("CENTER".equals(k) && menuOnPress && fr > 0) {
+            menuFor = focusedLabel();
+            menuSel = 0;
+            return;
+        }
         if (walls.contains(k + "@" + fr)) return;
         switch (k) {
             case "UP":
@@ -219,6 +241,32 @@ final class GridTv implements Device {
             root.children.add(ch);
         }
         w.root = root;
+        if (menuFor != null) {
+            w.focused = false;
+            UiScreen.Window m = new UiScreen.Window();
+            m.id = 9;
+            m.type = "app";
+            m.layer = 2;
+            m.focused = true;
+            m.title = "Popup Window";
+            m.bounds = new int[] {108, 357, 568, 677};
+            m.packageName = PKG;
+            UiNode mr = SnapshotTest.node("menu", "android.widget.FrameLayout", 108, 357, 568, 677);
+            mr.contentDesc = "Context Menu";
+            mr.collectionRows = 3;
+            mr.collectionCols = 0;
+            for (int i = 0; i < MENU.length; i++) {
+                UiNode item = SnapshotTest.node("mi" + i, "android.widget.LinearLayout", 108, 389 + i * 96, 568, 485 + i * 96);
+                item.focusable = true;
+                item.clickable = true;
+                item.focused = i == menuSel;
+                item.viewId = PKG + ":id/main_container";
+                item.children.add(SnapshotTest.text("mt" + i, MENU[i], 220, 418 + i * 96, 568, 456 + i * 96));
+                mr.children.add(item);
+            }
+            m.root = mr;
+            s.windows.add(0, m);
+        }
         s.windows.add(w);
         return s;
     }

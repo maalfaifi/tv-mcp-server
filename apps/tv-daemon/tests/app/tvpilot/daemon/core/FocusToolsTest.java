@@ -138,6 +138,23 @@ public class FocusToolsTest {
         T.eq("shell:input keyevent 23", tv.adb.last());
     }
 
+    public void testLauncherCardMenuQuirkOpensTheApp() {
+        tv.menuOnPress = true;
+        Map<String, Object> r = call("tv_select", args("Netflix", ""));
+        T.check(!r.containsKey("isError"), "ok: " + r);
+        T.contains((String) map(sc(r).get("change")).get("action"), "then CENTER on the card menu's first item");
+        T.eq(Collections.singletonList("Netflix"), tv.pressed);
+        T.eq(null, tv.menuFor);
+        // A tab is not a card: no second press.
+        tv.keys.clear();
+        call("tv_select", args("Home", ""));
+        T.eq(1, Collections.frequency(tv.keys, "CENTER"));
+        // tv_key CENTER is raw: it leaves the menu open for the model.
+        tv.focusOn("Shahid");
+        call("tv_key", "{\"key\":\"CENTER\"}");
+        T.eq("Shahid", tv.menuFor);
+    }
+
     public void testFlaggedSelectAsksFirstWithoutMovingFocus() {
         String a = args("Buy Movie", "");
         Map<String, Object> e = error(call("tv_select", a));

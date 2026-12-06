@@ -269,9 +269,38 @@ public final class FocusTools {
                 pressCenter(tv, run, focusPart != null);
                 run.action = focusPart == null ? (t == null ? "Pressed CENTER" : "Pressed CENTER on [" + t.ref + "]")
                         : focusPart + ", then pressed CENTER";
+                Snapshot.Item open = t == null ? null : launcherMenuOpen(tv, t);
+                if (open != null) {
+                    pressCenter(tv, run, true);
+                    run.action += ", then CENTER on the card menu's first item [" + open.ref + "] (launcher quirk)";
+                }
                 return true;
             }, SELECT_SETTLE, screenshot, null, sc -> sc.put("via", via[0]));
         }
+    }
+
+    /** Labels of the launcher card menu's "Open" item (English and Arabic UIs). */
+    static final Set<String> OPEN_LABELS = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList("open", "فتح")));
+
+    /**
+     * Android TV Home quirk, seen on the MiTV with the TVPilot accessibility service on: a short press on a
+     * card (CENTER, ENTER or ACTION_CLICK alike) opens the card's context menu (Open, Move, Remove from
+     * favorites) with Open focused, instead of opening the app. When a press on a launcher card produced
+     * exactly that (a new launcher popup window whose focused element is the first item of its menu and is
+     * labeled Open), returns that item so the caller presses it: it does what the user asked for. Else null.
+     */
+    static Snapshot.Item launcherMenuOpen(TvState tv, Snapshot.Item card) throws Exception {
+        String launcher = tv.device.launcherPackage();
+        if (!"card".equals(card.role) || launcher == null || !launcher.equals(card.windowPackage)) return null;
+        tv.settle(new TvState.Settle(250, 1500, null), tv.device.uptimeMs());
+        Snapshot s = tv.snapshot();
+        Snapshot.Item f = s.focused();
+        if (f == null || f.windowId == card.windowId || !launcher.equals(f.windowPackage) || f.rowKey == null) return null;
+        if (!OPEN_LABELS.contains(f.label.trim().toLowerCase(java.util.Locale.ROOT))) return null;
+        for (Snapshot.RowInfo r : s.rows) {
+            if (r.key.equals(f.rowKey)) return !r.refs.isEmpty() && r.refs.get(0) == f.ref ? f : null;
+        }
+        return null;
     }
 
     /** CENTER through the injector, mapping link failures like tv_key. */

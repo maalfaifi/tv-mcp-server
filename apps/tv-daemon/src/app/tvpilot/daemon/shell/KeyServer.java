@@ -68,7 +68,9 @@ public final class KeyServer {
             send(im, inject, new KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, 1, 0,
                     KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_LONG_PRESS, InputDevice.SOURCE_KEYBOARD));
         }
-        send(im, inject, new KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0, 0,
+        // Like input keyevent, a short press's UP carries the DOWN's time (injecting the DOWN waits until the app
+        // has handled it, so a later timestamp could make an app that times presses see a long press).
+        send(im, inject, new KeyEvent(now, longPress ? SystemClock.uptimeMillis() : now, KeyEvent.ACTION_UP, code, 0, 0,
                 KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
     }
 
