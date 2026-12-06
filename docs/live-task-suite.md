@@ -26,3 +26,21 @@ not from the model's own report.
 ## Results
 
 Recorded per run below (date, pass/fail per task, tool calls, wall time, notes).
+
+### 2026-12-06, run 1 (daemon with the still-screen settle, Claude Code `claude -p`)
+
+8 of 10 passed: the target is met. Wall time includes the model's thinking. Volume and default keyboard were
+unchanged after the run; nothing was confirmed, bought or signed into.
+
+| id | Result | Turns | Wall | Notes |
+|---|---|---|---|---|
+| T1 | pass | 3 | 15 s | Deep link; results on screen |
+| T2 | pass | 9 | 22 s | "Android TV OS 10" from About |
+| T3 | pass | 5 | 11 s | Apps tab focused |
+| T4 | fail | 16 | 58 s | YouTube's search box uses its own in-app keyboard: `tv_type` finds no text field. Arabic would need YouTube's search-language setting, which the agent correctly refused to change. Deep link works instead |
+| T5 | pass | 7 | 23 s | Played and paused the first result (a live stream) |
+| T6 | pass | 7 | 17 s | 5 → 7 → 5 |
+| T7 | pass | 6 | 30 s | Channel 7763 reported |
+| T8 | pass | 4 | 18 s | Said Netflix is unreadable; picked nothing |
+| T9 | fail | 12 | 31 s | `tv_type submit` in the launcher's Google search overlay (`com.google.android.katniss`) closed the overlay with no results: daemon bug |
+| T10 | pass | 26 | 55 s | This TV's Settings has no resolution entry; reported 1920x1080 from `tv_info` and said where it looked |
