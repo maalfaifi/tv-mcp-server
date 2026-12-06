@@ -1,7 +1,7 @@
 # TVPilot architecture (DRAFT v0.1)
 
 Status: draft for discussion, 2026-12-06. Nothing here is built yet beyond the Phase 0 prototype.
-Inputs: the current prototype (`tvpilot/*.py`), `docs/app-perception-audit.md`, and two read-only studies of
+Inputs: the current prototype (`tvpilot/*.py`, now `prototype/tvpilot/*.py`), `docs/app-perception-audit.md`, and two read-only studies of
 dsh (DeepSeek Harness) and dsh-browser. Every real choice is marked **Decision** with the alternatives
 considered. Section 15 lists the questions whose answers could change these decisions.
 
