@@ -3,7 +3,8 @@
 > **FROZEN: reference implementation.** This is the original Python + ADB prototype. It is kept as a working
 > reference and test bed and is **not developed further** (see decision A7 in
 > [`../docs/architecture-decisions.md`](../docs/architecture-decisions.md)). New work goes into the tool
-> contract (`protocol/`), the TV daemon (`apps/tv-daemon/`) and the new agent host (`apps/host/`).
+> contract (`protocol/`) and the TV daemon (`apps/tv-daemon/`), driven by Claude Code in milestone 1 (the
+> agent host `apps/host/` is postponed).
 > Bug fixes that keep it runnable are fine; new features are not.
 
 An LLM agent that operates **Android TV / Google TV** the way a person with a remote would.
@@ -91,7 +92,7 @@ tests/test_offline.py Offline tests (fake TV + scripted model)
 
 ## Known limits (v0.1)
 
-- **Speed:** `uiautomator dump` takes about 0.5–2 s on TV hardware, so each step takes a few seconds.
+- **Speed:** `uiautomator dump` takes about 2-2.5 s on the MiTV, so each D-pad step costs about 5 s.
 - **Video playback:** players expose little UI, and DRM content screenshots come back black. The agent
   relies on the UI tree and media keys there.
 - **Typing:** `adb input text` only handles ASCII. For Arabic, use the app's voice search or install an ADB
@@ -103,4 +104,4 @@ tests/test_offline.py Offline tests (fake TV + scripted model)
 The prototype's roadmap (on-device AccessibilityService app, voice, app skills, local model, Arabic input) has
 been replaced by the agreed architecture in
 [`../docs/architecture-decisions.md`](../docs/architecture-decisions.md): an on-TV MCP daemon that executes
-`tv_*` tools, driven by an agent host on the Mac (later an iOS app).
+`tv_*` tools, driven by Claude Code in milestone 1 (later an agent host on the Mac, then an iOS app).
