@@ -27,6 +27,7 @@ public final class TestMain {
             KeyToolTest.class,
             KeyServerClientTest.class,
             ScreenshotTest.class,
+            SafetyFloorTest.class,
     };
 
     public static void main(String[] args) throws Exception {

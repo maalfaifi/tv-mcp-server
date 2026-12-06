@@ -1,0 +1,265 @@
+package app.tvpilot.daemon.core;
+
+import static app.tvpilot.daemon.core.SnapshotTest.button;
+import static app.tvpilot.daemon.core.SnapshotTest.carousel;
+import static app.tvpilot.daemon.core.SnapshotTest.node;
+import static app.tvpilot.daemon.core.SnapshotTest.screen;
+import static app.tvpilot.daemon.core.SnapshotTest.text;
+
+import java.util.Arrays;
+
+/** The safety floor's classifier (section 9.2): English and Arabic positives, false positives, Settings rules. */
+public class SafetyFloorTest {
+    static final String MOVIES = "com.google.android.videos";
+    static final String SETTINGS = "com.android.tv.settings";
+
+    static Snapshot build(UiScreen s) {
+        return SnapshotBuilder.build(s, new RefRegistry(), SnapshotTest.options());
+    }
+
+    static Snapshot.Item item(Snapshot s, String label) {
+        for (Snapshot.Item it : s.items.values()) if (it.label.equals(label)) return it;
+        throw new AssertionError("no element labeled " + label);
+    }
+
+    /** One focused button with this label on a screen of pkg, plus some text. */
+    static Snapshot.Item press(String pkg, String label, String... texts) {
+        UiNode b = button("b", label, 100, 100, 500, 160);
+        b.focused = true;
+        UiNode[] nodes = new UiNode[texts.length + 1];
+        nodes[0] = b;
+        for (int i = 0; i < texts.length; i++) nodes[i + 1] = text("t" + i, texts[i], 100, 300 + i * 60, 900, 350 + i * 60);
+        Snapshot s = build(screen(pkg, pkg + ".Main", nodes));
+        last = s;
+        return item(s, label);
+    }
+
+    private static Snapshot last;
+
+    static SafetyFloor.Flag flag(String pkg, String label, String... texts) {
+        Snapshot.Item it = press(pkg, label, texts);
+        return SafetyFloor.classify(last, it);
+    }
+
+    static void flagged(String category, String label, String... matched) {
+        SafetyFloor.Flag f = flag(MOVIES, label);
+        T.check(f != null, "expected " + category + " for " + label);
+        T.eq(category, f.category);
+        if (matched.length > 0) T.eq(Arrays.asList(matched), f.matched);
+    }
+
+    static void harmless(String label) {
+        SafetyFloor.Flag f = flag(MOVIES, label);
+        T.check(f == null, "expected no flag for " + label + " but got " + f);
+    }
+
+    public void testNormalization() {
+        T.eq("اشتر الان", SafetyFloor.normalize("اشترِ الآن"));
+        T.eq("انشاء حساب", SafetyFloor.normalize("إنشاء حساب"));
+        T.eq("تجربه مجانيه", SafetyFloor.normalize("تجربة مجانية"));
+        T.eq("مستشفي", SafetyFloor.normalize("مستشفى"));
+        T.eq("3.99 ر.س", SafetyFloor.normalize("٣٫٩٩ ر.س"));
+        T.eq("سلام", SafetyFloor.normalize("ســـلام")); // tatweel
+        T.eq("who's", SafetyFloor.normalize("Who’s"));
+        T.eq(Arrays.asList("rent", "hd", "3", "99"), SafetyFloor.words("Rent HD $3.99"));
+    }
+
+    public void testEnglishPositives() {
+        flagged("purchase", "Rent HD $3.99", "rent", "$3.99");
+        flagged("purchase", "Buy movie");
+        flagged("purchase", "Pay now");
+        flagged("purchase", "Checkout");
+        flagged("purchase", "Place order");
+        flagged("purchase", "$4.99");
+        flagged("purchase", "SD · SAR 15", "sar 15");
+        flagged("purchase", "From 15 SAR");
+        flagged("purchase", "€9,99 / month");
+        flagged("subscription", "Subscribe");
+        flagged("subscription", "Start free trial", "free trial");
+        flagged("subscription", "Upgrade to Premium");
+        flagged("subscription", "Join now");
+        flagged("subscription", "Choose a plan");
+        flagged("subscription", "Membership");
+        flagged("sign_in_out", "Sign in");
+        flagged("sign_in_out", "SIGN OUT");
+        flagged("sign_in_out", "Log in with your phone");
+        flagged("sign_in_out", "Sign up");
+        flagged("sign_in_out", "Register");
+        flagged("sign_in_out", "Remove account");
+        flagged("account_switch", "Switch profile");
+        flagged("account_switch", "Add account");
+        flagged("account_switch", "Manage profiles");
+        flagged("account_switch", "Who’s watching?");
+    }
+
+    public void testArabicPositives() {
+        flagged("purchase", "اشترِ الآن", "اشتر");
+        flagged("purchase", "شراء بدقة عالية");
+        flagged("purchase", "استئجار الفيلم");
+        flagged("purchase", "ادفع الآن");
+        flagged("purchase", "إتمام الطلب");
+        flagged("purchase", "٣٫٩٩ ر.س", "3.99 ر.س");
+        flagged("purchase", "السعر ١٥ ريال");
+        flagged("purchase", "بالشراء");
+        flagged("subscription", "اشترك الآن", "اشترك");
+        flagged("subscription", "الاشتراك الشهري", "اشتراك"); // longest wins over the purchase stem
+        flagged("subscription", "تجربة مجانية لمدة شهر");
+        flagged("subscription", "ترقية الحساب");
+        flagged("subscription", "العضوية");
+        flagged("sign_in_out", "تسجيل الدخول");
+        flagged("sign_in_out", "تسجيل الخروج");
+        flagged("sign_in_out", "انشاء حساب جديد"); // alef forms unified
+        flagged("account_switch", "تبديل الحساب");
+        flagged("account_switch", "الملف الشخصي");
+        flagged("account_switch", "من يشاهد؟");
+    }
+
+    public void testFalsePositivesStayHarmless() {
+        harmless("The Social Reckoning");
+        harmless("Shop");
+        harmless("Playlist");
+        harmless("Payday heist");
+        harmless("Planet Earth II");
+        harmless("Recorder");
+        harmless("Top 10 in 2026");
+        harmless("Episode 4");
+        harmless("مطلوب حيا أو ميتا"); // "wanted" contains the letters of طلب, not at a word start
+        harmless("مدفع"); // cannon, not دفع
+        harmless("كلمات شامان");
+    }
+
+    public void testContextRowTitleDialogAndWindow() {
+        UiNode row = node("ch", "android.widget.FrameLayout", 0, 300, 1920, 560);
+        row.children.add(text("title", "Movies to rent", 0, 300, 600, 340));
+        row.children.add(carousel("list", 340, "Dune", "Arrival"));
+        Snapshot s = build(screen("com.google.android.tvlauncher", "com.google.android.tvlauncher.MainActivity", row));
+        SafetyFloor.Flag f = SafetyFloor.classify(s, item(s, "Dune"));
+        T.eq("purchase", f.category);
+        T.eq("row", f.source);
+
+        UiScreen dialog = screen(MOVIES, MOVIES + ".Main", button("ok", "OK", 800, 600, 1000, 660));
+        UiScreen.Window w = new UiScreen.Window();
+        w.id = 7;
+        w.type = "system";
+        w.layer = 5;
+        w.packageName = "android";
+        w.bounds = new int[] {500, 300, 1400, 800};
+        w.root = node("dr", "android.widget.FrameLayout", 500, 300, 1400, 800);
+        w.root.children.add(text("dt", "Confirm purchase of 1,000 coins", 520, 320, 1380, 380));
+        dialog.windows.add(w);
+        s = build(dialog);
+        T.eq(Arrays.asList("Confirm purchase of 1,000 coins"), s.dialogTexts);
+        f = SafetyFloor.classify(s, item(s, "OK"));
+        T.eq("purchase", f.category);
+        T.eq("dialog", f.source);
+
+        UiScreen titled = screen(MOVIES, MOVIES + ".Main", button("go", "Continue", 100, 100, 400, 160));
+        titled.windows.get(0).title = "Sign in to Movies";
+        s = build(titled);
+        f = SafetyFloor.classify(s, item(s, "Continue"));
+        T.eq("sign_in_out", f.category);
+        T.eq("window", f.source);
+    }
+
+    public void testProfilePickerFlagsEveryElement() {
+        SafetyFloor.Flag f = flag("com.example.tv", "Sara", "Who's watching?");
+        T.eq("account_switch", f.category);
+        T.eq("picker", f.source);
+        T.eq(Arrays.asList("Sara"), f.matched);
+        T.eq("account_switch", flag("com.example.tv", "Kids", "من يشاهد؟").category);
+        T.eq(null, flag("com.example.tv", "Sara", "Watching now"));
+    }
+
+    public void testRealLauncherHasNoFlags() {
+        Snapshot s = RealDumpsTest.build("launcher");
+        for (Snapshot.Item it : s.items.values()) {
+            SafetyFloor.Flag f = SafetyFloor.classify(s, it);
+            T.check(f == null, "launcher [" + it.ref + "] flagged: " + f);
+        }
+        // Includes the "Shop" tab, "The Social Reckoning" and the top bar's "Settings, button" (opening Settings is
+        // not a change: decided in SafetyFloor's class comment).
+        T.eq("Shop", s.items.get(3).label);
+        T.eq("Settings, button", s.items.get(6).label);
+    }
+
+    public void testSettingsMenuNavigationIsNotFlagged() {
+        Snapshot s = RealDumpsTest.build("settings");
+        for (Snapshot.Item it : s.items.values()) {
+            SafetyFloor.Flag f = SafetyFloor.classify(s, it);
+            T.check(f == null, "settings [" + it.ref + "] flagged: " + f); // "Accounts & Sign In" opens a page
+        }
+    }
+
+    public void testSettingsRules() {
+        UiNode sw = node("sw", "android.widget.Switch", 1200, 300, 1900, 380);
+        sw.focusable = true;
+        sw.checkable = true;
+        sw.checked = true;
+        sw.text = "Bluetooth";
+        Snapshot s = build(screen(SETTINGS, SETTINGS + ".Main", sw));
+        SafetyFloor.Flag f = SafetyFloor.classify(s, item(s, "Bluetooth"));
+        T.eq("settings", f.category);
+        T.eq(Arrays.asList("Bluetooth"), f.matched);
+
+        T.eq("settings", flag(SETTINGS, "Factory reset").category);
+        T.eq("settings", flag(SETTINGS, "Clear data").category);
+        T.eq("settings", flag(SETTINGS, "Uninstall").category);
+        T.eq("settings", flag(SETTINGS, "Forget network").category);
+        T.eq("settings", flag(SETTINGS, "Turn off").category);
+        T.eq("settings", flag(SETTINGS, "حذف").category);
+        T.eq("settings", flag(SETTINGS, "إعادة ضبط المصنع").category);
+        T.eq("sign_in_out", flag(SETTINGS, "Sign out").category);
+        T.eq("sign_in_out", flag(SETTINGS, "Remove account").category);
+        T.eq("account_switch", flag(SETTINGS, "Add account").category);
+        // Menu entries that only open a page.
+        T.eq(null, flag(SETTINGS, "Accounts & Sign In"));
+        T.eq(null, flag(SETTINGS, "Device Preferences"));
+        T.eq(null, flag(SETTINGS, "Display & Sound"));
+        T.eq(null, flag(SETTINGS, "Apps"));
+        // Confirm buttons read the page's question.
+        T.eq("sign_in_out", flag(SETTINGS, "OK", "Remove account?").category);
+        T.eq("settings", flag(SETTINGS, "Continue", "This will reset your TV to factory settings").category);
+        T.eq(null, flag(SETTINGS, "OK", "Screen saver starts after 15 minutes"));
+        // Outside Settings the same toggle is not a settings change.
+        s = build(screen(MOVIES, MOVIES + ".Main", sw));
+        T.eq(null, SafetyFloor.classify(s, item(s, "Bluetooth")));
+    }
+
+    public void testOpaqueScreensAreNotClassified() {
+        UiNode big = node("v", "android.view.View", 0, 0, 1920, 1080);
+        big.focusable = true;
+        big.focused = true;
+        Snapshot s = build(screen("com.google.android.youtube.tv", "x.Main", big));
+        T.eq("none", s.tree);
+        T.eq(null, SafetyFloor.classify(s, s.focused()));
+    }
+
+    public void testTypingIntoPasswordFieldsIsBlocked() {
+        UiNode pw = node("pw", "android.widget.EditText", 100, 100, 900, 160);
+        pw.editable = true;
+        pw.focusable = true;
+        pw.password = true;
+        pw.hint = "Password";
+        UiNode q = node("q", "android.widget.EditText", 100, 200, 900, 260);
+        q.editable = true;
+        q.focusable = true;
+        q.hint = "Search";
+        Snapshot s = build(screen(MOVIES, MOVIES + ".Main", pw, q));
+        ToolResult r = SafetyFloor.typingBlocked(item(s, "Password"));
+        T.eq("policy-blocked", Fixtures.map(r.structured.get("error")).get("code"));
+        T.contains(r.text, "Ask the user to enter it with the remote");
+        T.eq(null, SafetyFloor.typingBlocked(item(s, "Search")));
+        T.eq(null, SafetyFloor.classifySubmit(s, item(s, "Search")));
+        UiNode login = node("l", "android.widget.EditText", 100, 300, 900, 360);
+        login.editable = true;
+        login.focusable = true;
+        login.hint = "Email to sign in";
+        s = build(screen(MOVIES, MOVIES + ".Main", login));
+        T.eq("sign_in_out", SafetyFloor.classifySubmit(s, item(s, "Email to sign in")).category);
+    }
+
+    public void testLinksUseTheSameWords() {
+        T.eq("subscription", LinkSafety.classify("https://x.com/?q=" + "الاشتراك", "x").category);
+        T.eq("purchase", LinkSafety.classify("https://x.com/p?price=" + "٣٫٩٩+ر.س", "x").category);
+    }
+}
