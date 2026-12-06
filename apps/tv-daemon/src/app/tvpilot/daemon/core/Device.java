@@ -83,16 +83,45 @@ public interface Device {
         return false;
     }
 
+    /** The editor the TVPilot IME is attached to, as its EditorInfo describes it. */
+    final class ImeEditor {
+        /** android.text.InputType bits. */
+        public final int inputType;
+        /** The editor's app package, or null if it did not say. */
+        public final String packageName;
+
+        public ImeEditor(int inputType, String packageName) {
+            this.inputType = inputType;
+            this.packageName = packageName;
+        }
+
+        /** Why the IME must not type here (a password or PIN editor, another app's editor), or null. */
+        public String refusal(String expectedPackage) {
+            if (UiNode.isPasswordInputType(inputType)) return "password";
+            if (packageName == null || !packageName.equals(expectedPackage)) return "package";
+            return null;
+        }
+    }
+
+    /** The editor the TVPilot IME is attached to, or null when none. */
+    default ImeEditor imeEditor() {
+        return null;
+    }
+
     /**
      * Commits text through the TVPilot IME into the attached field: append = at the end, else replacing all of
-     * it. False when no field is attached. The text is never logged.
+     * it. False when no field is attached, or when the attached editor is a password/PIN editor or belongs to
+     * another package than expectedPackage (the IME checks that itself too). The text is never logged.
      */
-    default boolean imeCommit(String text, boolean append) {
+    default boolean imeCommit(String text, boolean append, String expectedPackage) {
         return false;
     }
 
-    /** The attached field's editor action (search, go, done...), or ENTER when it has none. False if none attached. */
-    default boolean imeSubmit() {
+    /**
+     * The attached field's editor action (search, go, done...), or ENTER when it has none. False if none is
+     * attached, or the attached editor is refused as for {@link #imeCommit}.
+     */
+    default boolean imeSubmit(String expectedPackage) {
         return false;
     }
 }

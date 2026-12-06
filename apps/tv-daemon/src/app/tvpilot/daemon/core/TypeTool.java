@@ -147,7 +147,8 @@ public final class TypeTool implements Tool {
                         break;
                     }
                 } else {
-                    String now = viaIme(t, text, append, submit);
+                    String pkg = t.windowPackage != null ? t.windowPackage : run.before.packageName;
+                    String now = viaIme(t, pkg, text, append, submit);
                     method[0] = "ime";
                     typed[0] = now == null ? want : now;
                     sent = true;
@@ -203,10 +204,14 @@ public final class TypeTool implements Tool {
      * The IME rung: switch to the TVPilot IME, attach it to the field, commit, (submit), and always switch back.
      * Returns the field's value read afterwards, or null if it could not be read.
      */
-    private String viaIme(Snapshot.Item t, String text, boolean append, boolean submit) throws Exception {
+    private String viaIme(Snapshot.Item t, String pkg, String text, boolean append, boolean submit) throws Exception {
+        if (!t.focused && !tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
+                    + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
+                    false, false));
+        }
         try {
             long since = tv.device.uptimeMs();
-            if (!t.focused) tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
             try {
                 ime.activate();
             } catch (LocalAdb.NotConnected e) {
@@ -224,14 +229,15 @@ public final class TypeTool implements Tool {
                             + "or use a deep link.", false, false));
                 }
             }
-            if (!tv.device.imeCommit(text, append)) {
+            refuseEditor(t, pkg);
+            if (!tv.device.imeCommit(text, append, pkg)) {
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                         + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
                         false, false));
             }
             tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
             String now = valueOf(tv.look(), t);
-            if (submit && !tv.device.imeSubmit()) {
+            if (submit && !tv.device.imeSubmit(pkg)) {
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                         + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
             }
@@ -239,6 +245,24 @@ public final class TypeTool implements Tool {
         } finally {
             ime.restore(); // the user's keyboard comes back, whatever happened
         }
+    }
+
+    /**
+     * Fails (nothing typed) unless the editor the IME attached to is the target's kind of field: never a
+     * password or PIN editor (the tree can miss what EditorInfo says), never another app's editor.
+     */
+    private void refuseEditor(Snapshot.Item t, String pkg) throws TvState.Failure {
+        Device.ImeEditor ed = tv.device.imeEditor();
+        String why = ed == null ? "package" : ed.refusal(pkg);
+        if (why == null) return;
+        if (why.equals("password")) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.POLICY_BLOCKED, "The keyboard landed on a password "
+                    + "or PIN field. Nothing was typed. TVPilot never types into password or PIN fields. Ask the user "
+                    + "to enter it with the remote."));
+        }
+        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+                + "than [" + t.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
+                + "retry.", false, false));
     }
 
     private boolean await(long since) throws InterruptedException {

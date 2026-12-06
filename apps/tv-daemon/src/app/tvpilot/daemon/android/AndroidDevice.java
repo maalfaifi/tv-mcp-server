@@ -191,13 +191,18 @@ final class AndroidDevice implements Device {
     }
 
     @Override
-    public boolean imeCommit(String text, boolean append) {
-        return TvPilotIme.commit(text, append);
+    public ImeEditor imeEditor() {
+        return TvPilotIme.editor();
     }
 
     @Override
-    public boolean imeSubmit() {
-        return TvPilotIme.submit();
+    public boolean imeCommit(String text, boolean append, String expectedPackage) {
+        return TvPilotIme.commit(text, append, expectedPackage);
+    }
+
+    @Override
+    public boolean imeSubmit(String expectedPackage) {
+        return TvPilotIme.submit(expectedPackage);
     }
 
     private static Intent view(String uri, String pkg) {

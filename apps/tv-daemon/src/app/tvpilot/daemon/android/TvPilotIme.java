@@ -10,6 +10,8 @@ import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 
+import app.tvpilot.daemon.core.Device;
+
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,6 +28,9 @@ public final class TvPilotIme extends InputMethodService {
     private static volatile TvPilotIme instance;
     private static volatile long startedAt = -1;
     private static volatile int imeAction;
+    /** The attached editor's EditorInfo inputType and package (onStartInput), checked before every edit. */
+    private static volatile int editorInputType;
+    private static volatile String editorPackage;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -46,6 +51,8 @@ public final class TvPilotIme extends InputMethodService {
         super.onStartInput(attribute, restarting);
         imeAction = attribute == null ? EditorInfo.IME_ACTION_UNSPECIFIED
                 : attribute.imeOptions & EditorInfo.IME_MASK_ACTION;
+        editorInputType = attribute == null ? 0 : attribute.inputType;
+        editorPackage = attribute == null ? null : attribute.packageName;
         // inputType 0 = no editor (a plain view took focus): nothing to type into.
         startedAt = attribute != null && attribute.inputType != 0 ? SystemClock.uptimeMillis() : -1;
     }
@@ -53,6 +60,8 @@ public final class TvPilotIme extends InputMethodService {
     @Override
     public void onFinishInput() {
         startedAt = -1;
+        editorInputType = 0;
+        editorPackage = null;
         super.onFinishInput();
     }
 
@@ -73,9 +82,18 @@ public final class TvPilotIme extends InputMethodService {
         return ime != null && at >= 0 && at >= sinceMs && ime.getCurrentInputConnection() != null;
     }
 
-    /** Commits text into the attached field (replace: select everything first). Runs on the IME's thread. */
-    static boolean commit(String text, boolean append) {
-        return run(ic -> {
+    /** The attached editor, or null when none is attached. */
+    static Device.ImeEditor editor() {
+        if (instance == null || startedAt < 0) return null;
+        return new Device.ImeEditor(editorInputType, editorPackage);
+    }
+
+    /**
+     * Commits text into the attached field (replace: select everything first). Runs on the IME's thread.
+     * Refuses password/PIN editors and editors of another package than expectedPackage.
+     */
+    static boolean commit(String text, boolean append, String expectedPackage) {
+        return run(expectedPackage, ic -> {
             ic.beginBatchEdit();
             try {
                 ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
@@ -94,10 +112,10 @@ public final class TvPilotIme extends InputMethodService {
         });
     }
 
-    /** The field's editor action (search, go, done...), else ENTER. */
-    static boolean submit() {
+    /** The field's editor action (search, go, done...), else ENTER. Refuses editors as {@link #commit} does. */
+    static boolean submit(String expectedPackage) {
         final int action = imeAction;
-        return run(ic -> {
+        return run(expectedPackage, ic -> {
             if (action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE) {
                 return ic.performEditorAction(action);
             }
@@ -112,7 +130,7 @@ public final class TvPilotIme extends InputMethodService {
         boolean apply(InputConnection ic);
     }
 
-    private static boolean run(Edit edit) {
+    private static boolean run(String expectedPackage, Edit edit) {
         final TvPilotIme ime = instance;
         if (ime == null) return false;
         final AtomicBoolean ok = new AtomicBoolean();
@@ -120,7 +138,12 @@ public final class TvPilotIme extends InputMethodService {
         ime.main.post(() -> {
             try {
                 InputConnection ic = ime.getCurrentInputConnection();
-                ok.set(ic != null && startedAt >= 0 && edit.apply(ic));
+                EditorInfo ei = ime.getCurrentInputEditorInfo();
+                // Never type into a password/PIN editor or another app's editor, whatever the daemon asked.
+                boolean allowed = ei != null && startedAt >= 0
+                        && new Device.ImeEditor(editorInputType, editorPackage).refusal(expectedPackage) == null
+                        && new Device.ImeEditor(ei.inputType, ei.packageName).refusal(expectedPackage) == null;
+                ok.set(ic != null && allowed && edit.apply(ic));
             } catch (RuntimeException e) {
                 ok.set(false);
             } finally {

@@ -139,6 +139,45 @@ public class TypeToolTest {
         T.check(tv.typedLog.isEmpty(), "still nothing");
     }
 
+    public void testImeNeverTypesIntoAPasswordEditorItLandsOn() {
+        tv.imeLandsOn = "pw"; // the tree says "name", but the keyboard's editor is the password field
+        Map<String, Object> r = type("{\"text\":\"secret1\",\"ref\":" + ref("name") + ",\"submit\":true}");
+        T.eq("policy-blocked", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.check(tv.typedLog.isEmpty() && tv.submitted.isEmpty(), "nothing typed or submitted");
+        T.eq("", tv.values.get("pw"));
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.check(!Json.write(r).contains("secret1"), "the text is never echoed");
+    }
+
+    public void testImeNeverTypesIntoAnotherAppsEditor() {
+        tv.editorPackage = "com.example.other";
+        Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
+        T.eq("not-actionable", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.check(tv.typedLog.isEmpty(), "nothing typed");
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+    }
+
+    public void testImeFailsWhenTheFieldRefusesFocus() {
+        tv.focused = "q";
+        tv.focusRefused = true;
+        Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
+        T.eq("not-actionable", code(r));
+        T.check(tv.typedLog.isEmpty() && tv.adb.ran.isEmpty(), "nothing typed, keyboard never switched");
+    }
+
+    public void testEditorRefusals() {
+        T.eq(null, new Device.ImeEditor(0x01, "a.b").refusal("a.b"));
+        T.eq("password", new Device.ImeEditor(0x81, "a.b").refusal("a.b")); // text password
+        T.eq("password", new Device.ImeEditor(0x91, "a.b").refusal("a.b")); // visible password
+        T.eq("password", new Device.ImeEditor(0xE1, "a.b").refusal("a.b")); // web password
+        T.eq("password", new Device.ImeEditor(0x12, "a.b").refusal("a.b")); // number password (PIN)
+        T.eq(null, new Device.ImeEditor(0x02, "a.b").refusal("a.b"));
+        T.eq("package", new Device.ImeEditor(0x01, "c.d").refusal("a.b"));
+        T.eq("package", new Device.ImeEditor(0x01, null).refusal("a.b"));
+    }
+
     public void testSubmitPressesEnterAfterSetText() {
         Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}"); // the focused search field
         T.eq("set_text", field(r).get("method"));

@@ -28,6 +28,14 @@ final class FieldTv implements Device {
     /** No field ever attaches to the IME. */
     boolean imeRefuses;
     String nameHint = "Your name";
+    /** ACTION_FOCUS returns false. */
+    boolean focusRefused;
+    /** ACTION_FOCUS returns true but focus does not move. */
+    boolean focusIgnored;
+    /** The field keyboard input really goes to (null: the focused one), e.g. a password field next to it. */
+    String imeLandsOn;
+    /** The package the attached editor reports. */
+    String editorPackage = PKG;
     String defaultIme = LATIN;
     String enabledImes = LATIN + ":" + BRIDGE;
     long imeSetAt = -1;
@@ -138,6 +146,8 @@ final class FieldTv implements Device {
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
         actions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
+        if (action == UiNode.ACT_FOCUS && focusRefused) return false;
+        if (action == UiNode.ACT_FOCUS && focusIgnored) return true;
         if (values.containsKey(nodeId)) focused = nodeId;
         lastChange = now;
         return true;
@@ -160,19 +170,31 @@ final class FieldTv implements Device {
         return !imeRefuses && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
     }
 
+    /** The field keyboard input goes to. */
+    private String imeField() {
+        return imeLandsOn != null ? imeLandsOn : focused;
+    }
+
     @Override
-    public boolean imeCommit(String text, boolean append) {
-        if (!imeAttached(0)) return false;
+    public ImeEditor imeEditor() {
+        if (!imeAttached(0)) return null;
+        return new ImeEditor(imeField().equals("pw") ? 0x81 : 0x01, editorPackage);
+    }
+
+    @Override
+    public boolean imeCommit(String text, boolean append, String expectedPackage) {
+        if (!imeAttached(0) || imeEditor().refusal(expectedPackage) != null) return false; // as TvPilotIme checks
         typedLog.add(text);
-        values.put(focused, append ? values.get(focused) + text : text);
+        String f = imeField();
+        values.put(f, append ? values.get(f) + text : text);
         lastChange = now;
         return true;
     }
 
     @Override
-    public boolean imeSubmit() {
-        if (!imeAttached(0)) return false;
-        submitted.add(focused + ":ime-action");
+    public boolean imeSubmit(String expectedPackage) {
+        if (!imeAttached(0) || imeEditor().refusal(expectedPackage) != null) return false;
+        submitted.add(imeField() + ":ime-action");
         return true;
     }
 
