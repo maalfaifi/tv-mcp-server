@@ -323,7 +323,23 @@ sessions) and sends JSON-RPC notifications `notifications/tvpilot/event` with
 `key_physical` (`key`, `action` down/up, from the user's remote), `window_opened` / `window_closed` (`Window`),
 `media_changed` (`Playback`). `tv_info.capabilities.events` advertises it. 0.1 clients MUST NOT depend on it.
 
-## 11. Schema dialect
+## 11. Tools
+
+Definitions: [`tools/`](tools/). Descriptions are written for the model.
+
+| Tool | Kind | Input | Success `structuredContent` |
+|---|---|---|---|
+| `tv_info` | read | none | `contract_version`, `device`, `capabilities`, `limits`, current `epoch` and `app` |
+| `tv_snapshot` | read | `region?` all/focus/dialog/ime, `screenshot?`, `max_side?`, `max_elements?` | `snapshot`, `capture?` (+ image block) |
+| `tv_list_apps` | read | none | `apps[]` (package, label, system), `foreground` |
+| `tv_screenshot` | read | `max_side?` 320-1920, `format?` jpeg/png | `capture`, `epoch`, `package` (+ image block when ok); `capture-blocked` error for secure windows |
+| `tv_wait_for` | read | `condition`, `value?`, `timeout_s?` ≤30 | `met`, `waited_ms`, `change`, `snapshot?`; `timeout` error otherwise |
+
+`tv_wait_for` conditions: `settled`, `app` (value = package), `text` / `text_gone` (value = case-insensitive
+substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`. They are structured
+(`condition` + `value`) rather than the `app:<pkg>` strings of the decisions file, so schemas can check them.
+
+## 12. Schema dialect
 
 Schemas are JSON Schema draft 2020-12, restricted to this keyword subset so that small validators in Python,
 Java and Swift agree (the tests enforce the subset):
