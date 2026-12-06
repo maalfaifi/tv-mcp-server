@@ -327,7 +327,7 @@
       "description": "Why a commit action was held back with needs-confirmation. Show summary to the user, ask, and only on their explicit yes repeat the same call with confirmed: true.",
       "type": "object",
       "properties": {
-        "category": {"type": "string", "enum": ["purchase", "subscription", "sign_in_out", "account_switch", "settings", "blind_press"]},
+        "category": {"type": "string", "enum": ["purchase", "subscription", "sign_in_out", "account_switch", "settings"]},
         "action": {"description": "Daemon-authored: what would be done, by ref, e.g. \"Click [7]\" or \"Open link\". Never contains screen text.", "type": "string", "maxLength": 200},
         "summary": {"description": "UNTRUSTED (quotes screen text). Human-readable: exactly what would be pressed and why it was flagged, to show the user.", "type": "string", "minLength": 1, "maxLength": 300},
         "matched": {"description": "UNTRUSTED. The words or price on screen (or in the link) that triggered the flag.", "type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 5},

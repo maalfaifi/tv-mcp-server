@@ -46,7 +46,7 @@ Decisions A20-A23 below record the changes; A10 and A17 are superseded.
 | A11 | **App plugins are Python code** (prompt section, shortcut tools, screen classifiers, risk detectors, quirks). | Accepted: they'll need porting with the core (A3). |
 | A12 | **Profiles / "Who's watching?"**: ask once, then remember. | |
 | A13 | **Purchases are approved only by the owner.** Never auto-approved. | |
-| A14 | **Blind OK presses** in apps with purchase flows (Prime, Netflix): one extra approval per task per app. | |
+| A14 | ~~Blind OK presses need an extra approval.~~ **Dropped by the owner.** Presses in opaque apps are not classified; the model checks screenshots and Claude Code asks per tool call. | |
 | A15 | **Kids and guests**: purchases and settings refused outright (never asked); kids are limited to an allowed-apps list. | |
 | A16 | **Screenshots go to the user's LLM only when needed** (visual apps, weak tree), never on password/PIN screens, with a setting to turn vision off. | |
 | A17 | ~~Mac phase UI: CLI plus a LAN web chat page.~~ **Superseded by A20:** Claude Code is the UI in milestone 1. | The LAN web chat returns with `apps/host`. |
