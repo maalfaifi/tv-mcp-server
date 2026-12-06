@@ -128,7 +128,7 @@ The daemon registers `_tvpilot._tcp` (Android `NsdManager`). Instance name = the
 |---|---|---|
 | `cv` | `0.1.0` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
-| `model` | `MiTV_MOOQ0` | `Build.MODEL` |
+| `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID created at daemon install; stable across IP changes. Hosts key tokens by it |
 | `path` | `/mcp` | Endpoint path |
 | `auth` | `bearer` | Auth scheme (section 5) |
@@ -227,7 +227,8 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
 ### 6.4 Text fields and masking
 
 Editable elements have role `text_field` and a `field` object. Password and PIN fields (`isPassword`,
-`numberPassword`, 4-6 digit PIN pads) have `sensitive: true` and their `value` is **always exactly `"••••"`**
+`numberPassword`, 4-6 digit number fields, a hint/description/view id naming a PIN or password in English or
+Arabic, and each box of a split PIN: 4-6 sibling one-character boxes) have `sensitive: true` and their `value` is **always exactly `"••••"`**
 when non-empty (`""` when empty), whatever the real length. The real value never leaves the TV, is never logged,
 and is never echoed in any result. `tv_type` refuses these fields (section 9.1). Typed text is never echoed in `change.action` either.
 
@@ -367,7 +368,11 @@ volume keys are never flagged.)
 | `subscription` | subscribe, subscription, free trial, start trial, upgrade, join, membership, plan; اشترك، اشتراك، تجربة مجانية، ترقية، عضوية |
 | `sign_in_out` | sign in, sign out, log in, log out, sign up, register, remove account; تسجيل الدخول، تسجيل الخروج، إنشاء حساب |
 | `account_switch` | switch account/profile, add account/profile, manage profiles, "Who's watching?", any element on a profile or account picker; تبديل الحساب، الملف الشخصي، من يشاهد |
-| `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged. A row counts as a toggle when it contains a switch or checkbox, even if the switch itself is not focusable (Settings draws the switch inside the clickable row). Menu entries are flagged by keyword only when their label starts with the risky word, so entries that merely open sub-pages pass |
+| `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged. A row counts as a toggle when it contains a switch or checkbox, even if the switch itself is not focusable (Settings draws the switch inside the clickable row). Menu entries are flagged by keyword only when their label starts with the risky word, so entries that merely open sub-pages pass. Also, in any app: "Allow" on a runtime-permission prompt, and Allow/OK/"Always allow" on the "Allow USB debugging?" prompt |
+
+A bare confirm button (Continue, OK, Accept, متابعة...) outside Settings is flagged only when the page text shows
+a price, purchase, plan or trial, or a sign-in. The daemon's keyword lists are wider than this table (e.g.
+install, plans, log off); `apps/tv-daemon/README.md` lists them.
 
 
 Context = the target's label and detail, its row title, the focused field's hint (for `submit`), any
@@ -382,10 +387,12 @@ Flow:
    to that specific action; a confirmation never carries over to another action.
 3. On yes, the agent repeats the **same call** with `confirmed: true`. The daemon accepts it only if it issued a
    matching `needs-confirmation` (same tool, same target identity, same link; for `tv_type` also the same text
-   and mode) within `expires_in_s`, and re-checks that the screen still matches: same epoch, target still
-   present with the same label, same focused element for `tv_key`. Any mismatch → `target-stale`; no pending
-   confirmation → `needs-confirmation` again.
-4. One confirmation covers one activation: `tv_key` `CENTER` with `confirmed: true` requires `times: 1`.
+   and mode; for `tv_key` the same press kind, short or long) within `expires_in_s`, and re-checks that the
+   screen still matches: same epoch, target still present with the same label, same focused element for
+   `tv_key`; for a link, the same app still handles it. Any mismatch → `target-stale`; no pending confirmation
+   → `needs-confirmation` again.
+4. One confirmation covers one activation. `tv_key` `CENTER` always takes `times: 1` (confirmed or not): a
+   later press would land on a screen nobody classified.
 
 For `tv_type` with `submit: true` the check runs before anything is typed, on the field's hint first and then
 the usual context, and the wording treats the submit as a press of the field: the message reads
@@ -497,7 +504,7 @@ descriptions, and the results. Therefore:
 | `tv_focus` | action | `ref`, `epoch?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_select` | action, commit | `ref?` (default: focused), `epoch?`, `confirmed?`, `screenshot?` | + `via` click/center |
 | `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
-| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed through the TVPilot IME, for fields that refuse set-text) |
+| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed through the TVPilot IME, for fields that refuse set-text). `submit` sends the field's own editor action (search, go) through the IME, else ENTER |
 | `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
 | `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
 | `tv_media` | action | `cmd` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
@@ -508,7 +515,7 @@ descriptions, and the results. Therefore:
 "commit" = subject to the needs-confirmation check (section 9.2). Every action result's `snapshot` is present if
 and only if `change.epoch_changed`. Cross-field rules the schemas cannot express (daemon returns `bad-args`):
 `tv_volume set` needs `level`; `tv_media seek_*` needs `seconds` (`seek_to` ≥ 0); `tv_wait_for` `app`/`text`/
-`text_gone` need `value`; `long_press` and `confirmed` CENTER need `times: 1`.
+`text_gone` need `value`; `long_press` and `CENTER` need `times: 1`.
 
 `Key` enum: `UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD
 REWIND VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL`. `DEL` deletes
