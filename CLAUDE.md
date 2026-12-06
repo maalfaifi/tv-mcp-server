@@ -38,8 +38,9 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
 ## Next steps
 1. Tool contract as JSON Schema in `protocol/` (decision A9).
 2. TV daemon in `apps/tv-daemon/`: Java Android app, MCP server over Streamable HTTP on the LAN,
-   built with `build.sh` (decisions A5-A7, A19). Build only; ask the user before installing it on the TV.
-3. Then the new agent host in `apps/host/` against the daemon. The prototype stays frozen.
+   built with `build.sh` (decisions A5-A7, A19), with the safety floor (A21) and `tv_guide` (A23). Build only; ask the user before installing it on the TV.
+3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:
+   "open YouTube and search for lofi" from Claude Code, through the daemon alone. `apps/host` is postponed (A20).
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (prototype/tvpilot/agent.py enforces a confirmation).
