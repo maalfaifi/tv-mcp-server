@@ -12,10 +12,7 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 
 import app.tvpilot.daemon.core.Device;
-
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import app.tvpilot.daemon.core.Handoff;
 
 /**
  * The TVPilot keyboard, with no visible keys. tv_type makes it the active input method only while it commits
@@ -166,28 +163,15 @@ public final class TvPilotIme extends InputMethodService {
     private static boolean run(String expectedPackage, Edit edit) {
         final TvPilotIme ime = instance;
         if (ime == null) return false;
-        final AtomicBoolean ok = new AtomicBoolean();
-        final CountDownLatch done = new CountDownLatch(1);
-        ime.main.post(() -> {
-            try {
-                InputConnection ic = ime.getCurrentInputConnection();
-                EditorInfo ei = ime.getCurrentInputEditorInfo();
-                // Never type into a password/PIN editor or another app's editor, whatever the daemon asked.
-                boolean allowed = ei != null && startedAt >= 0
-                        && new Device.ImeEditor(editorInputType, editorPackage).refusal(expectedPackage) == null
-                        && new Device.ImeEditor(ei.inputType, ei.packageName).refusal(expectedPackage) == null;
-                ok.set(ic != null && allowed && edit.apply(ic));
-            } catch (RuntimeException e) {
-                ok.set(false);
-            } finally {
-                done.countDown();
-            }
-        });
-        try {
-            return done.await(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS) && ok.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
+        // An edit that has not started within the timeout is dropped, never applied late (core Handoff).
+        return Handoff.call(ime.main::post, () -> {
+            InputConnection ic = ime.getCurrentInputConnection();
+            EditorInfo ei = ime.getCurrentInputEditorInfo();
+            // Never type into a password/PIN editor or another app's editor, whatever the daemon asked.
+            boolean allowed = ei != null && startedAt >= 0
+                    && new Device.ImeEditor(editorInputType, editorPackage).refusal(expectedPackage) == null
+                    && new Device.ImeEditor(ei.inputType, ei.packageName).refusal(expectedPackage) == null;
+            return ic != null && allowed && edit.apply(ic);
+        }, CALL_TIMEOUT_MS);
     }
 }

@@ -35,6 +35,7 @@ public final class TestMain {
             MediaToolTest.class,
             VolumeToolTest.class,
             TypeToolTest.class,
+            HandoffTest.class,
             ScreenStillTest.class,
     };
 
