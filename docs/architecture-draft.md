@@ -1,5 +1,12 @@
 # TVPilot architecture (DRAFT v0.1)
 
+> **Background only.** [`architecture-decisions.md`](architecture-decisions.md) wins wherever they differ, and
+> [`../protocol/README.md`](../protocol/README.md) is the wire contract. Superseded here, among others: the
+> Kotlin companion (Java, A19); the NDJSON companion protocol (§4.3; MCP Streamable HTTP, A5); policy only in
+> the host (§9.1; a safety floor in the daemon, A21); `blind_commit` approvals (§9.2, §7.2; dropped, A14);
+> NotificationListener for playback (§2, §5.5; `dumpsys media_session` over local ADB); Phase 1 on Mac-side ADB
+> and the phone web chat first (§13; daemon first, A7, with Claude Code as the milestone 1 agent, A20).
+
 Status: draft for discussion, 2026-12-06. Nothing here is built yet beyond the Phase 0 prototype.
 Inputs: the current prototype (`tvpilot/*.py`, now `prototype/tvpilot/*.py`), `docs/app-perception-audit.md`, and two read-only studies of
 dsh (DeepSeek Harness) and dsh-browser. Every real choice is marked **Decision** with the alternatives
