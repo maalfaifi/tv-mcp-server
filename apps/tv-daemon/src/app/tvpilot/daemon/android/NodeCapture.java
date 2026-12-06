@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -106,8 +107,10 @@ final class NodeCapture {
         } else {
             u.text = text == null ? null : clip(text.toString());
         }
-        CharSequence pane = n.getPaneTitle();
-        u.paneTitle = pane == null ? null : clip(pane.toString());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) { // API 28; stays null on 8.x
+            CharSequence pane = n.getPaneTitle();
+            u.paneTitle = pane == null ? null : clip(pane.toString());
+        }
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         u.bounds = new int[] {r.left, r.top, r.right, r.bottom};
@@ -122,7 +125,7 @@ final class NodeCapture {
         u.enabled = n.isEnabled();
         u.scrollable = n.isScrollable();
         u.visible = n.isVisibleToUser();
-        u.heading = n.isHeading();
+        u.heading = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && n.isHeading(); // API 28
         u.showingHint = n.isShowingHintText();
         u.actions = actions(n);
         AccessibilityNodeInfo.CollectionInfo ci = n.getCollectionInfo();
