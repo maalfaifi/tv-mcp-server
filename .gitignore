@@ -9,3 +9,5 @@ build/
 local.properties
 # Local env / secrets
 .env
+# Claude Code local state (worktrees, settings)
+.claude/
