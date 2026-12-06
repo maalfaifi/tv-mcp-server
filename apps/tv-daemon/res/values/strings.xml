@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_label">TVPilot</string>
+    <string name="a11y_description">Lets the TVPilot daemon read the screen and press Back and Home for the MCP client you paired with it.</string>
+</resources>
