@@ -4,12 +4,12 @@ A sideloaded Android TV app, `app.tvpilot.daemon` (label **TVPilot**), that runs
 TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract in
 [`protocol/README.md`](../../protocol/README.md). Java, no Gradle, no third-party libraries (decision A19).
 
-## Status: stage 3b (focus, select, safety floor)
+## Status: milestone 1 daemon complete (stages 1-4)
 
 | Area | State |
 |---|---|
 | Transport | Done: v0.1 minimum of protocol/README.md section 3 (POST JSON-RPC with plain JSON replies, notifications 202, GET/DELETE 405, Origin 403, `/.well-known/*` 404, bearer auth 401, `MCP-Protocol-Version` 400, bodies over 1 MiB 413) |
-| MCP methods | Done: `initialize` (2025-06-18, falls back to 2025-03-26), `notifications/*`, `ping`, `tools/list` (exactly `protocol/bundle.py` output, 16 tools), `tools/call` |
+| MCP methods | Done: `initialize` (2025-06-18, falls back to 2025-03-26), `notifications/*`, `ping`, `tools/list` (exactly `protocol/bundle.py` output, 16 tools, all implemented), `tools/call` |
 | AccessibilityService | `TvAccessibilityService`: all interactive windows (app, IME, system dialogs; the daemon's own excluded), view ids, not-important views, all event types; no key filtering. Window-state events of real activities give the epoch (no key injection, no shell) |
 | Snapshot pipeline | In core (Mac-tested): elements, labels, roles, rows (collection/scrollable parent, else y-band; Leanback row titles), texts, focus, masked text fields, perception, priority order and caps, refs/epochs (`RefRegistry`), nonce-wrapped text, `ChangeSummary` |
 | Working tools | `tv_guide`, `tv_info` (accessibility reported live, current epoch and app), `tv_snapshot` (`screenshot: true` answers capture `unavailable`), `tv_list_apps` (LEANBACK_LAUNCHER + LAUNCHER, system apps included; works without accessibility), `tv_launch` (package or exact label), `tv_open_link` (VIEW intent; settings/purchase/subscription/sign-in/account-switch links return `needs-confirmation`), `tv_back`/`tv_home` (accessibility global actions), `tv_wait_for` (settled, app, text, text_gone, ime_shown, ime_hidden), `tv_key`, `tv_screenshot`, `tv_focus`, `tv_select` |
@@ -21,7 +21,14 @@ TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract 
 | `tv_focus` (stage 3b) | `core/Navigator` ladder: already focused; (a) accessibility `ACTION_FOCUS` (settle 40/150 ms, one look); a DOWN to wake focus if none; (b) predicted path, up to 2 legs from row/column positions (a leg that changes nothing drops to (c)); (c) stepped, one key at a time, row first, relocating the target by label, loop guard, at most 25 presses. Failures are `focus-failed` naming refs only, with `details.presses`; the rung used is in `change.action` |
 | `tv_select` (stage 3b) | Safety floor first (before any side effect), then `tv_focus`'s ladder, then CENTER through KeyServer (`ACTION_CLICK` only for elements that cannot take focus, or without local ADB; `FocusTools.CLICK_PACKAGES` is the per-app quirk list, empty). Launcher quirk: CENTER on an Android TV Home app card opens its card menu (Open / Move / Remove from favorites; same with `input keyevent`, ENTER and `ACTION_CLICK`), so when that menu appears with Open focused, `tv_select` presses CENTER once more and says so in `change.action`; `tv_key` stays raw |
 | Safety floor (stage 3b) | `core/SafetyFloor` per protocol/README.md section 9: purchase, subscription, sign_in_out, account_switch, settings; English whole words, Arabic word starts with prefixes (و ف ب ل ك ال ...) and suffixes after normalization (tashkeel, tatweel, alef forms, ى/ي, ة/ه, Arabic-Indic digits); prices; context from row title, system dialogs, window titles and profile pickers. In Settings packages: toggles, sliders, checkables and rows containing a switch (`Item.control`, e.g. System sounds) are `settings`; destructive words anywhere; other categories only when the label starts with them, so menu entries that only open sub-pages (Accounts & Sign In) pass; OK/Yes/Continue read the page. Opaque and blind trees are never classified. `core/Confirmations`: one store for select, CENTER and links; 120 s; a confirmed retry must match epoch, ref, label and package (else `target-stale`), one press per confirmation. `SafetyFloor.typingBlocked` is the `policy-blocked` hook for `tv_type` |
-| Not yet (stage 4) | `tv_type`, `tv_media`, `tv_volume` (`action-unsupported`); `tv_back`/`tv_home` keep accessibility global actions (measured: no faster as keys, and they work without local ADB); `tv_wait_for` playing/paused; IME, MediaSession, mDNS, token regeneration on the TV, `notifications/cancelled` |
+| `tv_type` (stage 4) | `core/TypeTool` ladder: (a) `set_text` = accessibility `ACTION_SET_TEXT` when the field advertises it (append = current value + text), kept when the value changed; (b) `ime` = the TVPilot IME (`android/TvPilotIme`, no visible keys) commits the text (replace selects all first) for fields that refuse set_text. No `input text` rung (the contract's `field.method` has no value for it; it cannot type Arabic). `core/ImeSwitch` reads `default_input_method`, enables our IME once (`ime enable`), `ime set`s it for the call and always switches back in a `finally` (checked; `tv_info` also repairs a default left on ours after a crash). Password/PIN fields: `policy-blocked` before anything happens. `submit`: safety floor (`classifySubmit`) first, then the IME editor action (ime rung) or ENTER (set_text rung). Typed text never goes over ADB, into logs or `change.action`. Debug knob: `DumpReceiver --es type_skip set_text` forces the IME rung (`none` resets) |
+| Playback (stage 4) | `core/MediaDump` parses `dumpsys media_session` (owner declined the notification listener) run over the local ADB link (~40 ms on the TV): picked session, state, title/subtitle (MediaDescription split from the right), position extrapolated with `elapsedRealtime`, actions; `duration_ms` is always null (the dump has none). `core/PlaybackSource` caches a reading 1 s for snapshots; media actions and playback waits read afresh; the navigator's intermediate looks skip it. `ChangeSummary.playback_changed` compares state/package/title/subtitle. Titles render only inside the wrapper |
+| `tv_media` (stage 4) | With a session: transport controls through the KeyServer helper (`media <pkg> <cmd> <ms>`: a `MediaController` built in the shell user's context, like the `media` command), `via: session`, seeking included; without a session or helper: media keys, `via: key`; seek without a seeking session → `action-unsupported`. Polls playback up to 1.5 s until play/pause/stop shows |
+| `tv_volume` (stage 4) | `core/AudioDump` parses the music stream from `dumpsys audio` (level scaled 0-100, muted, fixed-volume outputs). up/down/mute/unmute are volume keys through the helper (the TV shows its bar; mute/unmute only press when the state needs it); set is `media volume --stream 3 --set` |
+| `tv_wait_for` | All conditions, `playing`/`paused` from fresh playback readings (`action-unsupported` without the local ADB link) |
+| mDNS (stage 4) | `android/Discovery`: NsdManager registers `_tvpilot._tcp` on 8765 with instance = device name and TXT `cv`, `name`, `model`, `id`, `path=/mcp`, `auth=bearer` |
+| `tv_info` | `ime` and `media_session` are true when the build has them and the local ADB link is up (both work over it) |
+| Not done | Events (contract 0.2), token regeneration on the TV, `notifications/cancelled` |
 
 Measured on the MiTV: `tv_snapshot` over HTTP from the Mac 70-180 ms on the launcher, 30-110 ms in YouTube and
 Netflix; `tv_launch` 1-3.5 s; `tv_open_link` to a YouTube search about 3.4 s; `tv_home` 0.8-3.6 s.
@@ -45,6 +52,15 @@ wall. With rungs skipped (debug knob below): predicted path to a far card DOWN x
 CENTER, CENTER on Open) ~3 s wall including the KeyServer start; the launcher Settings button 1.6-1.9 s.
 `needs-confirmation` answers in ~0.13 s with focus unchanged. `tv_home` 1.07-1.15 s vs `tv_key HOME` 1.04 s;
 `tv_back` ~0.85 s vs `tv_key BACK` ~0.93 s. Tab refs go `target-stale` once the page scrolls (correct).
+
+Measured over HTTP from the Mac (stage 4, on the MiTV): `tv_type` into the launcher's search field (Google
+Assistant "Click to type", `keyboard_input` EditText): set_text "lofi" 1.1 s wall (0.5 s in the daemon), Arabic
+"موسيقى هادئة" 1.6 s with a screenshot, both shown on screen; IME rung (forced) Arabic 2.9 s wall incl.
+screenshot (1.1 s in the daemon), LatinIME back as default afterwards. YouTube: deep link to the lofi search 2.4 s,
+DOWN + CENTER on a result, `tv_wait_for playing` met in 0.36 s (1.0 s wall); `tv_media` pause/play/seek_relative via
+the media session 0.85-0.87 s each (state confirmed in the result); `tv_wait_for paused` 0.42 s. `tv_snapshot`
+with playback 0.25-0.4 s wall. `tv_volume` up 0.94 s, down 0.68 s, set 1.28 s. That search field rotates its hint
+(the label), so its ref changes every few seconds: type into the focused field without a ref there.
 
 Debug knob: `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es nav_skip accessibility`
 (or `accessibility,predicted`) makes the navigator skip rungs; `--es nav_skip none` resets.
@@ -72,8 +88,8 @@ Deleting the daemon's app data makes it generate a new key (and a new prompt).
 |---|---|
 | `src/app/tvpilot/daemon/core/` | Pure Java (no `android.*`): strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry and result builders, `tv_guide`/`tv_info`, token and install-id storage (`Secrets`). Runs and is tested on the Mac JVM |
 | `src/app/tvpilot/daemon/core/adb/` | ADB client: `AdbMessage` (framing), `AdbKeys` (key format, signature), `AdbConnection` (handshake, streams), `AdbKeyStore`, `LocalAdbLink` (the lazy link and its states) |
-| `src/app/tvpilot/daemon/shell/` | `KeyServer`: runs in the shell user's context via `app_process`, injects keys with `InputManager` |
-| `src/app/tvpilot/daemon/android/` | Foreground `DaemonService` hosting the server, `MainActivity` (status screen), `BootReceiver`, `DeviceInfoProvider` (tv_info facts), `TvAccessibilityService`, `NodeCapture` (node trees to the core model, password/PIN text masked here), `AndroidDevice` (core `Device`: tree, global actions, app and link starts), `DumpReceiver` (debug node dumps) |
+| `src/app/tvpilot/daemon/shell/` | `KeyServer`: runs in the shell user's context via `app_process`, injects keys with `InputManager` and sends media transport controls |
+| `src/app/tvpilot/daemon/android/` | Foreground `DaemonService` hosting the server, `MainActivity` (status screen), `BootReceiver`, `DeviceInfoProvider` (tv_info facts), `TvAccessibilityService`, `TvPilotIme` (the keyboard), `Discovery` (mDNS), `NodeCapture` (node trees to the core model, password/PIN text masked here), `AndroidDevice` (core `Device`: tree, global actions, app and link starts), `DumpReceiver` (debug node dumps) |
 | `AndroidManifest.xml`, `res/` | minSdk 26, targetSdk 34 (Play Protect blocks low targetSdk), Leanback + normal launcher, vector banner |
 | `build.sh` | Builds `build/tvpilot-daemon.apk` |
 | `test.sh` | Mac JVM tests for core, plus the contract check |
@@ -110,6 +126,24 @@ The activity starts the foreground service and shows status, the LAN URL, the to
 The service also starts on boot and after an `install -r` update, and keeps running after leaving the activity.
 Logs: `adb logcat -s TVPilot` (tokens and tool arguments are never logged).
 
+## TVPilot keyboard (IME)
+
+The daemon ships an input method, **TVPilot keyboard** (`app.tvpilot.daemon/.android.TvPilotIme`). It enables it
+itself the first time `tv_type` needs it (`ime enable`), makes it the default only while it types, and switches
+back to the previous default. On the MiTV the values before stage 4 were:
+
+```
+default_input_method  = com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+enabled_input_methods = com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.katniss/com.google.android.voicesearch.ime.VoiceInputMethodService:com.google.android.tv.remote.service/.ImeBridgeService
+```
+
+To restore by hand (e.g. after uninstalling the daemon mid-typing):
+
+```
+adb -s 192.168.8.102:5555 shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+adb -s 192.168.8.102:5555 shell ime disable app.tvpilot.daemon/.android.TvPilotIme
+```
+
 ## Accessibility service
 
 Enable it on the TV (Settings > Device Preferences > Accessibility > TVPilot) or over adb. Append to the
@@ -122,7 +156,13 @@ adb -s 192.168.8.102:5555 shell settings put secure enabled_accessibility_servic
 adb -s 192.168.8.102:5555 shell settings put secure accessibility_enabled 1
 ```
 
-It stays enabled across `install -r` updates.
+It stays enabled across `install -r` updates. To turn it off again (the value before was `null`, and
+`accessibility_enabled` was `0`):
+
+```
+adb -s 192.168.8.102:5555 shell settings delete secure enabled_accessibility_services
+adb -s 192.168.8.102:5555 shell settings put secure accessibility_enabled 0
+```
 
 ## Node dumps (debug)
 
@@ -151,7 +191,16 @@ adb -s 192.168.8.102:5555 shell run-as app.tvpilot.daemon cat files/auth_token
 claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"
 ```
 
-Keep the token in Claude's own config or an environment variable, never in the repo.
+Keep the token in Claude's own config or an environment variable, never in the repo. For example, without
+printing it:
+
+```
+claude mcp add --transport http tv http://192.168.8.102:8765/mcp \
+    --header "Authorization: Bearer $(adb -s 192.168.8.102:5555 shell run-as app.tvpilot.daemon cat files/auth_token | tr -d '\r\n')"
+```
+
+Then `claude mcp list` shows `tv`, and the model gets `protocol/guide.md` as the server instructions. The endpoint
+is also discoverable: `dns-sd -B _tvpilot._tcp` then `dns-sd -L <instance> _tvpilot._tcp local`.
 
 ## Test
 
@@ -170,10 +219,16 @@ and raw-screencap parsing, black detection and scaling with fake frames (`Screen
 safety floor's classifier (`SafetyFloorTest`: English and Arabic, normalization, false positives, context, the
 real launcher and Settings dumps), the navigator on `GridTv`, a fake Google TV home with tabs, fixed-focus and
 row-memory rows, walls, dropped keys and the card menu (`NavigatorTest`, including the prototype's navigator
-tests), and `tv_focus`/`tv_select` with the confirmation lifecycle (`FocusToolsTest`). Then `ContractDump`
+tests), and `tv_focus`/`tv_select` with the confirmation lifecycle (`FocusToolsTest`). Stage 4 adds the
+`dumpsys media_session`/`audio` parsers on real dumps from the TV (`tests/fixtures/dumpsys`, `MediaDumpTest`),
+playback in snapshots/changes/waits (`PlaybackTest`), `tv_media` (`MediaToolTest`), `tv_volume`
+(`VolumeToolTest`), and `tv_type` on `FieldTv`, a fake search screen with set_text, IME-only and password fields
+and the IME settings (`TypeToolTest`: ladder decisions, Arabic round trip, append, masking/policy-blocked, submit
+and its confirmation, keyboard restored on failure, crash recovery). Then `ContractDump`
 writes the daemon's real responses, and `tests/test_daemon_contract.py` checks them with the validator from
 `protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result
-(78 responses, including focus/select ok, focus-failed, needs-confirmation, target-stale, typing policy-blocked, launch, back, home, deep link, needs-confirmation, waits, keys, screenshots ok/black/
+(95 responses, including tv_type set_text/append/ime-Arabic/policy-blocked/submit confirmation, tv_media
+session/key/seek, tv_volume, tv_wait_for playing, focus/select ok, focus-failed, needs-confirmation, target-stale, typing policy-blocked, launch, back, home, deep link, needs-confirmation, waits, keys, screenshots ok/black/
 blocked, local ADB waiting-for-user, key timeout and accessibility-off cases)
 must satisfy its canonical `outputSchema`.
 

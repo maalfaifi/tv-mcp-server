@@ -15,12 +15,12 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `protocol/`: language-neutral `tv_*` tool contract, contract 0.1.0 (MCP tools as JSON Schema, `guide.md`
   served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the daemon serves.
-- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (stage 3b, installed and verified on the TV). Java, `core/` (pure Java, tested on
+- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (milestone 1 daemon complete: stages 1-4, installed and verified on the TV). Java, `core/` (pure Java, tested on
   the Mac JVM: snapshot pipeline, refs/epochs, change summaries, tools, `core/adb/` ADB client) + `android/`
   (service, activity, boot receiver, AccessibilityService, node capture, Bitmap codec) + `shell/` (KeyServer, a
   key injector the daemon runs in the shell user's context). Working: `tv_guide`, `tv_info`, `tv_snapshot`,
   `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home`, `tv_wait_for`, `tv_key`, `tv_screenshot`,
-  `tv_focus`, `tv_select`; `tv_type`, `tv_media`, `tv_volume` return `action-unsupported`.
+  `tv_focus`, `tv_select`, `tv_type`, `tv_media`, `tv_volume` (all 16 tools).
   See apps/tv-daemon/README.md.
   - Local ADB (stage 3a): the daemon connects to the TV's own adbd at 127.0.0.1:5555 with its own RSA key
     (`files/adb/` in its private storage). The first connect shows "Allow USB debugging?" on the TV; the owner
@@ -39,6 +39,15 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
     menu (Open/Move/Remove); `tv_select` presses CENTER again on Open. The floor flags Settings toggles and rows
     containing a switch; menu entries that only open sub-pages pass. Not covered: launcher "Remove from favorites".
     Debug: `DumpReceiver --es nav_skip accessibility[,predicted]|none`.
+  - Stage 4: `tv_type` ladder set_text → TVPilot IME (`app.tvpilot.daemon/.android.TvPilotIme`, enabled by the
+    daemon on first use, default only while typing, previous default restored). Before stage 4:
+    `default_input_method` = LatinIME (`com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME`),
+    `enabled_input_methods` = LatinIME:katniss VoiceInputMethodService:`com.google.android.tv.remote.service/.ImeBridgeService`.
+    Playback = `dumpsys media_session` over local ADB (no notification listener, owner's choice); `tv_media` uses
+    the session's transport controls via the KeyServer helper (seek works on YouTube), else media keys; volume =
+    `dumpsys audio` + volume keys / `media volume --set` (music stream 0-100; owner's level was 5). mDNS
+    `_tvpilot._tcp` (instance `MiTV-MOOQ0`). Launcher search ("Click to type") is a real EditText with set_text;
+    its rotating hint changes its ref, so type there without a ref. Debug: `DumpReceiver --es type_skip set_text|none`.
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -52,7 +61,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
-179 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
+220 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
@@ -88,9 +97,9 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
    built with `build.sh` (decisions A5-A7, A19). Stages 1 and 2 done and installed on the TV with the owner's
    approval (transport, auth, `tv_guide`, `tv_info`; AccessibilityService perception, snapshot/launch/deep
    link/back/home/wait tools, the link part of the safety floor). Stage 3a (local ADB, `tv_key`,
-   `tv_screenshot`) and stage 3b (`tv_focus`, `tv_select`, the
-   key/select part of the safety floor) are done and verified on the TV.
-   Next stages: IME and `tv_type` (hook: `SafetyFloor.typingBlocked`), media/volume, `tv_wait_for` playing/paused. Ask the user before installing new stages, enabling any accessibility service or
+   `tv_screenshot`), stage 3b (`tv_focus`, `tv_select`, the
+   key/select part of the safety floor) and stage 4 (`tv_type` + IME, `tv_media`, `tv_volume`, playback,
+   `tv_wait_for` playing/paused, mDNS) are done and verified on the TV. Ask the user before installing new stages, enabling any accessibility service or
    connecting the daemon to local ADB. Never touch the user's `local.tvhelper` app.
 3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:
    "open YouTube and search for lofi" from Claude Code, through the daemon alone. `apps/host` is postponed (A20).
