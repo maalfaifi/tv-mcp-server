@@ -124,6 +124,13 @@ claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Autho
 
 ## 6. The snapshot model
 
+**Trampoline apps.** Some launcher entries hand over to another package (YouTube Music runs inside
+`com.google.android.youtube.tv`), so after `tv_launch` the `change.package_after` can differ from the package
+asked for. That is success, not an error.
+
+**Unknown foreground.** When the daemon cannot determine the foreground app (e.g. the accessibility service is
+not enabled), every `package` field that names the foreground app is `""`, never a guess.
+
 A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibility tree of all windows.
 
 ### 6.1 Epochs and refs
@@ -134,7 +141,9 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
 - **Refs** are small integers assigned by the daemon, starting at 1 in each epoch, never reused within the
   epoch. The same node keeps its ref across snapshots and actions in the epoch.
 - **Node identity, never bounds.** Identity is `(window id, AccessibilityNodeInfo source node id, label)`:
-  the node info's own `equals`, plus the label because RecyclerView rebinds one view to different items.
+  the node's source id (as `AccessibilityNodeInfo.equals` compares it), plus the label because RecyclerView
+  rebinds one view to different items. How the daemon reads the source id is an implementation detail; it must
+  stay stable for a live view within an epoch.
   A node whose label changes is a new element with a new ref. Bounds are never part of identity: Google TV
   carousels keep focus at a fixed slot and scroll items underneath, so the same bounds hold different items.
 - **Reset:** when the epoch changes, refs restart at 1 and `epoch.is_new` is true; action results flag it with
@@ -150,8 +159,9 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
 ### 6.2 Elements, rows, texts
 
 - An **element** is a node that is focusable, clickable, editable or checkable, visible, with non-zero bounds.
-  Fields: `$defs/Element`. `label` is the node's own text or content description, else its descendants' text
-  joined with ` · `, cut to 120 chars; `""` if none. `states` and `actions` are short enum arrays.
+  Fields: `$defs/Element`. `label` is the node's own text when non-empty, else its content description, else its
+  descendants' text joined with ` · `, cut to 120 chars; `""` if none. (Text wins: Google TV tabs carry text
+  "Home" and description "Selected Home tab".) `states` and `actions` are short enum arrays.
 - **Rows** group elements the D-pad moves along (a `RecyclerView`/`HorizontalGridView`, tab bar, list or menu,
   by `CollectionInfo` or the nearest scrollable ancestor; else by y-band). `rows` is in reading order;
   `more_before/after` come from the container's scroll actions. TV UIs are rows of carousels, and the row is the
@@ -188,7 +198,7 @@ says so.
 
 `perception.tree`: `good` (≥80% of focusables labeled and focus found), `partial` (30-80%), `opaque`
 (focusables exist but are mostly unlabeled, e.g. YouTube, Prime Video), `none` (no usable nodes, e.g. Netflix's
-secure empty frame). `perception.capture`: result of the last screenshot in this epoch: `ok`, `blocked`
+secure empty frame; a single unlabeled focusable covering ≥90% of the screen counts as no usable nodes). `perception.capture`: result of the last screenshot in this epoch: `ok`, `blocked`
 (secure window, 0 bytes), `black` (≥98% near-black luminance, typically video), `unavailable` (no capture
 path), `unknown` (not attempted in this epoch). `hint` is daemon-authored advice, e.g. "Tree is opaque: request
 a screenshot and navigate with tv_key."
