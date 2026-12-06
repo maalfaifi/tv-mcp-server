@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run every test suite in the TVPilot monorepo from the repo root.
+# Exits non-zero as soon as any suite fails.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT"
+
+echo "==> prototype (Python, frozen)"
+(cd prototype && python3 -m unittest discover -s tests -v)
+
+echo "==> all test suites passed"

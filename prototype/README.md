@@ -73,6 +73,7 @@ From `prototype/`:
 python3 -m unittest discover -s tests -v
 ```
 
+Or from the repo root, together with every other suite: `scripts/test.sh`.
 These simulate a TV home screen and a scripted model, so they run without a TV or an API key.
 
 ## Layout (inside `prototype/`)
