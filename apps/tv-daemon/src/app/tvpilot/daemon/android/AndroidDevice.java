@@ -158,6 +158,48 @@ final class AndroidDevice implements Device {
         }
     }
 
+    @Override
+    public boolean setText(int windowId, String nodeId, String text) {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        if (s == null) return false;
+        AccessibilityNodeInfo root = null;
+        for (AccessibilityWindowInfo w : s.getWindows()) {
+            if (root == null && w.getId() == windowId) root = w.getRoot();
+            w.recycle();
+        }
+        if (root == null) return false;
+        AccessibilityNodeInfo n = NodeCapture.find(root, nodeId);
+        if (n == null) return false;
+        try {
+            if (n.isPassword()) return false; // the floor refuses these first; never type a secret here either
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        } finally {
+            n.recycle();
+        }
+    }
+
+    @Override
+    public String imeId() {
+        return TvPilotIme.ID;
+    }
+
+    @Override
+    public boolean imeAttached(long sinceMs) {
+        return TvPilotIme.attached(sinceMs);
+    }
+
+    @Override
+    public boolean imeCommit(String text, boolean append) {
+        return TvPilotIme.commit(text, append);
+    }
+
+    @Override
+    public boolean imeSubmit() {
+        return TvPilotIme.submit();
+    }
+
     private static Intent view(String uri, String pkg) {
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
         i.addCategory(Intent.CATEGORY_BROWSABLE);

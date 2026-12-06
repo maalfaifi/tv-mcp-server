@@ -24,6 +24,12 @@ public final class TypeTool implements Tool {
     static final long POLL_MS = 50;
     static final int KEYCODE_ENTER = 66;
 
+    /**
+     * Debug only (set over adb through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
+     * "set_text" skips that rung, to verify the IME rung on fields that accept set_text.
+     */
+    public static volatile String debugSkip = "";
+
     private final TvState tv;
     /** Over the local ADB link; null in builds without an IME or a link. */
     private final ImeSwitch ime;
@@ -128,6 +134,7 @@ public final class TypeTool implements Tool {
             boolean imeAvailable = ime != null && tv.adb != null && tv.adb.status().connected();
             boolean sent = false;
             for (String rung : ladder(t, imeAvailable)) {
+                if (rung.equals("set_text") && imeAvailable && debugSkip.contains("set_text")) continue;
                 if (rung.equals("set_text")) {
                     if (!tv.device.setText(t.windowId, t.nodeId, want)) continue;
                     sent = true;

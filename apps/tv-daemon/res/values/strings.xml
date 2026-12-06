@@ -2,4 +2,5 @@
 <resources>
     <string name="a11y_label">TVPilot</string>
     <string name="a11y_description">Lets the TVPilot daemon read the screen and press Back and Home for the MCP client you paired with it.</string>
+    <string name="ime_label">TVPilot keyboard</string>
 </resources>

@@ -24,6 +24,7 @@ import app.tvpilot.daemon.core.UiScreen;
  *
  * Also a navigation knob for measurements: {@code --es nav_skip accessibility[,predicted]} makes tv_focus and
  * tv_select skip those rungs of the navigator until set back with {@code --es nav_skip none}. Nothing is dumped.
+ * Likewise {@code --es type_skip set_text} makes tv_type go straight to the TVPilot IME ({@code none} resets).
  */
 public final class DumpReceiver extends BroadcastReceiver {
     @Override
@@ -32,6 +33,12 @@ public final class DumpReceiver extends BroadcastReceiver {
         if (skip != null) {
             app.tvpilot.daemon.core.Navigator.debugSkip = "none".equals(skip) ? "" : skip;
             setResultData("navigator skips: " + (skip.isEmpty() || "none".equals(skip) ? "nothing" : skip));
+            return;
+        }
+        String typeSkip = intent.getStringExtra("type_skip");
+        if (typeSkip != null) {
+            app.tvpilot.daemon.core.TypeTool.debugSkip = "none".equals(typeSkip) ? "" : typeSkip;
+            setResultData("tv_type skips: " + (typeSkip.isEmpty() || "none".equals(typeSkip) ? "nothing" : typeSkip));
             return;
         }
         String raw = intent.getStringExtra("name");

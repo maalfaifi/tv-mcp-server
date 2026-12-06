@@ -45,6 +45,20 @@
                 android:resource="@xml/accessibility_service" />
         </service>
 
+        <!-- The TVPilot IME: active only while tv_type types (Unicode/Arabic into fields that refuse set-text). -->
+        <service
+            android:name=".android.TvPilotIme"
+            android:label="@string/ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/input_method" />
+        </service>
+
         <!-- Debug node dumps for test fixtures. DUMP is held by adb's shell, not by ordinary apps. -->
         <receiver
             android:name=".android.DumpReceiver"
