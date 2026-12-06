@@ -41,7 +41,7 @@ public class ToolsTest {
     }
 
     static final String WORKING = "tv_back, tv_focus, tv_guide, tv_home, tv_info, tv_key, tv_launch, tv_list_apps, "
-            + "tv_media, tv_open_link, tv_screenshot, tv_select, tv_snapshot, tv_wait_for";
+            + "tv_media, tv_open_link, tv_screenshot, tv_select, tv_snapshot, tv_volume, tv_wait_for";
 
     public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("tv_info", "{}");
@@ -116,7 +116,7 @@ public class ToolsTest {
             T.contains((String) err.get("message"), "tools that work: " + WORKING);
             unsupported++;
         }
-        T.eq(2, unsupported);
+        T.eq(1, unsupported);
     }
 
     public void testClipCountsCodePoints() {

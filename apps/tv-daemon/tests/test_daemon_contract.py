@@ -18,9 +18,9 @@ import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
 IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
-               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot", "tv_focus", "tv_select", "tv_media"}
+               "tv_home", "tv_wait_for", "tv_key", "tv_screenshot", "tv_focus", "tv_select", "tv_media", "tv_volume"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
-EMPTY_ARGS = {"tv_media": "bad-args", "tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args",
+EMPTY_ARGS = {"tv_media": "bad-args", "tv_volume": "bad-args", "tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args",
               "tv_focus": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
 SCENARIOS = {
@@ -51,7 +51,8 @@ SCENARIOS = {
     # Stage 4: media (real YouTube media_session dumps), volume, typing.
     "tv_media.pause-session": None, "tv_media.play-session": None, "tv_media.seek-session": None,
     "tv_media.play-key": None, "tv_media.seek-no-session": "action-unsupported",
-    "tv_media.seek-without-seconds": "bad-args",
+    "tv_media.seek-without-seconds": "bad-args", "tv_volume.up": None, "tv_volume.set": None,
+    "tv_volume.set-without-level": "bad-args",
 }
 # Errors raised after a key may have been sent.
 COMMITTED = {"tv_key.timeout", "tv_focus.focus-failed"}

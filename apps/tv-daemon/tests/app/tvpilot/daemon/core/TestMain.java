@@ -33,6 +33,7 @@ public final class TestMain {
             MediaDumpTest.class,
             PlaybackTest.class,
             MediaToolTest.class,
+            VolumeToolTest.class,
     };
 
     public static void main(String[] args) throws Exception {

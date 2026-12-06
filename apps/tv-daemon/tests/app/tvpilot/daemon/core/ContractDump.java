@@ -156,6 +156,17 @@ public final class ContractDump {
         dump(handler, out, "call.tv_media.play-key", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_media\",\"arguments\":{\"cmd\":\"play\"}}}");
 
+        tv.audioDump = MediaDumpTest.dump("audio.speaker");
+        String[][] vol = {
+            {"tv_volume.up", "{\"cmd\":\"up\"}"},
+            {"tv_volume.set", "{\"cmd\":\"set\",\"level\":20}"},
+            {"tv_volume.set-without-level", "{\"cmd\":\"set\"}"},
+        };
+        for (String[] c : vol) {
+            dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"tv_volume\",\"arguments\":" + c[1] + "}}");
+        }
+
         // tv_type is wired in stage 4; its password/PIN refusal comes from the floor's hook already.
         Snapshot.Item field = new Snapshot.Item();
         field.sensitive = true;

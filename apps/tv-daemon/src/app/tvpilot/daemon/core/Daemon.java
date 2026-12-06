@@ -50,6 +50,7 @@ public final class Daemon {
             tv.helper = helper;
             registry.implement("tv_key", new KeyTool(tv, keys));
             registry.implement("tv_media", new MediaTool(tv));
+            registry.implement("tv_volume", new VolumeTool(tv));
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
         return registry;
