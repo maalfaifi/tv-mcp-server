@@ -2,6 +2,7 @@ package app.tvpilot.daemon.core;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +35,8 @@ final class FieldTv implements Device {
     boolean focusIgnored;
     /** The field keyboard input really goes to (null: the focused one), e.g. a password field next to it. */
     String imeLandsOn;
+    /** The field input focus moves to when our keyboard becomes active (the app moves it), or null. */
+    String focusJumpsTo;
     /** The package the attached editor reports. */
     String editorPackage = PKG;
     String defaultIme = LATIN;
@@ -63,8 +66,12 @@ final class FieldTv implements Device {
             if (service.startsWith("exec:ime set ")) {
                 String id = unquote(service.substring("exec:ime set ".length()));
                 if (restoreBroken && !id.equals(OURS)) return FakeLocalAdb.utf8("Unknown input method\n");
+                if (!Arrays.asList(enabledImes.replaceAll(";[^:]*", "").split(":")).contains(id)) {
+                    return FakeLocalAdb.utf8("Unknown input method " + id + " cannot be selected for user #0\n");
+                }
                 defaultIme = id;
                 if (defaultIme.equals(OURS)) imeSetAt = now;
+                if (defaultIme.equals(OURS) && focusJumpsTo != null) focused = focusJumpsTo;
                 return FakeLocalAdb.utf8("Input method " + defaultIme + " selected for user #0\n");
             }
             if (service.equals("shell:input keyevent 66")) submitted.add(focused + ":enter");
@@ -169,9 +176,20 @@ final class FieldTv implements Device {
 
     @Override public String imeId() { return OURS; }
 
+    /** Whether tv_type has the IME armed now, and every change of it. */
+    boolean armed;
+    final List<Boolean> armLog = new ArrayList<>();
+
+    @Override
+    public void imeArm(boolean armed) {
+        this.armed = armed;
+        armLog.add(armed);
+    }
+
     @Override
     public boolean imeAttached(long sinceMs) {
-        return !imeRefuses && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
+        // Unarmed, the real IME switches itself away instead of taking input.
+        return !imeRefuses && armed && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
     }
 
     /** The field keyboard input goes to. */

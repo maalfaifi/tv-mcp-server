@@ -59,7 +59,15 @@ public final class LinkTool implements Tool {
         // (a device-busy refusal leaves it for the retry).
         TvState.Check gate = flag == null ? null : run -> {
             long now = tv.device.uptimeMs();
-            if (confirmed && tv.confirmations.take(key, now) != null) return null;
+            // The link's flag depends on the URI and its handler only, not on the screen; so the retry is
+            // re-checked against the handler the user was told about (an app installed or removed since
+            // would open it elsewhere).
+            Confirmations.Pending p = confirmed ? tv.confirmations.take(key, now) : null;
+            if (p != null) {
+                if (p.pkg.equals(handler)) return null;
+                return ToolResult.error(ErrorCode.TARGET_STALE, "Another app would open this link now than the "
+                        + "one the user approved. Nothing was opened. If it is still wanted, ask the user again.");
+            }
             long epoch = Math.max(1, run.before.epochId);
             tv.confirmations.issue(key, new Confirmations.Pending(epoch, 0, uri, handler, now));
             return needsConfirmation(flag, handler, epoch);

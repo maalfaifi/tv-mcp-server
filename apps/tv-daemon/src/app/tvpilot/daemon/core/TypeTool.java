@@ -16,8 +16,8 @@ import java.util.Map;
  * </ol>
  * There is no {@code input text} rung: the contract's {@code field.method} has no value for it, and it cannot
  * type Unicode anyway. Password and PIN fields are refused before anything happens (policy-blocked). submit is
- * a commit action: the safety floor classifies the field first; then the IME's editor action (ime) or ENTER
- * (set_text). Typed text is never logged, never put in change.action, never sent over ADB.
+ * a commit action: the safety floor classifies the field first; then the field's editor action through the
+ * TVPilot IME (after set_text too, when the local ADB link is up), else ENTER. Typed text is never logged, never put in change.action, never sent over ADB.
  */
 public final class TypeTool implements Tool {
     static final long ATTACH_WAIT_MS = 2500;
@@ -145,7 +145,8 @@ public final class TypeTool implements Tool {
                     if (now != null && (now.equals(want) || !now.equals(t.value))) {
                         method[0] = "set_text";
                         typed[0] = now;
-                        if (submit) enter(t);
+                        if (submit) submitAfterSetText(t, t.windowPackage != null ? t.windowPackage
+                                : run.before.packageName);
                         break;
                     }
                 } else {
@@ -193,12 +194,86 @@ public final class TypeTool implements Tool {
         return f != null && f.windowId == t.windowId && t.nodeId.equals(f.nodeId);
     }
 
+    /**
+     * Submits a field that took the text through set_text: the field's own editor action (search, go...)
+     * through the TVPilot IME, as the on-screen keyboard's action key does, else ENTER. Search overlays such as
+     * the launcher's (com.google.android.katniss) handle the editor action, while an injected ENTER can be taken
+     * by the user's keyboard or close the overlay. Debug: type_skip "ime_submit" forces ENTER.
+     */
+    private void submitAfterSetText(Snapshot.Item t, String pkg) throws Exception {
+        boolean imeAvailable = ime != null && tv.adb != null && tv.adb.status().connected();
+        if (imeAvailable && !debugSkip.contains("ime_submit")) {
+            focusForSubmit(t);
+            if (submitViaIme(t, pkg)) return;
+            // The keyboard never attached to the field, nothing was sent: fall back to ENTER.
+        }
+        enter(t);
+    }
+
+    /**
+     * The editor action through the TVPilot IME (always switched back). False, with nothing sent, when the IME
+     * did not attach to the target field.
+     */
+    private boolean submitViaIme(Snapshot.Item t, String pkg) throws Exception {
+        boolean submitted;
+        boolean restored;
+        tv.device.imeArm(true);
+        try {
+            try {
+                submitted = imeSubmitSteps(t, pkg);
+            } catch (TvState.Failure f) {
+                if (!ime.restore()) throw notRestored(f);
+                throw f;
+            } catch (Exception | Error e) {
+                ime.restore();
+                throw e;
+            }
+            restored = ime.restore();
+        } finally {
+            tv.device.imeArm(false);
+        }
+        if (!restored) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submitted
+                    ? " and submitted" : ", but not submitted") + "." + RESTORE_FAILED, false, true), true);
+        }
+        return submitted;
+    }
+
+    /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
+    private boolean imeSubmitSteps(Snapshot.Item t, String pkg) throws Exception {
+        long since = tv.device.uptimeMs();
+        try {
+            ime.activate();
+        } catch (IOException e) {
+            return false;
+        }
+        if (!await(since)) return false;
+        Device.ImeEditor ed = tv.device.imeEditor();
+        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(), t)) return false;
+        if (!tv.device.imeSubmit(pkg)) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
+                    + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
+        }
+        return true;
+    }
+
     /** ENTER on the field (focused first, and checked): submits single-line fields through their editor action. */
     private void enter(Snapshot.Item t) throws Exception {
         if (tv.keySender == null) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.PERMISSION_MISSING, "The text was typed, but submitting "
                     + "needs the daemon's local ADB link, which is not connected. Call tv_info.", false, true), true);
         }
+        focusForSubmit(t);
+        try {
+            tv.keySender.send(KEYCODE_ENTER, 1, false);
+        } catch (IOException e) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
+                    + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
+        }
+    }
+
+    /** Gives the field input focus (and checks it took) before submitting: never submit something else. */
+    private void focusForSubmit(Snapshot.Item t) throws Exception {
         if (!hasFocus(tv.look(), t)) {
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
             tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
@@ -209,12 +284,6 @@ public final class TypeTool implements Tool {
                         + "then select the field and press CENTER or use the on-screen keyboard's search key.",
                         false, true), true);
             }
-        }
-        try {
-            tv.keySender.send(KEYCODE_ENTER, 1, false);
-        } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
-                    + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
         }
     }
 
@@ -229,16 +298,23 @@ public final class TypeTool implements Tool {
                     false, false));
         }
         String now;
+        boolean restored;
+        tv.device.imeArm(true); // ours on purpose: the IME must not switch itself away now
         try {
-            now = imeSteps(t, pkg, text, append, submit);
-        } catch (TvState.Failure f) {
-            if (!ime.restore()) throw notRestored(f);
-            throw f;
-        } catch (Exception | Error e) {
-            ime.restore(); // the user's keyboard comes back, whatever happened
-            throw e;
+            try {
+                now = imeSteps(t, pkg, text, append, submit);
+            } catch (TvState.Failure f) {
+                if (!ime.restore()) throw notRestored(f);
+                throw f;
+            } catch (Exception | Error e) {
+                ime.restore(); // the user's keyboard comes back, whatever happened
+                throw e;
+            }
+            restored = ime.restore();
+        } finally {
+            tv.device.imeArm(false); // if ours is still the default, it switches itself away at the next field
         }
-        if (!ime.restore()) {
+        if (!restored) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submit
                     ? " and submitted" : "") + "." + RESTORE_FAILED, false, true), true);
         }
@@ -279,6 +355,7 @@ public final class TypeTool implements Tool {
             }
         }
         refuseEditor(t, pkg);
+        refuseOtherField(t);
         if (!tv.device.imeCommit(text, append, pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                     + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
@@ -309,6 +386,18 @@ public final class TypeTool implements Tool {
         throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
                 + "than [" + t.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
                 + "retry.", false, false));
+    }
+
+    /**
+     * Fails (nothing typed) unless the field with input focus, the one the keyboard attached to, is the target
+     * node itself: focus can move to another ordinary field of the same app (an app moving it on open, a
+     * click that landed elsewhere), which the editor checks cannot tell apart.
+     */
+    private void refuseOtherField(Snapshot.Item t) throws Exception {
+        if (hasFocus(tv.look(), t)) return;
+        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+                + "than [" + t.ref + "] (focus moved). Nothing was typed. Call tv_snapshot, select the field with "
+                + "tv_select, and retry.", false, false));
     }
 
     private boolean await(long since) throws InterruptedException {

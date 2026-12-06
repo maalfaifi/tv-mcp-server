@@ -109,14 +109,61 @@ public final class UiNode {
 
     /**
      * Password or PIN field: its value must never leave the TV. Besides the password flag and input types, an
-     * editable field whose hint, description or view id names a PIN or password, or a 4-6 digit number field (a
-     * PIN pad), counts (protocol section 6.4). The field's text is never looked at.
+     * editable field whose hint, description or view id names a PIN or password, a 4-6 digit number field (a
+     * PIN pad), or one box of a split PIN ({@link #markSplitPins}) counts (protocol section 6.4). The field's text
+     * is never looked at.
      */
     public boolean isSensitive() {
         if (password || isPasswordInputType(inputType)) return true;
         if (!editable) return false;
+        if (splitPin) return true;
         if ((inputType & TYPE_MASK_CLASS) == TYPE_CLASS_NUMBER && maxLength >= 4 && maxLength <= 6) return true;
         return namesSecret(hint) || namesSecret(contentDesc) || namesSecret(viewIdName(viewId));
+    }
+
+    /** One box of a split PIN (set by {@link #markSplitPins}): sensitive whatever it says about itself. */
+    public boolean splitPin;
+
+    /** A split PIN has this many one-character boxes side by side. */
+    static final int SPLIT_PIN_MIN = 4;
+    static final int SPLIT_PIN_MAX = 6;
+    /** A box without a max length counts when it is about square and at most this wide (px). */
+    static final int BOX_MAX_SIDE = 200;
+
+    /**
+     * Marks split PINs in the tree under root: 4-6 sibling one-character boxes (editable, max length 1, or
+     * small and about square holding at most one character; each may sit alone in a wrapper view) are one PIN
+     * entered a digit per box, which no single box reveals as a PIN. Each box becomes sensitive and its text is
+     * masked here. Runs on every tree before it is used or written (the device masks one node at a time and
+     * cannot see the group); idempotent.
+     */
+    public static void markSplitPins(UiNode root) {
+        if (root == null) return;
+        List<UiNode> boxes = new ArrayList<>();
+        for (UiNode c : root.children) {
+            if (isBox(c)) boxes.add(c);
+            else if (c.children.size() == 1 && isBox(c.children.get(0))) boxes.add(c.children.get(0));
+        }
+        if (boxes.size() >= SPLIT_PIN_MIN && boxes.size() <= SPLIT_PIN_MAX) {
+            for (UiNode b : boxes) {
+                b.splitPin = true;
+                b.text = b.showingHint ? b.text : mask(b.text);
+            }
+        }
+        for (UiNode c : root.children) markSplitPins(c);
+    }
+
+    /** An editable one-character box (see {@link #markSplitPins}). */
+    static boolean isBox(UiNode n) {
+        if (!n.editable) return false;
+        if (n.maxLength == 1) return true;
+        if (n.maxLength >= 0) return false;
+        int w = n.width();
+        int h = n.height();
+        boolean small = w > 0 && h > 0 && w <= BOX_MAX_SIDE && h <= BOX_MAX_SIDE && w * 2 <= h * 3 && h * 2 <= w * 3;
+        boolean oneChar = n.showingHint || n.text == null || n.text.codePointCount(0, n.text.length()) <= 1
+                || MASK.equals(n.text);
+        return small && oneChar;
     }
 
     /** Words that name a secret field (in a hint, description or split view id). */

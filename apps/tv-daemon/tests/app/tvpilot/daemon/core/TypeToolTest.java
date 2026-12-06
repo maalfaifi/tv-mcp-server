@@ -125,6 +125,19 @@ public class TypeToolTest {
         T.eq(false, map(sc(r).get("error")).get("committed"));
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq("Old", tv.values.get("name"));
+        T.eq(Arrays.asList(true, false), tv.armLog); // disarmed on failures too
+    }
+
+    public void testTheImeIsArmedOnlyWhileTyping() {
+        T.eq("ime", field(type("{\"text\":\"Ann\",\"ref\":" + ref("name") + "}")).get("method"));
+        T.eq(Arrays.asList(true, false), tv.armLog);
+        // set_text never arms it.
+        T.eq("set_text", field(type("{\"text\":\"x\",\"ref\":" + ref("q") + "}")).get("method"));
+        T.eq(Arrays.asList(true, false), tv.armLog);
+        // A failed switch back leaves it disarmed: it switches itself away at the next field.
+        tv.restoreBroken = true;
+        T.eq("internal", code(type("{\"text\":\"Bo\",\"ref\":" + ref("name") + "}")));
+        T.eq(false, tv.armed);
     }
 
     public void testAFailedSwitchBackIsReported() {
@@ -176,6 +189,19 @@ public class TypeToolTest {
         T.eq(FieldTv.LATIN, tv.defaultIme);
     }
 
+    public void testImeNeverTypesIntoAnotherFieldOfTheSameApp() {
+        tv.values.put("q", "kept");
+        tv.focusJumpsTo = "q"; // an ordinary text field of the same app, not the target
+        Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + ",\"submit\":true}");
+        T.eq("not-actionable", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.contains((String) map(sc(r).get("error")).get("message"), "Nothing was typed");
+        T.check(tv.typedLog.isEmpty() && tv.submitted.isEmpty(), "nothing typed or submitted");
+        T.eq("kept", tv.values.get("q"));
+        T.eq("Old", tv.values.get("name"));
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+    }
+
     public void testImeFailsWhenTheFieldRefusesFocus() {
         tv.focused = "q";
         tv.focusRefused = true;
@@ -195,11 +221,46 @@ public class TypeToolTest {
         T.eq("package", new Device.ImeEditor(0x01, null).refusal("a.b"));
     }
 
-    public void testSubmitPressesEnterAfterSetText() {
+    public void testSubmitAfterSetTextUsesTheEditorAction() {
+        // Live run T9: the launcher's search overlay closed on ENTER; the keyboard's search action submits it.
         Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}"); // the focused search field
         T.eq("set_text", field(r).get("method"));
-        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(Arrays.asList("q:ime-action"), tv.submitted);
+        T.eq("lofi", tv.values.get("q"));
+        T.eq(Arrays.asList("lofi"), tv.typedLog); // typed once, by set_text; the IME only submitted
         T.contains((String) map(sc(r).get("change")).get("action"), ", then submitted");
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq(Arrays.asList(true, false), tv.armLog);
+    }
+
+    public void testSubmitAfterSetTextFallsBackToEnter() {
+        tv.imeRefuses = true; // the keyboard never attaches: nothing sent through it
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}");
+        T.eq("set_text", field(r).get("method"));
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // The debug switch forces ENTER (TV comparisons), without touching the keyboard.
+        tv.imeRefuses = false;
+        tv.submitted.clear();
+        tv.adb.ran.clear();
+        TypeTool.debugSkip = "ime_submit";
+        try {
+            type("{\"text\":\"jazz\",\"submit\":true}");
+        } finally {
+            TypeTool.debugSkip = "";
+        }
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.check(!tv.adb.ran.contains("exec:ime set '" + FieldTv.OURS + "'"), "keyboard untouched");
+    }
+
+    public void testSubmitAfterSetTextNeverActsOnAnotherField() {
+        tv.focusJumpsTo = "name"; // the keyboard lands on another field: no editor action there
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
+        T.check(!tv.submitted.contains("name:ime-action"), "never submitted name: " + tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // It falls back to ENTER, which gives q focus back (and checks it) first.
+        T.eq("set_text", field(r).get("method"));
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
     }
 
     public void testSubmitFocusesTheFieldBeforeEnter() {
@@ -207,7 +268,7 @@ public class TypeToolTest {
         Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
         T.eq("set_text", field(r).get("method"));
         T.check(tv.actions.contains("focus q"), "focused first");
-        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(Arrays.asList("q:ime-action"), tv.submitted);
     }
 
     public void testSubmitNeverPressesEnterWhenFocusDidNotMove() {
@@ -339,14 +400,53 @@ public class TypeToolTest {
     }
 
     public void testRecoverNeverOverwritesWhatTypingWillRestore() throws Exception {
+        tv.defaultIme = FieldTv.BRIDGE;
         tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
         ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
-        s.activate(); // remembers LATIN
-        T.eq(true, s.recover()); // e.g. a stray call: falls back to the first other enabled one
-        T.eq(FieldTv.BRIDGE, tv.defaultIme);
+        s.activate(); // remembers BRIDGE
+        T.eq(true, s.recover()); // e.g. a stray call: falls back to the best other enabled one
+        T.eq(FieldTv.LATIN, tv.defaultIme);
         tv.defaultIme = FieldTv.OURS;
         T.eq(true, s.restore());
-        T.eq(FieldTv.LATIN, tv.defaultIme); // still the user's own keyboard
+        T.eq(FieldTv.BRIDGE, tv.defaultIme); // still the user's own choice
+    }
+
+    static final String VENDOR = "com.vendor.ime/.VendorIme";
+
+    public void testFallbacksPreferASystemKeyboardAndNeverOurs() {
+        T.eq(Arrays.asList(FieldTv.LATIN, VENDOR, FieldTv.BRIDGE), ImeSwitch.rank(
+                FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + VENDOR + ";1:" + FieldTv.LATIN + ";2", FieldTv.OURS));
+        T.eq(Arrays.asList("com.google.android.leanback.ime/.LeanbackImeService"), ImeSwitch.rank(
+                "app.tvpilot.daemon/app.tvpilot.daemon.android.TvPilotIme:com.google.android.leanback.ime/"
+                        + ".LeanbackImeService", FieldTv.OURS));
+        T.eq(Arrays.asList(), ImeSwitch.rank(FieldTv.OURS, FieldTv.OURS));
+        T.eq(Arrays.asList(), ImeSwitch.rank(null, FieldTv.OURS));
+        T.eq(Arrays.asList(FieldTv.LATIN), ImeSwitch.rank("a/b';reboot:" + FieldTv.LATIN, FieldTv.OURS));
+    }
+
+    public void testRecoverWhenTheSavedKeyboardIsGone() throws Exception {
+        java.io.File f = stateFile();
+        java.nio.file.Files.write(f.toPath(), "com.gone.ime/.GoneIme".getBytes(StandardCharsets.UTF_8));
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + FieldTv.LATIN; // the saved one was uninstalled
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        T.eq(true, s.recover());
+        T.eq(FieldTv.LATIN, tv.defaultIme); // a real keyboard, not the keyless bridge listed first
+        T.eq(false, f.exists());
+    }
+
+    public void testRestoreWhenThePreviousKeyboardWentAwayMidTyping() throws Exception {
+        tv.enabledImes = VENDOR + ":" + FieldTv.LATIN;
+        tv.defaultIme = VENDOR;
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        s.activate();
+        tv.enabledImes = FieldTv.LATIN + ":" + FieldTv.OURS; // VENDOR uninstalled while ours was active
+        T.eq(true, s.restore());
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // Nothing to fall back to: reported, never a loop on ours.
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS;
+        T.eq(false, s.restore());
     }
 
     private static java.io.File stateFile() throws Exception {
@@ -399,6 +499,43 @@ public class TypeToolTest {
         T.eq(0, ran[0]);
         T.eq(true, state.whenIdle(() -> ran[0]++));
         T.eq(1, ran[0]);
+    }
+
+    public void testAnActionWaitsForHousekeepingInsteadOfDeviceBusy() throws Exception {
+        TvState state = new TvState(tv);
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread house = new Thread(() -> state.whenIdle(() -> {
+            inside.countDown();
+            try {
+                release.await(); // e.g. tv_info's IME recovery, a few ADB calls
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        house.start();
+        inside.await();
+        new Thread(() -> {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                // release now
+            }
+            release.countDown();
+        }).start();
+        ToolResult r = state.action("Pressed BACK", () -> true, new TvState.Settle(0, 0, null), false, null, null);
+        T.check(!r.isError, "the action ran once housekeeping was done: " + r.structured);
+        house.join();
+        // Another action holding the gate is still refused at once, and housekeeping skips it.
+        final ToolResult[] inner = {null};
+        final boolean[] idle = {true};
+        state.action("Pressed BACK", () -> {
+            inner[0] = state.action("Pressed HOME", () -> true, new TvState.Settle(0, 0, null), false, null, null);
+            idle[0] = state.whenIdle(() -> {});
+            return true;
+        }, new TvState.Settle(0, 0, null), false, null, null);
+        T.eq("device-busy", map(inner[0].structured.get("error")).get("code"));
+        T.eq(false, idle[0]);
     }
 
     public void testSnapshotShowsOurKeyboardOnlyWhileTyping() {

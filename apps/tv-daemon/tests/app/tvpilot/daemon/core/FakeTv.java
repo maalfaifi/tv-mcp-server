@@ -109,9 +109,12 @@ final class FakeTv implements Device {
         return true;
     }
 
+    /** The app that opens youtube.com links (another one installed since a confirmation, in a test). */
+    String youtubeHandler = "com.google.android.youtube.tv";
+
     @Override
     public String resolveLink(String uri, String pkg) {
-        String handler = uri.contains("youtube.com") ? "com.google.android.youtube.tv"
+        String handler = uri.contains("youtube.com") ? youtubeHandler
                 : uri.contains("netflix.com") ? "com.netflix.ninja"
                 : uri.startsWith("settings:") ? "com.android.tv.settings" : null;
         return pkg != null && !pkg.equals(handler) ? null : handler;

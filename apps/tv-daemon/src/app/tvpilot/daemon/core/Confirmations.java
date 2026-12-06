@@ -138,6 +138,7 @@ public final class Confirmations {
             case "row": return "its row title";
             case "dialog": return "the dialog text";
             case "window": return "the window title";
+            case "page": return "the page text";
             case "picker": return "this is a profile or account picker;";
             case "settings": return "a Settings control;";
             default: return "its label";

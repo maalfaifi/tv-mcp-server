@@ -214,6 +214,125 @@ public class SafetyFloorTest {
         T.eq("policy-blocked", ((java.util.Map<?, ?>) SafetyFloor.typingBlocked(it).structured.get("error")).get("code"));
     }
 
+    /** A one-digit box (EditText) at x. */
+    private static UiNode box(String id, int x, int maxLength, String digit) {
+        UiNode b = node(id, "android.widget.EditText", x, 400, x + 90, 500);
+        b.editable = true;
+        b.focusable = true;
+        b.inputType = 0x02;
+        b.maxLength = maxLength;
+        b.text = digit;
+        b.actions = UiNode.ACT_FOCUS | UiNode.ACT_SET_TEXT;
+        return b;
+    }
+
+    public void testSplitPinBoxesAreMaskedAndBlocked() {
+        UiNode row = node("pin_row", "android.widget.LinearLayout", 600, 400, 1200, 500);
+        String[] digits = {"7", "3", "9", "1"};
+        for (int i = 0; i < 4; i++) row.children.add(box("d" + i, 600 + i * 100, 1, digits[i]));
+        row.children.get(0).focused = true;
+        Snapshot s = build(screen(MOVIES, MOVIES + ".ParentalPin", row));
+        String json = Json.write(s.json);
+        T.check(!json.contains("\"7\"") && !json.contains("\"3\"") && !json.contains("\"9\""), "no digit leaves: " + json);
+        Snapshot.Item it = s.focused();
+        T.eq(true, it.sensitive);
+        T.eq(UiNode.MASK, it.value);
+        T.eq("policy-blocked", ((java.util.Map<?, ?>) SafetyFloor.typingBlocked(it).structured.get("error")).get("code"));
+        // Boxes without a max length, each in a wrapper: small and square, one character each.
+        UiNode row2 = node("code", "android.widget.LinearLayout", 600, 400, 1200, 500);
+        for (int i = 0; i < 6; i++) {
+            UiNode wrap = node("w" + i, "android.widget.FrameLayout", 600 + i * 100, 400, 690 + i * 100, 500);
+            wrap.children.add(box("e" + i, 600 + i * 100, -1, "5"));
+            row2.children.add(wrap);
+        }
+        UiNode.markSplitPins(row2);
+        for (UiNode w : row2.children) {
+            T.check(w.children.get(0).isSensitive(), "wrapped box");
+            T.eq(UiNode.MASK, w.children.get(0).text);
+        }
+        // Dumps and fixtures never carry them either.
+        UiScreen dump = screen(MOVIES, MOVIES + ".ParentalPin", node("r", "android.widget.LinearLayout", 0, 0, 1, 1));
+        for (int i = 0; i < 4; i++) dump.windows.get(0).root.children.add(box("f" + i, 600 + i * 100, 1, "8"));
+        T.check(!Json.write(UiJson.write(dump)).contains("\"8\""), "dump masked");
+    }
+
+    public void testOtherBoxGroupsAreNotPins() {
+        // Three boxes (a time, a channel) or seven: not a PIN.
+        for (int count : new int[] {3, 7}) {
+            UiNode row = node("row", "android.widget.LinearLayout", 0, 400, 1920, 500);
+            for (int i = 0; i < count; i++) row.children.add(box("d" + i, i * 100, 1, "2"));
+            UiNode.markSplitPins(row);
+            for (UiNode b : row.children) T.check(!b.isSensitive(), count + " boxes");
+        }
+        // Four ordinary wide text fields of a form.
+        UiNode form = node("form", "android.widget.LinearLayout", 0, 0, 1920, 1080);
+        for (int i = 0; i < 4; i++) {
+            UiNode f = node("f" + i, "android.widget.EditText", 200, i * 100, 1200, i * 100 + 80);
+            f.editable = true;
+            f.text = "x";
+            form.children.add(f);
+        }
+        UiNode.markSplitPins(form);
+        for (UiNode f : form.children) T.check(!f.isSensitive(), "form field");
+        // Four square boxes that each hold more than one character.
+        UiNode grid = node("grid", "android.widget.LinearLayout", 0, 0, 1920, 1080);
+        for (int i = 0; i < 4; i++) grid.children.add(box("g" + i, i * 100, -1, "ab"));
+        UiNode.markSplitPins(grid);
+        for (UiNode g : grid.children) T.check(!g.isSensitive(), "multi-character box");
+    }
+
+    static final String PERMS = "com.google.android.permissioncontroller";
+    static final String SYSTEMUI = "com.android.systemui";
+
+    public void testGrantingASystemPromptIsASettingsChange() {
+        String q = "Allow Movies to record audio?";
+        for (String allow : new String[] {"Allow", "Always allow", "Allow only while using the app", "ALLOW",
+                "السماح", "السماح دائمًا", "اسمح"}) {
+            SafetyFloor.Flag f = flag(PERMS, allow, q);
+            T.check(f != null, "flagged: " + allow);
+            T.eq("settings", f.category);
+            T.eq("dialog", f.source);
+        }
+        T.eq("settings", flag("com.android.permissioncontroller", "Allow", q).category);
+        T.eq("settings", flag("com.google.android.packageinstaller", "Allow", q).category);
+        for (String deny : new String[] {"Deny", "Don't allow", "Deny & don't ask again", "عدم السماح", "رفض"}) {
+            T.check(flag(PERMS, deny, q) == null, "not flagged: " + deny);
+        }
+        // The USB debugging prompt: Allow, OK and the "Always allow" checkbox.
+        String usb = "Allow USB debugging?";
+        T.eq("settings", flag(SYSTEMUI, "Allow", usb, "The computer's RSA key fingerprint is: 12:AB").category);
+        T.eq("settings", flag(SYSTEMUI, "OK", usb).category);
+        T.eq("settings", flag(SYSTEMUI, "موافق", "هل تريد السماح بتصحيح أخطاء USB؟").category);
+        T.check(flag(SYSTEMUI, "Cancel", usb) == null, "cancel passes");
+        // Other System UI screens and other apps' "Allow" buttons are not prompts.
+        T.check(flag(SYSTEMUI, "OK", "Volume") == null, "a System UI OK elsewhere");
+        T.check(flag(MOVIES, "Allow", "Allow notifications from friends") == null, "an app's own Allow");
+    }
+
+    public void testContinueReadsThePageOutsideSettings() {
+        // A checkout or sign-up step: the page says what Continue confirms.
+        SafetyFloor.Flag f = flag(MOVIES, "Continue", "Premium", "$9.99/month after your free trial");
+        T.eq("subscription", f.category);
+        T.eq("page", f.source);
+        T.eq("purchase", flag(MOVIES, "Continue", "Total: SAR 15").category);
+        T.eq("sign_in_out", flag(MOVIES, "OK", "Sign in with your Google account").category);
+        T.eq("subscription", flag(MOVIES, "متابعة", "ابدأ تجربة مجانية لمدة شهر").category);
+        // Arabic confirm labels ending in ta marbuta are confirm labels in Settings too.
+        T.eq("settings", flag(SETTINGS, "متابعة", "إعادة ضبط المصنع؟").category);
+        // An ordinary Continue / OK: nothing on the page.
+        harmlessOn("Continue", "Dune: Part Two", "Episode 3 · 45 min");
+        harmlessOn("OK", "No internet connection");
+        harmlessOn("متابعة", "حلقة ٣");
+        // Labels that merely start with "Continue" are not confirm buttons.
+        T.check(flag(MOVIES, "Continue watching", "$3.99") == null || !"page".equals(
+                flag(MOVIES, "Continue watching", "$3.99").source), "never read from the page");
+    }
+
+    static void harmlessOn(String label, String... texts) {
+        SafetyFloor.Flag f = flag(MOVIES, label, texts);
+        T.check(f == null, "expected no flag for " + label + " but got " + f);
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");

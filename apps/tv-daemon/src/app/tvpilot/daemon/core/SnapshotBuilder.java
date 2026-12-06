@@ -118,6 +118,8 @@ public final class SnapshotBuilder {
     }
 
     private Snapshot run() {
+        // 0. Split PINs (one digit per box) are masked before anything reads a box.
+        for (UiScreen.Window w : screen.windows) UiNode.markSplitPins(w.root);
         // 1. Windows, top-most first.
         List<UiScreen.Window> ws = new ArrayList<>(screen.windows);
         ws.sort((a, b) -> Integer.compare(b.layer, a.layer));

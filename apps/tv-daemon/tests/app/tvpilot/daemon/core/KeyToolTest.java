@@ -128,7 +128,7 @@ public class KeyToolTest {
         T.eq(java.util.Arrays.asList("rent", "$3.99"), c.get("matched"));
         T.eq(120L, ((Number) c.get("expires_in_s")).longValue());
         T.eq("Rent HD $3.99", map(c.get("target")).get("label"));
-        T.contains((String) e.get("message"), "call tv_key again with key CENTER, times 1 and confirmed: true");
+        T.contains((String) e.get("message"), "call tv_key again with key CENTER, times 1, no long_press and confirmed: true");
         // Arrows are never checked. With focus on a harmless element, CENTER is not flagged.
         T.check(!call("{\"key\":\"RIGHT\"}").containsKey("isError"), "arrows pass");
         rent.focused = false;
@@ -155,6 +155,29 @@ public class KeyToolTest {
         tv.now += 100_000;
         T.check(!call("{\"key\":\"CENTER\",\"confirmed\":true}").containsKey("isError"), "within 120 s");
         T.eq(1, tv.adb.ran.size());
+    }
+
+    public void testAConfirmationCoversOnlyThePressKindAskedAbout() {
+        showRentScreen();
+        // Asked about a short press; a confirmed long press is asked about again, nothing pressed.
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\"}")).get("code"));
+        Map<String, Object> e = error(call("{\"key\":\"CENTER\",\"long_press\":true,\"confirmed\":true}"));
+        T.eq("needs-confirmation", e.get("code"));
+        T.eq(0, tv.adb.ran.size());
+        Map<String, Object> c = map(map(e.get("details")).get("confirmation"));
+        T.eq("Long-press CENTER on [1]", c.get("action"));
+        T.contains((String) e.get("message"), "long_press: true and confirmed: true");
+        // A long press confirmed as such goes ahead, as a long press.
+        T.check(!call("{\"key\":\"CENTER\",\"long_press\":true,\"confirmed\":true}").containsKey("isError"), "ok");
+        T.eq(java.util.Arrays.asList("shell:input keyevent --longpress 23"), tv.adb.ran);
+        // A long-press approval never covers a short press.
+        tv.adb.ran.clear();
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\",\"long_press\":true}")).get("code"));
+        Map<String, Object> shortPress = call("{\"key\":\"CENTER\",\"confirmed\":true}");
+        // The short press approved at the start is still pending and goes ahead; a second one is asked again.
+        T.check(!shortPress.containsKey("isError"), "the short press the user approved first");
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\",\"confirmed\":true}")).get("code"));
+        T.eq(java.util.Arrays.asList("shell:input keyevent 23"), tv.adb.ran);
     }
 
     public void testConfirmedCenterIsRecheckedAgainstTheScreen() {

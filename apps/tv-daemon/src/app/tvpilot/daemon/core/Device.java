@@ -78,6 +78,13 @@ public interface Device {
         return null;
     }
 
+    /**
+     * Tells the TVPilot IME whether tv_type is using it. Unarmed, the IME switches itself away to another input
+     * method as soon as a field starts input (it has no keys: a user left on it after a crash or a failed switch
+     * back gets their keyboard back without the ADB link).
+     */
+    default void imeArm(boolean armed) {}
+
     /** True when the TVPilot IME is attached to an input field, with input started at or after sinceMs (uptime). */
     default boolean imeAttached(long sinceMs) {
         return false;
