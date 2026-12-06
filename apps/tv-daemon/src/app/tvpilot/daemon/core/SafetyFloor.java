@@ -16,12 +16,13 @@ import java.util.regex.Pattern;
  * or a settings change. Pure Java. A floor, not a policy engine: keywords miss things and flag harmless things,
  * and opaque apps cannot be read at all (their presses are not classified, decision A14).
  *
- * <p>Matching: text is normalized (lower case; Arabic tashkeel and tatweel removed, alef forms, alef maqsura and
- * ta marbuta unified; Arabic-Indic digits to ASCII) and split into words. English keywords match whole words
+ * <p>Matching: text is normalized (lower case; Arabic tashkeel and tatweel removed, hamza carriers, alef maqsura
+ * and ta marbuta unified; Arabic-Indic digits to ASCII) and split into words. English keywords match whole words
  * (a phrase matches consecutive words). Arabic keywords match at the start of a word, after an optional
- * attached prefix (و ف ب ل ك ال وال بال فال كال لل), with any suffix ("اشتراكك", "والشراء"). At each word the
- * longest keyword wins, so "اشتراك" is a subscription, not the purchase stem "اشتر". Prices: a currency sign or
- * code next to a number ({@code $3.99}, {@code ٣٫٩٩ ر.س}, {@code SAR 15}).
+ * attached prefix (و ف ب ل ك ال وال بال فال كال لل), with any suffix ("اشتراكك", "والشراء"); a phrase's later
+ * words may drop their "ال" ("تسجيل دخول"). "خروج" counts only as a whole label ({@link #STANDALONE}). At each
+ * word the longest keyword wins, so "اشتراك" is a subscription, not the purchase stem "اشتر". Prices: a currency
+ * sign or code next to a number ({@code $3.99}, {@code ٣٫٩٩ ر.س}, {@code SAR 15}).
  *
  * <p>Context (section 9.2): the target's label and detail, its row title, system dialog text and the window
  * title; on a profile or account picker ("Who's watching?") every element is an account switch. Two
@@ -67,15 +68,22 @@ public final class SafetyFloor {
 
     /** Keyword groups in the spec's table order (first word = category). */
     private static final String[][] GROUPS = {
-        {PURCHASE, "buy", "rent", "purchase", "pay", "order", "checkout", "شراء", "اشتر", "استئجار", "ادفع", "دفع", "طلب"},
-        {SUBSCRIPTION, "subscribe", "subscription", "free trial", "start trial", "upgrade", "join", "membership", "plan",
-            "اشترك", "اشتراك", "تجربة مجانية", "ترقية", "عضوية"},
-        {SIGN_IN_OUT, "sign in", "sign out", "log in", "log out", "sign up", "register", "remove account",
-            "signin", "signout", "login", "logout", "signup",
-            "تسجيل الدخول", "تسجيل الخروج", "إنشاء حساب"},
+        {PURCHASE, "buy", "rent", "purchase", "pay", "order", "checkout", "install",
+            "شراء", "اشتر", "استئجار", "استأجر", "تأجير", "ادفع", "دفع", "طلب", "تثبيت"},
+        {SUBSCRIPTION, "subscribe", "subscription", "free trial", "start trial", "try it free", "try free", "upgrade",
+            "join", "membership", "plan", "plans", "اشترك", "اشتراك", "تجربة مجانية", "ترقية", "عضوية"},
+        {SIGN_IN_OUT, "sign in", "sign out", "log in", "log out", "log off", "sign off", "sign up", "register",
+            "remove account", "signin", "signout", "login", "logout", "logoff", "signup",
+            "تسجيل الدخول", "تسجيل الخروج", "سجّل الدخول", "سجّل الخروج", "إنشاء حساب"},
         {ACCOUNT_SWITCH, "switch account", "switch profile", "add account", "add profile", "manage profiles",
             "who's watching", "whos watching", "تبديل الحساب", "الملف الشخصي", "من يشاهد"},
     };
+    /**
+     * Words flagged only as a target's whole label (an optional attached prefix allowed): "خروج" alone is the
+     * sign-out entry of many Arabic apps, while inside longer text ("خروج من التطبيق", a title) it is not. An
+     * app's own exit button labeled just "خروج" is flagged too: one extra question, the floor's trade-off.
+     */
+    private static final String[][] STANDALONE = {{SIGN_IN_OUT, "خروج"}};
     /** Destructive labels inside Settings. */
     private static final String[] SETTINGS_WORDS = {"reset", "factory", "delete", "uninstall", "clear data", "forget",
         "disable", "turn off", "إعادة ضبط", "حذف", "إلغاء التثبيت", "مسح البيانات", "إيقاف"};
@@ -106,7 +114,8 @@ public final class SafetyFloor {
     // ------------------------------------------------------------------------------------- normalization
 
     /**
-     * Lower case, Arabic normalized (tashkeel and tatweel removed; أ إ آ ٱ to ا; ى to ي; ة to ه), Arabic-Indic
+     * Lower case, Arabic normalized (tashkeel and tatweel removed; hamza carriers unified: أ إ آ ٱ to ا, ئ to ي,
+     * ؤ to و; ى to ي; ة to ه; a bare ء is kept, so "شراء" never becomes a prefix of "شراب"), Arabic-Indic
      * and Persian digits to ASCII, the Arabic decimal and thousands separators to '.' and ',', curly apostrophes
      * to '.
      */
@@ -119,7 +128,8 @@ public final class SafetyFloor {
             i += Character.charCount(cp);
             if ((cp >= 0x064B && cp <= 0x065F) || cp == 0x0670 || cp == 0x0640) continue; // tashkeel, tatweel
             if (cp == 'أ' || cp == 'إ' || cp == 'آ' || cp == 'ٱ') cp = 'ا';
-            else if (cp == 'ى') cp = 'ي';
+            else if (cp == 'ئ' || cp == 'ى') cp = 'ي';
+            else if (cp == 'ؤ') cp = 'و';
             else if (cp == 'ة') cp = 'ه';
             else if (cp >= 0x0660 && cp <= 0x0669) cp = '0' + (cp - 0x0660);
             else if (cp >= 0x06F0 && cp <= 0x06F9) cp = '0' + (cp - 0x06F0);
@@ -154,14 +164,25 @@ public final class SafetyFloor {
         return !w.isEmpty() && w.codePointAt(0) >= 0x0600 && w.codePointAt(0) <= 0x06FF;
     }
 
-    /** Whether word w of the text matches keyword word k (first: an Arabic prefix is allowed). */
+    /**
+     * Whether word w of the text matches keyword word k. Arabic: an attached prefix is allowed; after the first
+     * word the keyword's own "ال" is optional too ("تسجيل دخول", "تسجيل للدخول" match "تسجيل الدخول").
+     */
     private static boolean wordMatches(String w, String k, boolean first) {
         if (!arabic(k)) return w.equals(k);
-        if (!first) return w.startsWith(k);
+        String base = !first && k.startsWith("ال") && k.length() > 3 ? k.substring(2) : k;
         for (String p : AR_PREFIXES) {
-            if (w.startsWith(p + k)) return true;
+            if (w.startsWith(p + k) || w.startsWith(p + base)) return true;
         }
         return false;
+    }
+
+    /** The {@link #STANDALONE} flag when label is exactly one of those words, else null. */
+    static Flag standalone(String label, String source) {
+        List<String> ws = words(label);
+        if (ws.size() != 1) return null;
+        List<Hit> hs = hits(label, STANDALONE, true);
+        return pick(hs, STANDALONE, source);
     }
 
     /** Length (in words) of the keyword phrase matched at position i, or 0. */
@@ -271,7 +292,8 @@ public final class SafetyFloor {
         boolean inSettings = isSettingsPackage(target.windowPackage)
                 || ("app".equals(target.windowType) && isSettingsPackage(s.packageName));
         if (inSettings) return settings(s, target);
-        Flag f = text(target.label, "label");
+        Flag f = standalone(target.label, "label");
+        if (f == null) f = text(target.label, "label");
         if (f == null) f = text(target.detail, "label");
         if (f == null) f = text(target.rowTitle, "row");
         if (f == null) for (String d : s.dialogTexts) if ((f = text(d, "dialog")) != null) break;
@@ -296,6 +318,7 @@ public final class SafetyFloor {
             if (f != null) return f;
         }
         Flag f = pick(hits(t.label, GROUPS, true), GROUPS, "label");
+        if (f == null) f = standalone(t.label, "label");
         if (f != null) return f;
         if (CONFIRM_LABELS.contains(String.join(" ", words(t.label)))) {
             List<String> context = new ArrayList<>(s.texts);

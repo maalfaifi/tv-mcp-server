@@ -114,6 +114,52 @@ public class SafetyFloorTest {
         flagged("account_switch", "من يشاهد؟");
     }
 
+    public void testReviewGaps() {
+        flagged("sign_in_out", "تسجيل دخول"); // no "ال" on the second word
+        flagged("sign_in_out", "تسجيل للدخول");
+        flagged("sign_in_out", "سجّل الدخول", "سجّل الدخول");
+        flagged("sign_in_out", "سجل دخول");
+        flagged("sign_in_out", "تسجيل خروج");
+        flagged("sign_in_out", "تسجيل الخروج من الحساب");
+        flagged("sign_in_out", "خروج", "خروج"); // standalone label
+        flagged("sign_in_out", "الخروج");
+        flagged("purchase", "استأجر الآن", "استأجر");
+        flagged("purchase", "استاجر");
+        flagged("purchase", "تأجير الفيلم", "تأجير");
+        flagged("purchase", "تاجير");
+        flagged("purchase", "استيجار"); // hamza carrier written as ي
+        flagged("purchase", "Install");
+        flagged("purchase", "تثبيت");
+        flagged("subscription", "See plans");
+        flagged("subscription", "Try it free", "try it free");
+        flagged("subscription", "Try free for 7 days");
+        flagged("sign_in_out", "Log off");
+        flagged("sign_in_out", "Sign off");
+        T.eq("مسووله", SafetyFloor.normalize("مسؤولة"));
+        T.eq("مسوول", SafetyFloor.normalize("مسؤول"));
+        T.eq("سايل", SafetyFloor.normalize("سائل"));
+        T.eq("شراء", SafetyFloor.normalize("شراء")); // a bare hamza stays
+    }
+
+    public void testReviewGapsBenign() {
+        harmless("خروج من التطبيق"); // inside longer text "خروج" is not a sign-out
+        harmless("الخروج إلى النهار");
+        harmless("Exit");
+        harmless("Installed apps");
+        harmless("Uninstalled");
+        harmless("Planner");
+        harmless("Free to watch");
+        harmless("Try again");
+        harmless("Log of events");
+        harmless("شراكة"); // partnership: not the purchase word شراء
+        harmless("شراب");
+        harmless("تسجيل المشاهدة"); // "watch history", not sign-in
+        harmless("سجل المشاهدة");
+        harmless("ثبات"); // shares letters with تثبيت, not its start
+        harmless("مسؤول");
+        harmless("أجر"); // wage/reward, not a rental
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");
