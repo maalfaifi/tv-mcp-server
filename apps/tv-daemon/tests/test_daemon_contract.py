@@ -18,9 +18,9 @@ import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVPILOT_DUMP_DIR", "")
 IMPLEMENTED = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_launch", "tv_open_link", "tv_back",
-               "tv_home", "tv_wait_for"}
+               "tv_home", "tv_wait_for", "tv_key"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
-EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args"}
+EMPTY_ARGS = {"tv_launch": "bad-args", "tv_open_link": "bad-args", "tv_wait_for": "bad-args", "tv_key": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
 SCENARIOS = {
     "tv_snapshot.screenshot": None, "tv_snapshot.focus": None, "tv_snapshot.dialog": None,
@@ -33,7 +33,12 @@ SCENARIOS = {
     "tv_wait_for.playing": "action-unsupported", "tv_open_link.no-handler": "app-not-installed",
     "tv_snapshot.accessibility-off": "permission-missing", "tv_info.accessibility-off": None,
     "tv_back.accessibility-off": "permission-missing", "tv_list_apps.accessibility-off": None,
+    "tv_home.before-keys": None, "tv_key.down": None, "tv_key.right-x2": None, "tv_key.long-press": None,
+    "tv_key.power": "bad-args", "tv_key.long-press-times": "bad-args", "tv_key.waiting-for-user": "permission-missing",
+    "tv_key.timeout": "timeout",
 }
+# Errors raised after a key may have been sent.
+COMMITTED = {"tv_key.timeout"}
 
 
 def canonical(v):
@@ -90,7 +95,7 @@ class DaemonResponses(unittest.TestCase):
                     self.assertIs(result["isError"], True)
                     self.assertEqual(result["structuredContent"]["error"]["code"], "action-unsupported")
 
-    def test_stage_two_scenarios(self):
+    def test_scenarios(self):
         for case, expected in sorted(SCENARIOS.items()):
             with self.subTest(case=case):
                 result = self.response("call." + case)
@@ -101,7 +106,7 @@ class DaemonResponses(unittest.TestCase):
                     self.assertNotIn("isError", result)
                 else:
                     self.assertEqual(sc["error"]["code"], expected)
-                    self.assertIs(sc["error"]["committed"], False)
+                    self.assertIs(sc["error"]["committed"], case in COMMITTED)
         # Spot checks of the flow.
         launch = self.response("call.tv_launch.youtube")["structuredContent"]
         self.assertTrue(launch["change"]["epoch_changed"])
@@ -113,6 +118,9 @@ class DaemonResponses(unittest.TestCase):
         self.assertEqual(conf["category"], "settings")
         shot = self.response("call.tv_snapshot.screenshot")["structuredContent"]
         self.assertEqual(shot["capture"]["status"], "unavailable")
+        self.assertEqual(self.response("call.tv_key.right-x2")["structuredContent"]["change"]["action"], "Pressed RIGHT x2")
+        self.assertEqual(self.response("call.tv_key.waiting-for-user")["structuredContent"]["error"]["details"],
+                         {"permission": "local_adb"})
         info = self.response("call.tv_info.accessibility-off")["structuredContent"]
         self.assertFalse(info["capabilities"]["accessibility"])
         self.assertEqual(self.response("call.tv_snapshot.accessibility-off")["structuredContent"]["error"]["details"],

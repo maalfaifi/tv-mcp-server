@@ -24,6 +24,7 @@ public final class TestMain {
             RealDumpsTest.class,
             AdbWireTest.class,
             LocalAdbTest.class,
+            KeyToolTest.class,
     };
 
     public static void main(String[] args) throws Exception {

@@ -57,11 +57,25 @@ public final class ContractDump {
             {"tv_wait_for.timeout", "tv_wait_for", "{\"condition\":\"ime_shown\",\"timeout_s\":1}"},
             {"tv_wait_for.playing", "tv_wait_for", "{\"condition\":\"playing\"}"},
             {"tv_open_link.no-handler", "tv_open_link", "{\"uri\":\"https://example.com/\"}"},
+            {"tv_home.before-keys", "tv_home", "{}"},
+            {"tv_key.down", "tv_key", "{\"key\":\"DOWN\"}"},
+            {"tv_key.right-x2", "tv_key", "{\"key\":\"RIGHT\",\"times\":2}"},
+            {"tv_key.long-press", "tv_key", "{\"key\":\"CENTER\",\"long_press\":true}"},
+            {"tv_key.power", "tv_key", "{\"key\":\"POWER\"}"},
+            {"tv_key.long-press-times", "tv_key", "{\"key\":\"CENTER\",\"long_press\":true,\"times\":3}"},
         };
         for (String[] c : calls) {
             dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
         }
+        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
+        dump(handler, out, "call.tv_key.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_key\",\"arguments\":{\"key\":\"UP\"}}}");
+        tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "connected");
+        tv.adb.failure = new app.tvpilot.daemon.core.adb.AdbException("timed out", true, true);
+        dump(handler, out, "call.tv_key.timeout", "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_key\",\"arguments\":{\"key\":\"UP\"}}}");
+        tv.adb.failure = null;
         tv.accessibility = false;
         for (String name : new String[] {"tv_snapshot", "tv_info", "tv_back", "tv_list_apps"}) {
             dump(handler, out, "call." + name + ".accessibility-off", "{\"jsonrpc\":\"2.0\",\"id\":6,"

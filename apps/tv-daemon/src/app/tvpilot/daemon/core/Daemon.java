@@ -23,6 +23,10 @@ public final class Daemon {
         registry.implement("tv_back", new NavTools.Back(tv));
         registry.implement("tv_home", new NavTools.Home(tv));
         registry.implement("tv_wait_for", new WaitTool(tv));
+        if (adb != null) {
+            tv.keys = true;
+            registry.implement("tv_key", new KeyTool(tv, new KeyTool.InputCommand(adb)));
+        }
         return registry;
     }
 

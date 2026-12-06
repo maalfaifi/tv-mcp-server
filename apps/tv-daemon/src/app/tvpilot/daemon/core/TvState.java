@@ -55,6 +55,16 @@ public final class TvState {
     public final LocalAdb adb;
     public final RefRegistry registry = new RefRegistry();
     private final AtomicBoolean busy = new AtomicBoolean();
+    /**
+     * The safety floor's check before a commit action (protocol/README.md section 9.2), or null while none is
+     * installed (stage 3b). Returns the needs-confirmation / target-stale error, or null to go ahead.
+     */
+    public interface CommitGuard {
+        ToolResult check(String tool, Map<String, Object> arguments, boolean confirmed) throws Exception;
+    }
+
+    public volatile CommitGuard commitGuard;
+
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
     public boolean screenshots;
     public boolean keys;
