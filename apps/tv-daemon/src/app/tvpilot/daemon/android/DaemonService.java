@@ -55,6 +55,7 @@ public final class DaemonService extends Service {
 
     private final Log log = new AndroidLog();
     private HttpServer server;
+    private Discovery discovery;
     private boolean destroyed;
 
     static void start(Context context) {
@@ -92,6 +93,8 @@ public final class DaemonService extends Service {
     public void onDestroy() {
         synchronized (this) {
             destroyed = true;
+            if (discovery != null) discovery.unregister();
+            discovery = null;
             if (server != null) server.stop();
             server = null;
             LocalAdbLink l = localAdb;
@@ -129,6 +132,9 @@ public final class DaemonService extends Service {
             s.start();
             server = s;
             localAdb = adb;
+            app.tvpilot.daemon.core.DeviceInfo facts = device.get();
+            discovery = new Discovery(this, log);
+            discovery.register(facts.name, PORT, bundle.contractVersion, facts.model, facts.id);
             status = new Status(true, null);
         } catch (Exception e) {
             log.warn("daemon failed to start", e);
