@@ -91,6 +91,7 @@ public class McpServerTest {
         T.eq(false, err.get("retryable"));
         T.eq(false, err.get("committed"));
         T.contains((String) err.get("message"), "not implemented in this daemon build");
+        T.contains((String) err.get("message"), "(tools that work: tv_boom, tv_echo)");
         T.eq(err.get("message"), map(((List<?>) r.get("content")).get(0)).get("text"));
     }
 

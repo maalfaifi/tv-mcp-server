@@ -16,6 +16,7 @@ public final class TestMain {
             BearerAuthTest.class,
             McpServerTest.class,
             HttpServerTest.class,
+            SecretsTest.class,
     };
 
     public static void main(String[] args) throws Exception {

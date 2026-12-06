@@ -41,8 +41,9 @@ public final class ToolRegistry {
     public Tool get(final String name) {
         Tool t = implemented.get(name);
         if (t != null) return t;
+        final String working = implemented.isEmpty() ? "none" : String.join(", ", new java.util.TreeSet<>(implemented.keySet()));
         return args -> ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, name
-                + " is not implemented in this daemon build yet (stage 1: only tv_guide and tv_info work)."
+                + " is not implemented in this daemon build yet (tools that work: " + working + ")."
                 + " Do not retry; tell the user the TVPilot daemon on the TV needs an update for this.");
     }
 }
