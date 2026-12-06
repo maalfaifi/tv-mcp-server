@@ -1,0 +1,9 @@
+{
+  "tool": "tv_select",
+  "kind": "input",
+  "description": "Select the 'Rent HD $3.99' button on a movie details page.",
+  "payload": {
+    "ref": 4,
+    "epoch": 12
+  }
+}

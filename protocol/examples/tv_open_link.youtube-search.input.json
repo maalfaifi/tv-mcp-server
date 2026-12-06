@@ -1,0 +1,9 @@
+{
+  "tool": "tv_open_link",
+  "kind": "input",
+  "description": "YouTube search by deep link instead of the on-screen keyboard.",
+  "payload": {
+    "uri": "https://www.youtube.com/results?search_query=thmanyah+podcast",
+    "package": "com.google.android.youtube.tv"
+  }
+}

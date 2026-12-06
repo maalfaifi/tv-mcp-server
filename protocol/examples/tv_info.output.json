@@ -1,0 +1,57 @@
+{
+  "tool": "tv_info",
+  "kind": "output",
+  "description": "MiTV with accessibility, local ADB and the IME enabled, but no notification-listener access yet (playback is always null; tv_media seeks fail).",
+  "payload": {
+    "content": [
+      {
+        "type": "text",
+        "text": "TVPilot daemon 0.1.0, contract 0.1.0. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session NO (enable notification access for TVPilot to read playback), screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
+      }
+    ],
+    "structuredContent": {
+      "contract_version": "0.1.0",
+      "mcp_protocol_versions": [
+        "2025-06-18",
+        "2025-03-26"
+      ],
+      "device": {
+        "id": "5f0c9a1e-7b2d-4c1a-9e8f-2d6b3a4c5e70",
+        "name": "Living Room TV",
+        "manufacturer": "Xiaomi",
+        "model": "MiTV_MOOQ0",
+        "android_release": "10",
+        "sdk": 29,
+        "screen": {
+          "width": 1920,
+          "height": 1080
+        },
+        "launcher": "com.google.android.tvlauncher",
+        "daemon_package": "app.tvpilot.daemon",
+        "daemon_version": "0.1.0"
+      },
+      "capabilities": {
+        "accessibility": true,
+        "local_adb": true,
+        "ime": true,
+        "media_session": false,
+        "screenshot": true,
+        "events": false
+      },
+      "limits": {
+        "max_elements_default": 60,
+        "max_elements_max": 200,
+        "key_times_max": 10,
+        "wait_timeout_max_s": 30,
+        "type_text_max_chars": 500,
+        "screenshot_max_side": 1920
+      },
+      "epoch": 7,
+      "app": {
+        "package": "com.google.android.tvlauncher",
+        "activity": ".MainActivity",
+        "label": "Google TV Home"
+      }
+    }
+  }
+}

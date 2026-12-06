@@ -1,0 +1,31 @@
+{
+  "tool": "tv_focus",
+  "kind": "output",
+  "description": "[15] was removed when the Movies tab replaced the rows (see tv_select.movies-tab.output.json), so the call fails before any key is sent: committed false.",
+  "payload": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Error target-stale: Element [15] is no longer on screen (the screen changed since that snapshot). Use refs from the latest snapshot or change summary; call tv_snapshot if unsure."
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "target-stale",
+        "message": "Element [15] is no longer on screen (the screen changed since that snapshot). Use refs from the latest snapshot or change summary; call tv_snapshot if unsure.",
+        "retryable": false,
+        "committed": false,
+        "details": {
+          "epoch": 7,
+          "focus": {
+            "ref": 3,
+            "role": "tab",
+            "label": "Movies",
+            "row": 0
+          }
+        }
+      }
+    }
+  }
+}
