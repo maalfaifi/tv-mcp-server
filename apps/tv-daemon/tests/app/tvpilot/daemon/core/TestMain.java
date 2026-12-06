@@ -22,6 +22,7 @@ public final class TestMain {
             SnapshotTest.class,
             DeviceToolsTest.class,
             RealDumpsTest.class,
+            AdbWireTest.class,
     };
 
     public static void main(String[] args) throws Exception {
