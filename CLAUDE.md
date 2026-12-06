@@ -48,6 +48,13 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
     `dumpsys audio` + volume keys / `media volume --set` (music stream 0-100; owner's level was 5). mDNS
     `_tvpilot._tcp` (instance `MiTV-MOOQ0`). Launcher search ("Click to type") is a real EditText with set_text;
     its rotating hint changes its ref, so type there without a ref. Debug: `DumpReceiver --es type_skip set_text|none`.
+  - Review fixes (2026-12-06, installed and checked on the TV): the IME refuses password/PIN editors and other
+    apps' editors; the keyboard to restore is kept in `files/ime_previous` until switched back (restored at start
+    and by `tv_info` when idle; a failed switch-back is an error); `ime set` ids are single-quoted. `tv_type`
+    submit presses ENTER only on the focused target; its confirmations cover the exact text. CENTER is one press
+    per `tv_key` call. PIN fields are also found by hint/view id (EN + AR) and 4-6 digit number fields.
+    `tv_open_link` opens only https/http/vnd.youtube/youtube/nflx/market/settings. HTTP: 5 s first-byte/idle
+    timeout, 4 connections per address. Known gap: LEFT/RIGHT on Settings sliders is never classified.
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -61,7 +68,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
-220 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
+245 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
