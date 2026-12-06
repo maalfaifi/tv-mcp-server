@@ -251,6 +251,112 @@ public class HttpServerTest {
         });
     }
 
+    private static HttpServer startWith(java.util.function.Consumer<HttpServer.Config> tune) throws Exception {
+        HttpServer.Config c = new HttpServer.Config();
+        c.bindHost = "127.0.0.1";
+        c.port = 0;
+        c.threads = 4;
+        tune.accept(c);
+        HttpServer s = new HttpServer(c, Fixtures.handler(), Log.NONE);
+        s.start();
+        return s;
+    }
+
+    /** Milliseconds until the server closes this connection (read returns -1), failing after 3 s. */
+    private static long closedAfter(Socket socket) throws IOException {
+        long t0 = System.nanoTime();
+        socket.setSoTimeout(3000);
+        T.eq(-1, socket.getInputStream().read());
+        return (System.nanoTime() - t0) / 1_000_000;
+    }
+
+    public void testSilentConnectionsAreClosedSoon() throws Exception {
+        HttpServer s = startWith(c -> c.idleTimeoutMs = 300);
+        try (Socket socket = new Socket("127.0.0.1", s.getPort())) {
+            long ms = closedAfter(socket);
+            T.check(ms < 2000, "closed after " + ms + " ms");
+        } finally {
+            s.stop();
+        }
+    }
+
+    public void testIdleKeepAliveIsClosedAndAnnounced() throws Exception {
+        HttpServer s = startWith(c -> c.idleTimeoutMs = 300);
+        try (Socket socket = new Socket("127.0.0.1", s.getPort())) {
+            socket.setSoTimeout(3000);
+            socket.getOutputStream().write(post("/mcp", AUTH, PING).getBytes(StandardCharsets.UTF_8));
+            Response r = read(socket.getInputStream());
+            T.eq(200, r.status);
+            T.eq("keep-alive", r.headers.get("connection"));
+            T.eq("timeout=1", r.headers.get("keep-alive"));
+            long ms = closedAfter(socket);
+            T.check(ms < 2000, "closed after " + ms + " ms");
+        } finally {
+            s.stop();
+        }
+    }
+
+    public void testConnectionsPerAddressAreCapped() throws Exception {
+        HttpServer s = startWith(c -> {
+            c.maxConnectionsPerIp = 2;
+            c.idleTimeoutMs = 3000;
+        });
+        Socket a = new Socket("127.0.0.1", s.getPort());
+        Socket b = new Socket("127.0.0.1", s.getPort());
+        try {
+            Thread.sleep(100); // both accepted
+            Response r = exchange(s, post("/mcp", AUTH, PING));
+            T.eq(503, r.status);
+            T.contains(r.body, "Too many connections");
+            a.close();
+            Response ok = null;
+            for (int i = 0; i < 40 && (ok == null || ok.status != 200); i++) {
+                Thread.sleep(50);
+                ok = exchange(s, post("/mcp", AUTH, PING));
+            }
+            T.eq(200, ok.status); // a slot came back when a closed
+        } finally {
+            a.close();
+            b.close();
+            s.stop();
+        }
+    }
+
+    public void testDrainingAnUnreadBodyIsTimeBoxed() throws Exception {
+        HttpServer s = startWith(c -> {
+            c.threads = 1;
+            c.maxBodyBytes = 1000;
+            c.drainMaxMs = 300;
+        });
+        try (Socket slow = new Socket("127.0.0.1", s.getPort())) {
+            OutputStream out = slow.getOutputStream();
+            out.write(("POST /mcp HTTP/1.1\r\nHost: tv\r\n" + AUTH + "Content-Length: 100000\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            slow.setSoTimeout(3000);
+            T.eq(413, read(slow.getInputStream()).status);
+            // Keep trickling the body: the one server thread must not stay on this connection.
+            Thread trickle = new Thread(() -> {
+                try {
+                    for (int i = 0; i < 40; i++) {
+                        out.write('x');
+                        out.flush();
+                        Thread.sleep(50);
+                    }
+                } catch (Exception gone) {
+                    // the server closed the connection
+                }
+            });
+            trickle.setDaemon(true);
+            trickle.start();
+            Thread.sleep(900);
+            T.eq(200, exchange(s, post("/mcp", AUTH, PING)).status);
+            trickle.join(5000);
+        } finally {
+            s.stop();
+        }
+    }
+
     public void testHttp10ClosesByDefault() throws Exception {
         withServer(s -> {
             Response r = exchange(s, post("/mcp", AUTH, PING).replace("HTTP/1.1", "HTTP/1.0"));

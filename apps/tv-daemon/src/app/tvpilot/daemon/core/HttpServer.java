@@ -5,6 +5,7 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -29,7 +31,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>Bodies need {@code Content-Length}. Chunked request bodies are not supported: any
  *       {@code Transfer-Encoding} gets 411 (MCP clients send small JSON bodies with a length).</li>
  *   <li>Limits: body {@link Config#maxBodyBytes} (413), request line 8 KiB, headers 100 lines / 32 KiB (431),
- *       per-read timeout and a whole-request deadline (408), a fixed thread pool (503 when all busy).</li>
+ *       per-read timeout and a whole-request deadline (408), a fixed thread pool (503 when all busy), at most
+ *       {@link Config#maxConnectionsPerIp} connections per client address (503 beyond).</li>
+ *   <li>Slow clients cannot hold a thread for long: the first byte of each request must arrive within
+ *       {@link Config#idleTimeoutMs} (also the idle keep-alive timeout, announced in {@code Keep-Alive}), and
+ *       discarding an unread body before closing stops after {@link Config#drainMaxMs}.</li>
  *   <li>Keep-alive is supported (HTTP/1.1 default) up to {@link Config#maxRequestsPerConnection}.</li>
  *   <li>{@code Expect: 100-continue} is honoured so curl does not stall on bodies over 1 KiB.</li>
  * </ul>
@@ -44,8 +50,13 @@ public final class HttpServer {
         public int port = 8765;
         public int threads = 8;
         public int maxBodyBytes = 1 << 20;
-        public int readTimeoutMs = 15_000;
-        public int requestDeadlineMs = 30_000;
+        public int readTimeoutMs = 5_000;
+        public int requestDeadlineMs = 10_000;
+        /** First byte of a request (new or keep-alive connection) within this, else the connection closes. */
+        public int idleTimeoutMs = 5_000;
+        public int maxConnectionsPerIp = 4;
+        /** Total time spent discarding an unread body before closing. */
+        public int drainMaxMs = 2_000;
         public int maxRequestsPerConnection = 1000;
     }
 
@@ -60,6 +71,8 @@ public final class HttpServer {
     private ThreadPoolExecutor pool;
     private Thread acceptThread;
     private volatile boolean running;
+    /** Open connections per client address. */
+    private final ConcurrentHashMap<InetAddress, Integer> perIp = new ConcurrentHashMap<>();
 
     public HttpServer(Config config, Handler handler, Log log) {
         this.config = config;
@@ -120,36 +133,63 @@ public final class HttpServer {
                 if (running) log.warn("accept failed", e);
                 continue;
             }
+            final InetAddress addr = socket.getInetAddress();
+            int open = perIp.merge(addr, 1, Integer::sum);
+            if (open > config.maxConnectionsPerIp) {
+                release(addr);
+                refuse(socket, "Too many connections from this address");
+                continue;
+            }
             try {
-                pool.execute(() -> serve(socket));
+                pool.execute(() -> {
+                    try {
+                        serve(socket);
+                    } finally {
+                        release(addr);
+                    }
+                });
             } catch (RejectedExecutionException busy) {
-                try {
-                    socket.setSoTimeout(1000);
-                    writeResponse(socket.getOutputStream(), HttpResponse.text(503, "Server busy"), false, false);
-                } catch (IOException ignored) {
-                    // client gone
-                }
-                closeQuietly(socket);
+                release(addr);
+                refuse(socket, "Server busy");
             }
         }
     }
 
+    private void release(InetAddress addr) {
+        perIp.computeIfPresent(addr, (k, v) -> v <= 1 ? null : v - 1);
+    }
+
+    private static void refuse(Socket socket, String why) {
+        try {
+            socket.setSoTimeout(1000);
+            writeResponse(socket.getOutputStream(), HttpResponse.text(503, why), -1, false);
+        } catch (IOException ignored) {
+            // client gone
+        }
+        closeQuietly(socket);
+    }
+
     private void serve(Socket socket) {
         try {
-            socket.setSoTimeout(config.readTimeoutMs);
             socket.setTcpNoDelay(true);
             InputStream in = new BufferedInputStream(socket.getInputStream());
             OutputStream out = new BufferedOutputStream(socket.getOutputStream());
             for (int served = 0; served < config.maxRequestsPerConnection; served++) {
+                // A new or kept-alive connection that sends nothing is closed soon (slowloris, idle clients).
+                socket.setSoTimeout(config.idleTimeoutMs);
+                in.mark(1);
+                if (in.read() < 0) return; // clean close between requests
+                in.reset();
+                socket.setSoTimeout(config.readTimeoutMs);
                 HttpRequest request;
                 try {
                     request = readRequest(in, out);
                 } catch (HttpException e) {
-                    writeResponse(out, HttpResponse.text(e.status, e.getMessage()), false, false);
-                    drainBeforeClose(socket, in);
+                    writeResponse(out, HttpResponse.text(e.status, e.getMessage()), -1, false);
+                    drainBeforeClose(socket, in, config.drainMaxMs);
                     return;
                 }
-                if (request == null) return; // clean close between requests
+                if (request == null) return;
                 HttpResponse response;
                 try {
                     response = handler.handle(request);
@@ -159,7 +199,7 @@ public final class HttpServer {
                 }
                 boolean keepAlive = request.keepAlive() && !response.close
                         && served + 1 < config.maxRequestsPerConnection;
-                writeResponse(out, response, keepAlive, "HEAD".equals(request.method));
+                writeResponse(out, response, keepAlive ? config.idleTimeoutMs : -1, "HEAD".equals(request.method));
                 if (!keepAlive) return;
             }
         } catch (SocketTimeoutException | SocketException e) {
@@ -298,7 +338,9 @@ public final class HttpServer {
 
     // --------------------------------------------------------------------------------------- writing
 
-    static void writeResponse(OutputStream out, HttpResponse r, boolean keepAlive, boolean headOnly) throws IOException {
+    /** keepAliveMs: the idle timeout to announce on a kept-alive connection, or negative to close it. */
+    static void writeResponse(OutputStream out, HttpResponse r, int keepAliveMs, boolean headOnly) throws IOException {
+        boolean keepAlive = keepAliveMs >= 0;
         StringBuilder sb = new StringBuilder(256);
         sb.append("HTTP/1.1 ").append(r.status).append(' ').append(HttpResponse.reason(r.status)).append("\r\n");
         for (Map.Entry<String, String> h : r.headers.entrySet()) {
@@ -306,6 +348,7 @@ public final class HttpServer {
         }
         sb.append("Content-Length: ").append(r.body.length).append("\r\n");
         sb.append("Cache-Control: no-store\r\n");
+        if (keepAlive) sb.append("Keep-Alive: timeout=").append(Math.max(1, keepAliveMs / 1000)).append("\r\n");
         sb.append("Connection: ").append(keepAlive ? "keep-alive" : "close").append("\r\n\r\n");
         out.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
         if (!headOnly) out.write(r.body);
@@ -316,14 +359,15 @@ public final class HttpServer {
      * After rejecting a request whose body we did not read, half-close and discard what the client still
      * sends (briefly), so closing does not reset the connection and destroy the error response in flight.
      */
-    private static void drainBeforeClose(Socket socket, InputStream in) {
+    private static void drainBeforeClose(Socket socket, InputStream in, int maxMs) {
         try {
             socket.shutdownOutput();
-            socket.setSoTimeout(500);
+            socket.setSoTimeout(Math.max(1, Math.min(500, maxMs)));
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(maxMs);
             byte[] sink = new byte[8192];
             long budget = 2L << 20;
             int n;
-            while (budget > 0 && (n = in.read(sink)) >= 0) budget -= n;
+            while (budget > 0 && System.nanoTime() - deadline < 0 && (n = in.read(sink)) >= 0) budget -= n;
         } catch (IOException ignored) {
             // timed out or reset: we tried
         }

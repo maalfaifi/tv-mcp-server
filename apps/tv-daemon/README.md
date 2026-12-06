@@ -96,9 +96,11 @@ Deleting the daemon's app data makes it generate a new key (and a new prompt).
 | `tests/` | Java tests (main-based runner, no JUnit), `ContractDump`, `test_daemon_contract.py`, `fixtures/` (real node dumps from the TV, redacted) |
 
 HTTP server notes: bodies need `Content-Length`; any `Transfer-Encoding` (chunked) gets 411, which MCP clients
-never hit (they send small JSON bodies with a length). `Expect: 100-continue` is honoured. Keep-alive is on, with
-a 15 s read timeout, a 30 s whole-request deadline, 8 worker threads (503 when all are busy), request line 8 KiB,
-headers 32 KiB. Bound to `0.0.0.0:8765`.
+never hit (they send small JSON bodies with a length). `Expect: 100-continue` is honoured. Keep-alive is on
+(`Keep-Alive: timeout=5`). Against slow or idle clients: a request's first byte must come within 5 s (new and
+kept-alive connections), then a 5 s read timeout and a 10 s whole-request deadline; discarding an unread body
+before closing stops after 2 s; at most 4 connections per client address and 8 worker threads (503 beyond).
+Request line 8 KiB, headers 32 KiB. Bound to `0.0.0.0:8765`.
 
 ## Build
 
