@@ -106,6 +106,42 @@ public final class ScreenCapture {
                 (System.nanoTime() - t0) / 1_000_000L);
     }
 
+    /**
+     * A cheap fingerprint of the screen for {@link ScreenStill}: mean luma of each cell of a 64x36 grid (raw
+     * capture only, no encoding). Null when the screen cannot be seen: no frame (secure window, unknown raw
+     * layout; the PNG fallback is too slow for polling) or a black one (video overlay). Throws only for link
+     * failures.
+     */
+    public int[] signature() throws IOException {
+        Frame f = parseRaw(adb.run("exec:screencap", TIMEOUT_MS, MAX_BYTES));
+        if (f == null || isBlack(f)) return null;
+        return lumaGrid(f, GRID_W, GRID_H, 2);
+    }
+
+    /**
+     * Mean luma per cell of a gw x gh grid, reading every stride-th pixel of every stride-th row (a box
+     * average that still sees thin lines such as a spinner or a progress bar).
+     */
+    static int[] lumaGrid(Frame f, int gw, int gh, int stride) {
+        long[] sum = new long[gw * gh];
+        int[] count = new int[gw * gh];
+        int ri = f.bgra ? 2 : 0;
+        int bi = f.bgra ? 0 : 2;
+        byte[] px = f.pixels;
+        for (int y = 0; y < f.height; y += stride) {
+            int row = (int) ((long) y * gh / f.height) * gw;
+            int i = f.offset + y * f.width * 4;
+            for (int x = 0; x < f.width; x += stride, i += 4 * stride) {
+                int c = row + (int) ((long) x * gw / f.width);
+                sum[c] += 299 * (px[i + ri] & 0xff) + 587 * (px[i + 1] & 0xff) + 114 * (px[i + bi] & 0xff);
+                count[c]++;
+            }
+        }
+        int[] out = new int[gw * gh];
+        for (int c = 0; c < out.length; c++) out[c] = count[c] == 0 ? 0 : (int) (sum[c] / (1000L * count[c]));
+        return out;
+    }
+
     /** Index of the PNG signature (after any debug text the TV printed first), or -1. */
     static int pngStart(byte[] b) {
         for (int i = 0; i + 8 <= b.length && i < 64 * 1024; i++) {

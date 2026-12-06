@@ -35,6 +35,7 @@ public final class TestMain {
             MediaToolTest.class,
             VolumeToolTest.class,
             TypeToolTest.class,
+            ScreenStillTest.class,
     };
 
     public static void main(String[] args) throws Exception {
