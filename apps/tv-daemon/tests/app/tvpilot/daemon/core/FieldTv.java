@@ -57,11 +57,11 @@ final class FieldTv implements Device {
             if (service.equals("exec:settings get secure default_input_method")) return FakeLocalAdb.utf8(defaultIme + "\n");
             if (service.equals("exec:settings get secure enabled_input_methods")) return FakeLocalAdb.utf8(enabledImes + "\n");
             if (service.startsWith("exec:ime enable ")) {
-                enabledImes += ":" + service.substring("exec:ime enable ".length());
+                enabledImes += ":" + unquote(service.substring("exec:ime enable ".length()));
                 return FakeLocalAdb.utf8("Input method " + OURS + ": now enabled for user #0\n");
             }
             if (service.startsWith("exec:ime set ")) {
-                String id = service.substring("exec:ime set ".length());
+                String id = unquote(service.substring("exec:ime set ".length()));
                 if (restoreBroken && !id.equals(OURS)) return FakeLocalAdb.utf8("Unknown input method\n");
                 defaultIme = id;
                 if (defaultIme.equals(OURS)) imeSetAt = now;
@@ -200,6 +200,12 @@ final class FieldTv implements Device {
         if (!imeAttached(0) || imeEditor().refusal(expectedPackage) != null) return false;
         submitted.add(imeField() + ":ime-action");
         return true;
+    }
+
+    /** The id inside the single quotes ImeSwitch puts around it. */
+    static String unquote(String arg) {
+        if (!arg.startsWith("'") || !arg.endsWith("'") || arg.length() < 2) throw new AssertionError("unquoted: " + arg);
+        return arg.substring(1, arg.length() - 1);
     }
 
     static byte[] utf8(String s) {

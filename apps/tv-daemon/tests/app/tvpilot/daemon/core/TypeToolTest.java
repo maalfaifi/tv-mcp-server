@@ -99,10 +99,10 @@ public class TypeToolTest {
         T.eq(Arrays.asList(
                 "exec:settings get secure default_input_method",
                 "exec:settings get secure enabled_input_methods",
-                "exec:ime enable " + FieldTv.OURS,
-                "exec:ime set " + FieldTv.OURS,
+                "exec:ime enable '" + FieldTv.OURS + "'",
+                "exec:ime set '" + FieldTv.OURS + "'",
                 "exec:settings get secure default_input_method",
-                "exec:ime set " + FieldTv.LATIN,
+                "exec:ime set '" + FieldTv.LATIN + "'",
                 "exec:settings get secure default_input_method"), tv.adb.ran);
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.contains(tv.enabledImes, FieldTv.OURS);
@@ -281,6 +281,26 @@ public class TypeToolTest {
         T.check(ImeSwitch.same("app.tvpilot.daemon/.android.TvPilotIme",
                 "app.tvpilot.daemon/app.tvpilot.daemon.android.TvPilotIme"), "short and long forms");
         T.check(!ImeSwitch.safe("a/b;rm -rf"), "never a shell metacharacter");
+        for (String bad : new String[] {"a/b'c", "a/b c", "a/b`x`", "a/b|c", "a/b&c", "a/b\\c", "a/b\"c", "a/b(c)", "",
+                null}) {
+            T.check(!ImeSwitch.safe(bad), "refused: " + bad);
+        }
+    }
+
+    public void testNestedClassIdsAreQuoted() throws Exception {
+        String nested = "com.vendor.ime/.Service$Inner";
+        T.check(ImeSwitch.safe(nested), "'$' of nested classes");
+        T.eq("exec:ime set 'com.vendor.ime/.Service$Inner'", ImeSwitch.command("set", nested));
+        try {
+            ImeSwitch.command("set", "a/b';reboot;'");
+            throw new AssertionError("must refuse");
+        } catch (java.io.IOException expected) {
+            // refused before anything runs
+        }
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS + ":" + nested;
+        T.eq(true, new ImeSwitch(tv.adb, FieldTv.OURS).recover());
+        T.eq(nested, tv.defaultIme);
     }
 
     public void testTvInfoNeverRecoversTheKeyboardMidTyping() {
@@ -289,7 +309,7 @@ public class TypeToolTest {
         final Map<?, ?>[] info = {null};
         tv.adb.output = service -> {
             byte[] out = real.apply(service);
-            if (service.equals("exec:ime set " + FieldTv.OURS) && info[0] == null) info[0] = call("tv_info", "{}");
+            if (service.equals("exec:ime set '" + FieldTv.OURS + "'") && info[0] == null) info[0] = call("tv_info", "{}");
             return out;
         };
         Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + "}");

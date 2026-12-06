@@ -31,8 +31,8 @@ public final class ImeSwitch {
         String prev = get(GET_DEFAULT);
         if (prev == null || same(prev, ours)) prev = otherEnabled();
         previous = prev;
-        if (!enabled(get(GET_ENABLED))) run("exec:ime enable " + ours);
-        run("exec:ime set " + ours);
+        if (!enabled(get(GET_ENABLED))) run("enable", ours);
+        run("set", ours);
     }
 
     /** Puts the user's input method back and checks it took; true if the default is no longer ours. */
@@ -48,7 +48,7 @@ public final class ImeSwitch {
                 if (target == null) return false;
                 String now = get(GET_DEFAULT);
                 if (now != null && !same(now, ours)) return true;
-                run("exec:ime set " + target);
+                run("set", target);
                 now = get(GET_DEFAULT);
                 if (now != null && !same(now, ours)) return true;
             } catch (IOException e) {
@@ -120,14 +120,21 @@ public final class ImeSwitch {
         return v.isEmpty() || "null".equals(v) ? null : v;
     }
 
-    /** Input-method ids go into a shell command: only plain component characters. */
+    /**
+     * Input-method ids go into a shell command: only component-name characters ('$' for nested classes); they
+     * are single-quoted there, so '$' stays literal.
+     */
     static boolean safe(String id) {
-        return id != null && id.matches("[A-Za-z0-9._/]+");
+        return id != null && id.matches("[A-Za-z0-9._/$]+");
     }
 
-    private void run(String service) throws IOException {
-        String id = service.substring(service.lastIndexOf(' ') + 1);
+    /** The service that runs {@code ime <verb> '<id>'}; throws for an id that is not {@link #safe}. */
+    static String command(String verb, String id) throws IOException {
         if (!safe(id)) throw new IOException("unexpected input method id");
-        adb.run(service, TIMEOUT_MS, 64 * 1024);
+        return "exec:ime " + verb + " '" + id + "'";
+    }
+
+    private void run(String verb, String id) throws IOException {
+        adb.run(command(verb, id), TIMEOUT_MS, 64 * 1024);
     }
 }
