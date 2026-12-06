@@ -129,7 +129,9 @@ public class ScreenshotTest {
         T.eq("capture-blocked", e.get("code"));
         T.eq(false, e.get("committed"));
         T.eq(1, content(r).size());
-        T.eq("blocked", map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("perception")).get("capture"));
+        Map<String, Object> perception = map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("perception"));
+        T.eq("blocked", perception.get("capture"));
+        T.contains((String) perception.get("hint"), "screenshots are blocked here");
 
         call("tv_launch", "{\"app\":\"Xiaomi TV+\"}");
         r = call("tv_screenshot", "{}");

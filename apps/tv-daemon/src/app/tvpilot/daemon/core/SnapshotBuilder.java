@@ -855,7 +855,12 @@ public final class SnapshotBuilder {
 
     /** Daemon-authored advice; never contains screen text. Only suggests tools this build can run. */
     private String hint(String tree, El focus) {
-        String sight = opt.screenshots && opt.keys
+        String capture = registry.capture();
+        String sight = opt.keys && "blocked".equals(capture)
+                ? "screenshots are blocked here (a secure app), so navigate blind with tv_key"
+                : opt.keys && "black".equals(capture)
+                ? "screenshots come out black here (video), so navigate with tv_key and check again after a key press"
+                : opt.screenshots && opt.keys
                 ? "request a screenshot and navigate with tv_key"
                 : opt.keys ? "navigate with tv_key" : opt.screenshots ? "request a screenshot"
                 : "screenshots and tv_key are not available in this daemon build yet, so use tv_open_link deep links, tv_back and tv_home";
