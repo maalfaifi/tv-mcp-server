@@ -12,4 +12,7 @@ echo "==> prototype (Python, frozen)"
 echo "==> protocol (tool contract)"
 python3 -m unittest discover -s protocol/tests -v
 
+echo "==> apps/tv-daemon (Java core on the Mac JVM)"
+apps/tv-daemon/test.sh
+
 echo "==> all test suites passed"

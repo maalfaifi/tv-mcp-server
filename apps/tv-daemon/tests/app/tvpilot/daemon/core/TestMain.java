@@ -1,0 +1,46 @@
+package app.tvpilot.daemon.core;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.Comparator;
+
+/**
+ * Runs every public no-arg {@code test*} method of the listed test classes, prints one line per test and exits
+ * non-zero if any failed. Each test gets a fresh instance of its class.
+ */
+public final class TestMain {
+    private static final Class<?>[] SUITES = {
+            JsonTest.class,
+    };
+
+    public static void main(String[] args) throws Exception {
+        int passed = 0;
+        int failed = 0;
+        for (Class<?> suite : SUITES) {
+            Method[] methods = suite.getDeclaredMethods();
+            Arrays.sort(methods, Comparator.comparing(Method::getName));
+            for (Method m : methods) {
+                if (!m.getName().startsWith("test") || m.getParameterCount() != 0
+                        || Modifier.isStatic(m.getModifiers())) {
+                    continue;
+                }
+                String name = suite.getSimpleName() + "." + m.getName();
+                try {
+                    m.setAccessible(true);
+                    m.invoke(suite.getDeclaredConstructor().newInstance());
+                    passed++;
+                    System.out.println(name + " ... ok");
+                } catch (InvocationTargetException e) {
+                    failed++;
+                    System.out.println(name + " ... FAIL");
+                    e.getCause().printStackTrace(System.out);
+                }
+            }
+        }
+        System.out.println();
+        System.out.println("Ran " + (passed + failed) + " tests: " + passed + " passed, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+}
