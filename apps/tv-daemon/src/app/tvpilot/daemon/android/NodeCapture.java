@@ -93,17 +93,19 @@ final class NodeCapture {
         u.packageName = pkg == null ? null : pkg.toString();
         u.viewId = n.getViewIdResourceName();
         u.inputType = n.getInputType();
+        u.maxLength = n.getMaxTextLength();
         u.password = n.isPassword();
-        CharSequence text = n.getText();
-        if (u.isSensitive()) {
-            u.text = UiNode.mask(text); // the real value never leaves the TV
-        } else {
-            u.text = text == null ? null : clip(text.toString());
-        }
+        u.editable = n.isEditable();
         CharSequence desc = n.getContentDescription();
         u.contentDesc = desc == null ? null : clip(desc.toString());
         CharSequence hint = n.getHintText();
         u.hint = hint == null ? null : clip(hint.toString());
+        CharSequence text = n.getText();
+        if (u.isSensitive()) { // after everything isSensitive reads: hint, description, view id, length
+            u.text = UiNode.mask(text); // the real value never leaves the TV
+        } else {
+            u.text = text == null ? null : clip(text.toString());
+        }
         CharSequence pane = n.getPaneTitle();
         u.paneTitle = pane == null ? null : clip(pane.toString());
         Rect r = new Rect();
@@ -118,7 +120,6 @@ final class NodeCapture {
         u.checked = n.isChecked();
         u.selected = n.isSelected();
         u.enabled = n.isEnabled();
-        u.editable = n.isEditable();
         u.scrollable = n.isScrollable();
         u.visible = n.isVisibleToUser();
         u.heading = n.isHeading();

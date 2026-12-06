@@ -57,6 +57,8 @@ public final class UiNode {
     public boolean showingHint;
     /** android.text.InputType bits, 0 if none. */
     public int inputType;
+    /** The field's maximum text length, -1 if none. */
+    public int maxLength = -1;
     public int actions;
     /** CollectionInfo row/column counts, -1 when the node is not a collection. */
     public int collectionRows = -1;
@@ -105,9 +107,43 @@ public final class UiNode {
     static final int TYPE_NUMBER_VARIATION_PASSWORD = 0x00000010;
     static final int TYPE_TEXT_FLAG_MULTI_LINE = 0x00020000;
 
-    /** Password or PIN field: its value must never leave the TV. */
+    /**
+     * Password or PIN field: its value must never leave the TV. Besides the password flag and input types, an
+     * editable field whose hint, description or view id names a PIN or password, or a 4-6 digit number field (a
+     * PIN pad), counts (protocol section 6.4). The field's text is never looked at.
+     */
     public boolean isSensitive() {
-        return password || isPasswordInputType(inputType);
+        if (password || isPasswordInputType(inputType)) return true;
+        if (!editable) return false;
+        if ((inputType & TYPE_MASK_CLASS) == TYPE_CLASS_NUMBER && maxLength >= 4 && maxLength <= 6) return true;
+        return namesSecret(hint) || namesSecret(contentDesc) || namesSecret(viewIdName(viewId));
+    }
+
+    /** Words that name a secret field (in a hint, description or split view id). */
+    private static final java.util.Set<String> SECRET_WORDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "pin", "pincode", "passcode", "password", "passwd", "pwd", "passphrase"));
+    /** Arabic phrases (normalized as SafetyFloor does) that name a password or PIN. */
+    private static final String[] SECRET_AR = {"كلمه المرور", "كلمه السر", "الرمز السري", "رمز سري", "رمز المرور",
+        "الرقم السري", "رقم سري"};
+
+    /** True when text names a PIN or password: "Enter PIN", "pin_code", "كلمة المرور", "الرمز السري". */
+    static boolean namesSecret(String text) {
+        if (text == null || text.isEmpty()) return false;
+        // camelCase and ALLCaps boundaries become word breaks: pinCode, enterPIN, PINEntry.
+        String split = text.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2");
+        for (String w : SafetyFloor.words(split)) {
+            if (SECRET_WORDS.contains(w.replaceAll("[0-9]+$", ""))) return true;
+        }
+        String n = String.join(" ", SafetyFloor.words(text));
+        for (String p : SECRET_AR) if ((" " + n + " ").contains(" " + p)) return true;
+        return false;
+    }
+
+    /** "pkg:id/pin_entry" to "pin_entry"; null stays null. */
+    private static String viewIdName(String id) {
+        if (id == null) return null;
+        int slash = id.lastIndexOf('/');
+        return slash >= 0 ? id.substring(slash + 1) : id;
     }
 
     public static boolean isPasswordInputType(int inputType) {

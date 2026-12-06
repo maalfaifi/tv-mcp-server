@@ -76,6 +76,7 @@ public final class UiJson {
         if (n.range) flags.add("range");
         if (!flags.isEmpty()) m.put("flags", flags);
         if (n.inputType != 0) m.put("input_type", n.inputType);
+        if (n.maxLength >= 0) m.put("max_length", n.maxLength);
         if (n.actions != 0) m.put("actions", n.actions);
         if (n.isCollection()) m.put("collection", Json.arr(n.collectionRows, n.collectionCols));
         if (!n.children.isEmpty()) {
@@ -146,6 +147,7 @@ public final class UiJson {
         n.collectionItem = flags.contains("collection_item");
         n.range = flags.contains("range");
         n.inputType = num(m.get("input_type"), 0);
+        n.maxLength = num(m.get("max_length"), -1);
         n.actions = num(m.get("actions"), 0);
         if (m.get("collection") != null) {
             List<Object> c = (List<Object>) m.get("collection");

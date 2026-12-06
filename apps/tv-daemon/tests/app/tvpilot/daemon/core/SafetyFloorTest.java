@@ -160,6 +160,60 @@ public class SafetyFloorTest {
         harmless("أجر"); // wage/reward, not a rental
     }
 
+    private static UiNode field(String viewId, String hint, int inputType, int maxLength) {
+        UiNode n = new UiNode();
+        n.editable = true;
+        n.viewId = viewId == null ? null : "com.example:id/" + viewId;
+        n.hint = hint;
+        n.inputType = inputType;
+        n.maxLength = maxLength;
+        return n;
+    }
+
+    public void testPinAndPasswordFieldsByNameAndLength() {
+        T.check(field("pin_entry", null, 0x01, -1).isSensitive(), "view id pin_entry");
+        T.check(field("etPinCode", null, 0x01, -1).isSensitive(), "view id camelCase");
+        T.check(field("PINEntry", null, 0x01, -1).isSensitive(), "view id caps");
+        T.check(field("passcode", null, 0x01, -1).isSensitive(), "passcode");
+        T.check(field("new_password2", null, 0x01, -1).isSensitive(), "password2");
+        T.check(field(null, "Enter PIN", 0x01, -1).isSensitive(), "hint Enter PIN");
+        T.check(field(null, "Password", 0x01, -1).isSensitive(), "hint Password");
+        T.check(field(null, "أدخل كلمة المرور", 0x01, -1).isSensitive(), "Arabic password");
+        T.check(field(null, "الرمز السري", 0x01, -1).isSensitive(), "Arabic secret code");
+        T.check(field(null, "رمز PIN", 0x01, -1).isSensitive(), "Arabic PIN");
+        T.check(field(null, null, 0x02, 4).isSensitive(), "4-digit number field");
+        T.check(field(null, null, 0x02, 6).isSensitive(), "6-digit number field");
+        // Not secrets.
+        T.check(!field("search_src_text", "Search", 0x01, -1).isSensitive(), "search");
+        T.check(!field("spinner", null, 0x01, -1).isSensitive(), "spinner");
+        T.check(!field(null, "Pinned channels", 0x01, -1).isSensitive(), "pinned");
+        T.check(!field(null, "Shipping address", 0x01, -1).isSensitive(), "shipping");
+        T.check(!field(null, "رمز البحث", 0x01, -1).isSensitive(), "Arabic search code");
+        T.check(!field(null, null, 0x02, 3).isSensitive(), "3-digit number (a channel)");
+        T.check(!field(null, null, 0x02, 10).isSensitive(), "phone-length number");
+        T.check(!field(null, null, 0x01, 4).isSensitive(), "4-char text");
+        UiNode label = field("pin_label", "Enter PIN", 0x01, -1);
+        label.editable = false;
+        T.check(!label.isSensitive(), "a label next to the field is not a field");
+    }
+
+    public void testPinFieldByHintIsMaskedAndBlocked() {
+        UiNode f = node("pinbox", "android.widget.EditText", 100, 100, 600, 180);
+        f.editable = true;
+        f.focusable = true;
+        f.focused = true;
+        f.inputType = 0x02;
+        f.maxLength = 4;
+        f.text = "1234";
+        f.actions = UiNode.ACT_FOCUS | UiNode.ACT_SET_TEXT;
+        Snapshot s = build(screen(MOVIES, MOVIES + ".Pin", f));
+        Snapshot.Item it = s.focused();
+        T.eq(true, it.sensitive);
+        T.eq(UiNode.MASK, it.value);
+        T.check(!Json.write(s.json).contains("1234"), "the PIN never leaves");
+        T.eq("policy-blocked", ((java.util.Map<?, ?>) SafetyFloor.typingBlocked(it).structured.get("error")).get("code"));
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");
