@@ -26,7 +26,7 @@ and the tree dumped again. Nothing was selected.
 5. Each UI dump takes 2–3 s in every app.
 6. YouTube opens on an account picker; choosing an account is the user's call (`ask_user`).
 
-## Changes made from this audit
+## Changes made from this audit (in the prototype)
 
 - `Adb.list_tv_apps()` lists everything in the TV launcher (system apps included); `list_apps` uses it.
 - `launch` refuses package names that aren't installed and returns the installed list.
@@ -39,9 +39,9 @@ and the tree dumped again. Nothing was selected.
 ## Open questions for the companion-app phase
 
 - Do YouTube / Prime / Netflix expose a richer tree when a real accessibility service is enabled?
-  Some web-rendered TV apps only build their accessibility tree when one is active. Testing this
-  means enabling an accessibility service on the TV (a system-setting change: ask first).
+  **Answered 2026-12-06: no** (next section).
 - Netflix: deep links (`nflx://` / `https://www.netflix.com/title/<id>`) may be the only reliable way in.
+  The daemon allows both schemes; opening a title on this TV is not yet recorded here.
 
 ## 2026-12-06: with the TVPilot AccessibilityService enabled
 
@@ -83,3 +83,6 @@ Findings:
    `uiautomator` dump).
 
 So the earlier plan stands: these apps need screenshots and keys (stage 3), plus deep links.
+
+Later finding (live task suite run 1, 2026-12-06): YouTube's search screen uses its own in-app keyboard with no
+text field, so `tv_type` cannot type there; the search deep link is the way in (`protocol/guide.md` says so).
