@@ -55,7 +55,8 @@ public class LocalAdbTest {
             // Polling while the prompt is up never starts another AUTH attempt.
             for (int i = 0; i < 20; i++) l.connectInBackground();
             T.throwsA(LocalAdb.NotConnected.class, () -> l.run("shell:echo x", 1000, 100));
-            T.eq(1, adbd.connections.get());
+            Thread.sleep(200);
+            T.check(adbd.connections.get() <= 2, "at most one silent probe per interval");
             T.eq(1, adbd.prompts.get());
             String line = adbd.publicKeysReceived.get(0);
             KeyPair stored = new AdbKeyStore(dir).load();
@@ -67,9 +68,10 @@ public class LocalAdbTest {
 
             adbd.dropAll(); // adbd restarts: the next run reconnects silently
             await(l, LocalAdb.UNAVAILABLE);
+            int before = adbd.connections.get();
             T.eq("again\n", run(l, "shell:echo again"));
             T.eq(1, adbd.prompts.get());
-            T.eq(2, adbd.connections.get());
+            T.eq(before + 1, adbd.connections.get());
 
             // A daemon restart loads the same key: no prompt.
             l.close();
@@ -77,6 +79,31 @@ public class LocalAdbTest {
             T.eq("third\n", run(l2, "shell:echo third"));
             T.eq(1, adbd.prompts.get());
             l2.close();
+        }
+    }
+
+    public void testAllowNoticedByASilentProbeWhenAdbdNeverAnswersTheWaitingConnection() throws Exception {
+        try (FakeAdbd adbd = new FakeAdbd()) {
+            adbd.silentAfterAllow = true;
+            LocalAdbLink l = link(adbd, tempDir());
+            l.connectInBackground();
+            await(l, LocalAdb.WAITING_FOR_USER);
+            // Probes while the user has not answered: signature only, so no second prompt.
+            l.connectInBackground();
+            long end = System.currentTimeMillis() + 5000;
+            while (adbd.connections.get() < 2 && System.currentTimeMillis() < end) Thread.sleep(5);
+            Thread.sleep(100);
+            T.eq(LocalAdb.WAITING_FOR_USER, l.status().state);
+            T.eq(1, adbd.prompts.get());
+            adbd.answer = true;
+            while (adbd.authorized.isEmpty()) Thread.sleep(5);
+            Thread.sleep(100); // let an earlier probe finish
+            offset.addAndGet(6000); // next probe interval
+            l.connectInBackground();
+            await(l, LocalAdb.CONNECTED);
+            T.eq("ok\n", run(l, "shell:echo ok"));
+            T.eq(1, adbd.prompts.get());
+            l.close();
         }
     }
 

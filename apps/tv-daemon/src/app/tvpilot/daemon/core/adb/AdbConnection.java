@@ -68,6 +68,15 @@ public final class AdbConnection implements Closeable {
      */
     public void handshake(KeyPair key, String keyName, int readTimeoutMs, AuthListener listener)
             throws IOException, GeneralSecurityException {
+        handshake(key, keyName, readTimeoutMs, listener, true);
+    }
+
+    /**
+     * sendPublicKey false: a silent probe. If the device rejects the signature, close and throw an
+     * {@link AdbException} instead of sending the key, so the TV never shows a prompt for it.
+     */
+    public void handshake(KeyPair key, String keyName, int readTimeoutMs, AuthListener listener, boolean sendPublicKey)
+            throws IOException, GeneralSecurityException {
         send(AdbMessage.CNXN, AdbMessage.VERSION, AdbMessage.MAX_PAYLOAD, AdbMessage.cstring("host::"));
         boolean signed = false;
         boolean keySent = false;
@@ -90,6 +99,9 @@ public final class AdbConnection implements Closeable {
             if (!signed) {
                 send(AdbMessage.AUTH, AdbMessage.AUTH_SIGNATURE, 0, AdbKeys.sign(key.getPrivate(), m.data));
                 signed = true;
+            } else if (!sendPublicKey) {
+                close();
+                throw new AdbException("the device does not accept the key yet", false, false);
             } else if (!keySent) {
                 send(AdbMessage.AUTH, AdbMessage.AUTH_RSAPUBLICKEY, 0,
                         AdbKeys.publicKeyPayload((RSAPublicKey) key.getPublic(), keyName));

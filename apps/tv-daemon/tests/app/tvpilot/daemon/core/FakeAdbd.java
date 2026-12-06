@@ -37,6 +37,8 @@ final class FakeAdbd implements AutoCloseable {
     final AtomicInteger prompts = new AtomicInteger();
     /** null = no answer yet; true = allow (and remember); false = deny (close). */
     volatile Boolean answer;
+    /** Like the MiTV's adbd: after "Allow", never send CNXN on the connection that asked. */
+    volatile boolean silentAfterAllow;
     int maxPayload = 4096;
     int version = AdbMessage.VERSION;
     static final int BIG = 20_000;
@@ -145,6 +147,10 @@ final class FakeAdbd implements AutoCloseable {
                         return;
                     }
                     authorized.add(Base64.getDecoder().decode(line.substring(0, line.indexOf(' '))));
+                    if (silentAfterAllow) {
+                        while (!s.isClosed()) Thread.sleep(5);
+                        return;
+                    }
                     ok = true;
                 }
             }

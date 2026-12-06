@@ -27,6 +27,12 @@ public final class LocalAdbLink implements LocalAdb {
     static final long RUN_CONNECT_WAIT_MS = 4000;
     static final long RETRY_BACKOFF_MS = 5000;
     static final long PROMPT_BACKOFF_MS = 60_000;
+    /**
+     * While the prompt is up, how often a silent probe (signature only, never the public key) checks whether
+     * the user allowed the key. Needed on the MiTV: after "Allow", adbd logged "adb client authorized" but never
+     * sent CNXN on the connection that was waiting.
+     */
+    static final long PROBE_INTERVAL_MS = 5000;
 
     /** Clock seam for tests. */
     public interface Clock {
@@ -47,6 +53,8 @@ public final class LocalAdbLink implements LocalAdb {
     private long nextAttemptAtMs;
     /** The key was accepted at least once by this adbd (a reconnect should not need the user). */
     private boolean everConnected;
+    private Thread probing;
+    private long nextProbeAtMs;
 
     public LocalAdbLink(String host, int port, AdbKeyStore keys, String keyName, Log log, Clock clock) {
         this.host = host;
@@ -70,6 +78,10 @@ public final class LocalAdbLink implements LocalAdb {
     @Override
     public synchronized void connectInBackground() {
         status();
+        if (WAITING_FOR_USER.equals(state)) {
+            probeInBackground();
+            return;
+        }
         if (CONNECTED.equals(state) || connecting != null) return;
         if (clock.nowMs() < nextAttemptAtMs) return;
         final boolean quiet = everConnected;
@@ -101,6 +113,10 @@ public final class LocalAdbLink implements LocalAdb {
             final AdbConnection live = c;
             synchronized (this) {
                 connecting = null;
+                if (CONNECTED.equals(state) && connection != null && connection != live) {
+                    live.close(); // a probe connected first
+                    return;
+                }
                 connection = live;
                 state = CONNECTED;
                 reason = "connected to " + host + ":" + port;
@@ -118,6 +134,7 @@ public final class LocalAdbLink implements LocalAdb {
             if (c != null) c.close();
             synchronized (this) {
                 connecting = null;
+                if (CONNECTED.equals(state) && connection != c) return; // a probe took over
                 connection = null;
                 if (asked[0]) {
                     state = UNAUTHORIZED;
@@ -132,6 +149,52 @@ public final class LocalAdbLink implements LocalAdb {
                 notifyAll();
             }
             log.info("local adb: " + state + " (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    /** Starts a silent probe if none runs and the interval passed. Caller holds the monitor. */
+    private void probeInBackground() {
+        if (probing != null || clock.nowMs() < nextProbeAtMs) return;
+        nextProbeAtMs = clock.nowMs() + PROBE_INTERVAL_MS;
+        probing = new Thread(this::probeOnce, "tvpilot-adb-probe");
+        probing.setDaemon(true);
+        probing.start();
+    }
+
+    private void probeOnce() {
+        AdbConnection c = null;
+        try {
+            KeyPair key = keys.load();
+            c = AdbConnection.open(host, port, CONNECT_TIMEOUT_MS);
+            c.handshake(key, keyName, HANDSHAKE_READ_TIMEOUT_MS, null, false);
+            final AdbConnection live = c;
+            AdbConnection waiting;
+            synchronized (this) {
+                probing = null;
+                if (!WAITING_FOR_USER.equals(state)) { // the waiting connection got there first
+                    live.close();
+                    return;
+                }
+                waiting = connection;
+                connection = live;
+                state = CONNECTED;
+                reason = "connected to " + host + ":" + port;
+                everConnected = true;
+                nextAttemptAtMs = 0;
+                notifyAll();
+            }
+            log.info("local adb: connected (the key was allowed)");
+            live.onClose(() -> {
+                synchronized (LocalAdbLink.this) {
+                    if (connection == live) dropped("connection closed: " + live.closeReason());
+                }
+            });
+            if (waiting != null) waiting.close(); // its handshake thread ends; see connectOnce
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            if (c != null) c.close();
+            synchronized (this) {
+                probing = null;
+            }
         }
     }
 
