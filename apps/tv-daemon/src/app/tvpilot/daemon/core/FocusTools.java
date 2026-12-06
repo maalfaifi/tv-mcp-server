@@ -226,7 +226,8 @@ public final class FocusTools {
                     if (!target[0].focusable && !target[0].has(UiNode.ACT_FOCUS) && !target[0].clickable
                             && !target[0].has(UiNode.ACT_CLICK)) {
                         return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] cannot be focused "
-                                + "or clicked.");
+                                + "or clicked by itself (e.g. a switch drawn inside a row). Press the element that "
+                                + "contains it instead.");
                     }
                 } else {
                     target[0] = s.focused(); // null in opaque apps or with nothing focused: not classified

@@ -31,6 +31,11 @@ public final class Navigator {
     static final long A11Y_VERIFY_MS = 150;
     static final long ARROW_QUIET_MS = 120;
     static final long ARROW_MAX_MS = 800;
+    /**
+     * Debug only (set over adb through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
+     * to skip, e.g. "accessibility" or "accessibility,predicted", to measure the lower rungs on a real TV.
+     */
+    public static volatile String debugSkip = "";
 
     /** What navigation needs from the TV. */
     public interface Tv {
@@ -93,8 +98,9 @@ public final class Navigator {
         Snapshot.Item t = target;
         if (onTarget(start, t)) return ok("already");
 
+        String skip = debugSkip;
         // Rung 1: accessibility focus.
-        if (t.has(UiNode.ACT_FOCUS) || t.focusable) {
+        if ((t.has(UiNode.ACT_FOCUS) || t.focusable) && !skip.contains("accessibility")) {
             if (tv.focusNode(t)) {
                 res.committed = true;
                 tv.settle(40, A11Y_VERIFY_MS);
@@ -125,7 +131,7 @@ public final class Navigator {
         }
 
         // Rung 2: predict a row-first path, one batch per leg, verify each leg once.
-        for (int leg = 0; leg < 2; leg++) {
+        for (int leg = 0; leg < 2 && !skip.contains("predicted"); leg++) {
             List<String> path = predict(s, s.focused(), t);
             if (path == null || path.isEmpty() || res.presses + path.size() > MAX_PRESSES) break;
             String before = state(s.focused());

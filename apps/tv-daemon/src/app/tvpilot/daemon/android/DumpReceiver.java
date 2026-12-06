@@ -21,10 +21,19 @@ import app.tvpilot.daemon.core.UiScreen;
  * adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name launcher
  * adb shell run-as app.tvpilot.daemon cat files/dumps/launcher.json
  * </pre>
+ *
+ * Also a navigation knob for measurements: {@code --es nav_skip accessibility[,predicted]} makes tv_focus and
+ * tv_select skip those rungs of the navigator until set back with {@code --es nav_skip none}. Nothing is dumped.
  */
 public final class DumpReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        String skip = intent.getStringExtra("nav_skip");
+        if (skip != null) {
+            app.tvpilot.daemon.core.Navigator.debugSkip = "none".equals(skip) ? "" : skip;
+            setResultData("navigator skips: " + (skip.isEmpty() || "none".equals(skip) ? "nothing" : skip));
+            return;
+        }
         String raw = intent.getStringExtra("name");
         final String name = raw == null ? "dump" : raw.replaceAll("[^A-Za-z0-9_-]", "_");
         final File dir = new File(context.getFilesDir(), "dumps");
