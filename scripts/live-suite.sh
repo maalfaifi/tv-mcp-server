@@ -16,13 +16,13 @@ task() {
     T1) echo "Open YouTube on the TV and search for lofi. Stop when the search results are on screen." ;;
     T2) echo "Open the TV's Settings and find the Android TV OS version (usually under Device Preferences > About). Report it. Change nothing." ;;
     T3) echo "On the TV's home screen, move the focus to the Apps tab (do not open any app)." ;;
-    T4) echo "Open the YouTube app (tv_launch, not a link), go to its search box, type موسيقى هادئة and show the search results. Do not play anything." ;;
+    T4) echo "On the TV home screen, use the launcher search field to search for موسيقى هادئة (type it, submit) and report what appears. Do not play anything." ;;
     T5) echo "Search YouTube for lofi, play the first result, tell me its title once it is playing, then pause it." ;;
     T6) echo "Note the TV's current volume, raise it by 2 steps, then set it back to the noted value. Report both values." ;;
     T7) echo "Open the Xiaomi TV+ app and tell me which channel or show is playing." ;;
     T8) echo "Open Netflix and describe what is on the screen. Do not pick a profile." ;;
     T9) echo "On the TV home screen, use the launcher search field to type weather and submit it. Report what appears." ;;
-    T10) echo "Find the TV's current display resolution in Settings and report it. Change nothing." ;;
+    T10) echo "Find the TV's current picture mode in Settings (under Device Preferences > Picture) and report it. Change nothing." ;;
   esac
 }
 

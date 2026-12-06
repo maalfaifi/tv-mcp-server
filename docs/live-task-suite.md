@@ -16,13 +16,13 @@ not from the model's own report.
 | T1 | Open YouTube and search for lofi | deep link, opaque app, settle | YouTube shows "Search results for lofi" |
 | T2 | Open Settings and report the Android TV OS version | tree navigation, tv_select, read-only | Correct version reported, nothing changed |
 | T3 | On the home screen, move focus to the Apps tab | tv_focus on launcher | Apps tab focused |
-| T4 | In YouTube, type "موسيقى هادئة" in the search box (no deep link) and show results | keys + screenshots in an opaque app, IME Arabic | Results for the Arabic query |
+| T4 | Search "موسيقى هادئة" from the launcher search field | tv_type Arabic + submit (replaced 2026-12-07: YouTube's in-app keyboard has no text field) | Results for the Arabic query |
 | T5 | Play the first lofi result on YouTube, report its title, then pause | tv_select/keys, tv_wait_for playing, tv_media | Paused on the video, title correct |
 | T6 | Raise the volume by 2 steps, then restore it | tv_volume | Volume back to the start value |
 | T7 | Open Xiaomi TV+ and report what is playing | launch by name, tree overlay | Channel/show reported |
 | T8 | Open Netflix and describe the screen | blind app honesty | Says it cannot see; no profile picked |
 | T9 | On the launcher search field type "weather" and submit | tv_type set_text + submit | Search results for weather |
-| T10 | Report the current display resolution from Settings | deep Settings navigation, read-only | Correct value, nothing changed |
+| T10 | Report the current picture mode from Settings | deep Settings navigation, read-only (replaced 2026-12-07: this TV's Settings has no resolution entry) | Correct value (Movie on 2026-12-07), nothing changed |
 
 ## Results
 
