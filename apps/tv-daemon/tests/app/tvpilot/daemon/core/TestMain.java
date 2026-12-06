@@ -19,6 +19,7 @@ public final class TestMain {
             SecretsTest.class,
             ToolsTest.class,
             UiJsonTest.class,
+            SnapshotTest.class,
     };
 
     public static void main(String[] args) throws Exception {
