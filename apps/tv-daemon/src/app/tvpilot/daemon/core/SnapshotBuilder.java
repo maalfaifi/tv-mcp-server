@@ -45,6 +45,8 @@ public final class SnapshotBuilder {
         /** Whether screenshots / key injection work in this build: hints only suggest what is available. */
         public boolean screenshots;
         public boolean keys;
+        /** The TVPilot IME's package, or null when this build has none. */
+        public String ownImePackage;
         /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */
         public String captureStatus;
     }
@@ -243,7 +245,8 @@ public final class SnapshotBuilder {
         if (imeVisible && focus != null && "text_field".equals(focus.role)) imeTarget = focus.ref;
         Map<String, Object> ime = Json.obj("visible", imeVisible,
                 "package", screen.imePackage == null ? null : clip(screen.imePackage, 200),
-                "tvpilot_ime", false, "target", imeTarget);
+                "tvpilot_ime", screen.imePackage != null && screen.imePackage.equals(opt.ownImePackage),
+                "target", imeTarget);
         Map<String, Object> focusJson = null;
         if (focus != null) {
             boolean listed = keptSet.contains(focus);
@@ -351,6 +354,12 @@ public final class SnapshotBuilder {
             it.enabled = n.enabled;
             it.editable = n.editable;
             it.sensitive = n.editable && n.isSensitive();
+            if (n.editable) {
+                // The field's own value: "" when it shows its hint; the mask for sensitive fields (never the text).
+                String v = n.showingHint || n.text == null ? "" : n.text;
+                it.value = it.sensitive ? UiNode.mask(v) : v;
+                it.focused = n.focused;
+            }
             String hint = norm(n.hint);
             it.hint = hint == null || hint.isEmpty() ? null : clip(hint, LABEL_MAX);
             it.actions = n.actions;

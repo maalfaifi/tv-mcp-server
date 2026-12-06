@@ -80,6 +80,10 @@ public final class Snapshot {
         public boolean enabled;
         public boolean editable;
         public boolean sensitive;
+        /** Text field value (UNTRUSTED; the mask for sensitive fields), or null for other elements. */
+        public String value;
+        /** Text field has input focus. */
+        public boolean focused;
         public String hint;
         /** UiNode.ACT_* bits. */
         public int actions;

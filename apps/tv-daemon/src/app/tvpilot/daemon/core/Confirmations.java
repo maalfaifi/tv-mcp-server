@@ -67,7 +67,12 @@ public final class Confirmations {
      */
     public ToolResult gate(String tool, String slot, Snapshot now, Snapshot.Item target, boolean confirmed,
             String action, String retry, long nowMs) {
-        SafetyFloor.Flag flag = SafetyFloor.classify(now, target);
+        return gate(tool, slot, now, target, confirmed, action, retry, nowMs, SafetyFloor.classify(now, target));
+    }
+
+    /** The gate with a classification the caller made (tv_type submit uses SafetyFloor.classifySubmit). */
+    public ToolResult gate(String tool, String slot, Snapshot now, Snapshot.Item target, boolean confirmed,
+            String action, String retry, long nowMs, SafetyFloor.Flag flag) {
         if (flag == null) return null; // confirmed on an action that is not flagged is ignored
         String key = tool + "|" + slot;
         if (confirmed) {

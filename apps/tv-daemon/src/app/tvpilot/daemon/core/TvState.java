@@ -81,6 +81,8 @@ public final class TvState {
     /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
     public volatile Navigator.Result lastNavigation;
 
+    /** Switches to the TVPilot IME and back over the local ADB link, or null in builds without IME or link. */
+    public ImeSwitch ime;
     /** Playback state over the local ADB link, or null in builds without one. */
     public PlaybackSource playback;
     /** How old a playback reading a snapshot may reuse (ms). */
@@ -173,6 +175,8 @@ public final class TvState {
         o.appLabel = device::appLabel;
         o.screenshots = screenshots;
         o.keys = keys;
+        String imeId = device.imeId();
+        o.ownImePackage = imeId == null ? null : imeId.substring(0, Math.max(0, imeId.indexOf('/')));
         return o;
     }
 

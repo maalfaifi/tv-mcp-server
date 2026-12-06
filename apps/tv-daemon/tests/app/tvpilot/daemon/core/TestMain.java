@@ -34,6 +34,7 @@ public final class TestMain {
             PlaybackTest.class,
             MediaToolTest.class,
             VolumeToolTest.class,
+            TypeToolTest.class,
     };
 
     public static void main(String[] args) throws Exception {

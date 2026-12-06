@@ -53,6 +53,9 @@ public final class Daemon {
             registry.implement("tv_volume", new VolumeTool(tv));
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
+        String imeId = device.imeId();
+        tv.ime = adb != null && imeId != null ? new ImeSwitch(adb, imeId) : null;
+        registry.implement("tv_type", new TypeTool(tv, tv.ime));
         return registry;
     }
 

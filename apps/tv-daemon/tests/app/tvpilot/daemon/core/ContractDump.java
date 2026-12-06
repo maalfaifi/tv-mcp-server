@@ -167,14 +167,29 @@ public final class ContractDump {
                     + "\"params\":{\"name\":\"tv_volume\",\"arguments\":" + c[1] + "}}");
         }
 
-        // tv_type is wired in stage 4; its password/PIN refusal comes from the floor's hook already.
-        Snapshot.Item field = new Snapshot.Item();
-        field.sensitive = true;
-        Map<String, Object> blocked = new LinkedHashMap<>();
-        blocked.put("jsonrpc", "2.0");
-        blocked.put("id", 10);
-        blocked.put("result", SafetyFloor.typingBlocked(field).toJson());
-        Files.write(new File(out, "call.tv_type.policy-blocked.json").toPath(), Json.write(blocked).getBytes(StandardCharsets.UTF_8));
+        // tv_type on a fake search screen (FieldTv): set_text, append, the IME rung with Arabic, password/PIN
+        // refusal, and a risky submit.
+        FieldTv ft = new FieldTv();
+        ft.nameHint = "Promo code to subscribe";
+        McpHttpHandler th = new McpHttpHandler(RealContract.server(ft, ft.adb), new BearerAuth(() -> Fixtures.TOKEN));
+        String[][] typing = {
+            {"tv_snapshot.fields", "tv_snapshot", "{}"},
+            {"tv_type.set-text", "tv_type", "{\"text\":\"lofi\",\"ref\":1,\"epoch\":1}"},
+            {"tv_type.append", "tv_type", "{\"text\":\" beats\",\"ref\":1,\"epoch\":1,\"mode\":\"append\"}"},
+            {"tv_type.policy-blocked", "tv_type", "{\"text\":\"hunter2\",\"ref\":3,\"epoch\":1}"},
+            {"tv_type.not-a-field", "tv_type", "{\"text\":\"x\",\"ref\":4,\"epoch\":1}"},
+            {"tv_type.submit-needs-confirmation", "tv_type", "{\"text\":\"ABC\",\"ref\":2,\"epoch\":1,\"submit\":true}"},
+            {"tv_type.submit-confirmed", "tv_type", "{\"text\":\"ABC\",\"ref\":2,\"epoch\":1,\"submit\":true,\"confirmed\":true}"},
+            {"tv_info.with-ime", "tv_info", "{}"},
+        };
+        for (String[] c : typing) {
+            dump(th, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
+        }
+        ft.ignoreSetText = true;
+        dump(th, out, "call.tv_type.ime-arabic", "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_type\",\"arguments\":{\"text\":\"موسيقى هادئة\",\"ref\":1,\"epoch\":1}}}");
+        if (!FieldTv.LATIN.equals(ft.defaultIme)) throw new IllegalStateException("IME not restored");
         System.out.println("ContractDump: wrote " + out.list().length + " responses to " + out);
     }
 

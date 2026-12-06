@@ -1,0 +1,217 @@
+package app.tvpilot.daemon.core;
+
+import static app.tvpilot.daemon.core.Fixtures.map;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/** tv_type's ladder (set_text, then the TVPilot IME), masking, Arabic, submit and the IME switch-back. */
+public class TypeToolTest {
+    static final String ARABIC = "موسيقى هادئة";
+    private final FieldTv tv = new FieldTv();
+    private final McpServer server;
+
+    public TypeToolTest() throws Exception {
+        server = RealContract.server(tv, tv.adb);
+    }
+
+    private Map<String, Object> call(String tool, String args) {
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+                + tool + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
+        T.eq(200, r.httpStatus);
+        return map(r.body.get("result"));
+    }
+
+    private Map<String, Object> type(String args) {
+        return call("tv_type", args);
+    }
+
+    private static Map<String, Object> sc(Map<String, Object> r) {
+        return map(r.get("structuredContent"));
+    }
+
+    private static Map<String, Object> field(Map<String, Object> r) {
+        T.check(!r.containsKey("isError"), "success: " + r);
+        return map(sc(r).get("field"));
+    }
+
+    private static String code(Map<String, Object> r) {
+        T.eq(true, r.get("isError"));
+        return (String) map(sc(r).get("error")).get("code");
+    }
+
+    /** Ref of the element whose resource id is id, from a fresh snapshot. */
+    private int ref(String id) {
+        for (Object o : (List<?>) map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("elements")) {
+            Map<String, Object> e = map(o);
+            if (id.equals(e.get("resource_id"))) return ((Number) e.get("ref")).intValue();
+        }
+        throw new AssertionError("no " + id);
+    }
+
+    public void testSetTextFirst() {
+        int q = ref("q");
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + q + ",\"epoch\":1}");
+        T.eq(Json.obj("ref", q, "value", "lofi", "method", "set_text"), field(r));
+        String action = (String) map(sc(r).get("change")).get("action");
+        T.eq("Typed 4 characters into [" + q + "] (set_text)", action);
+        T.eq("lofi", tv.values.get("q"));
+        T.eq(LATIN_ONLY, tv.adb.ran); // the keyboard was never switched
+    }
+
+    static final List<String> LATIN_ONLY = Arrays.asList();
+
+    public void testArabicRoundTripsExactly() throws Exception {
+        int q = ref("q");
+        Map<String, Object> r = type("{\"text\":\"" + ARABIC + "\",\"ref\":" + q + "}");
+        T.eq(ARABIC, field(r).get("value"));
+        T.eq(ARABIC, tv.values.get("q"));
+        // Through the wire and back, code point for code point.
+        Map<String, Object> back = map(Json.parse(Json.write(sc(r)).getBytes(StandardCharsets.UTF_8)));
+        T.eq(ARABIC, map(back.get("field")).get("value"));
+        T.eq(12, ARABIC.codePointCount(0, ARABIC.length()));
+        T.eq("Typed 12 characters into [" + q + "] (set_text)", map(sc(r).get("change")).get("action"));
+    }
+
+    public void testAppendReadsTheCurrentValue() {
+        tv.values.put("q", "lofi");
+        int q = ref("q");
+        T.eq("lofi beats", field(type("{\"text\":\" beats\",\"ref\":" + q + ",\"mode\":\"append\"}")).get("value"));
+        T.eq(Arrays.asList("lofi beats"), tv.typedLog);
+    }
+
+    public void testEmptyReplaceClears() {
+        tv.values.put("q", "old");
+        int q = ref("q");
+        Map<String, Object> r = type("{\"text\":\"\",\"ref\":" + q + "}");
+        T.eq("", field(r).get("value"));
+        T.eq("Cleared [" + q + "] (set_text)", map(sc(r).get("change")).get("action"));
+    }
+
+    public void testFieldThatIgnoresSetTextGetsTheImeAndTheKeyboardComesBack() {
+        tv.ignoreSetText = true;
+        int q = ref("q");
+        Map<String, Object> r = type("{\"text\":\"" + ARABIC + "\",\"ref\":" + q + "}");
+        T.eq("ime", field(r).get("method"));
+        T.eq(ARABIC, field(r).get("value"));
+        T.eq(Arrays.asList(
+                "exec:settings get secure default_input_method",
+                "exec:settings get secure enabled_input_methods",
+                "exec:ime enable " + FieldTv.OURS,
+                "exec:ime set " + FieldTv.OURS,
+                "exec:settings get secure default_input_method",
+                "exec:ime set " + FieldTv.LATIN,
+                "exec:settings get secure default_input_method"), tv.adb.ran);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.contains(tv.enabledImes, FieldTv.OURS);
+    }
+
+    public void testFieldWithoutSetTextUsesTheImeDirectly() {
+        int name = ref("name");
+        Map<String, Object> r = type("{\"text\":\" Smith\",\"ref\":" + name + ",\"mode\":\"append\"}");
+        T.eq(Json.obj("ref", name, "value", "Old Smith", "method", "ime"), field(r));
+        T.check(!tv.actions.contains("set_text name"), "never tried set_text on a field without it");
+        T.check(tv.actions.contains("focus name"), "focused the field first");
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq("Appended 6 characters into [" + name + "] (ime)", map(sc(r).get("change")).get("action"));
+    }
+
+    public void testImeRefusedStillRestoresTheKeyboard() {
+        tv.imeRefuses = true;
+        Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
+        T.eq("not-actionable", code(r));
+        T.eq(false, map(sc(r).get("error")).get("committed"));
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq("Old", tv.values.get("name"));
+    }
+
+    public void testPasswordIsPolicyBlockedAndNothingHappens() {
+        int pw = ref("pw");
+        Map<String, Object> r = type("{\"text\":\"secret1\",\"ref\":" + pw + ",\"confirmed\":true}");
+        T.eq("policy-blocked", code(r));
+        T.check(tv.typedLog.isEmpty() && tv.actions.isEmpty() && tv.adb.ran.isEmpty(), "nothing typed or switched");
+        T.check(!Json.write(r).contains("secret1"), "the text is never echoed");
+        // Focused password field without a ref: the same.
+        tv.focused = "pw";
+        T.eq("policy-blocked", code(type("{\"text\":\"secret1\"}")));
+        T.check(tv.typedLog.isEmpty(), "still nothing");
+    }
+
+    public void testSubmitPressesEnterAfterSetText() {
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}"); // the focused search field
+        T.eq("set_text", field(r).get("method"));
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.contains((String) map(sc(r).get("change")).get("action"), ", then submitted");
+    }
+
+    public void testSubmitThroughTheIme() {
+        Map<String, Object> r = type("{\"text\":\"Ann\",\"ref\":" + ref("name") + ",\"submit\":true}");
+        T.eq("ime", field(r).get("method"));
+        T.eq(Arrays.asList("name:ime-action"), tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+    }
+
+    public void testRiskySubmitNeedsConfirmationBeforeTyping() {
+        tv.nameHint = "Promo code to subscribe";
+        int name = ref("name");
+        Map<String, Object> r = type("{\"text\":\"ABC\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true}");
+        T.eq("needs-confirmation", code(r));
+        T.check(tv.typedLog.isEmpty() && tv.adb.ran.isEmpty(), "nothing typed before asking");
+        Map<String, Object> ok = type("{\"text\":\"ABC\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true,\"confirmed\":true}");
+        T.eq("ABC", field(ok).get("value"));
+        T.eq(Arrays.asList("name:ime-action"), tv.submitted);
+        // Without submit nothing is classified.
+        T.check(!type("{\"text\":\"D\",\"ref\":" + name + "}").containsKey("isError"), "plain typing");
+    }
+
+    public void testTargets() {
+        T.eq("not-actionable", code(type("{\"text\":\"x\",\"ref\":" + ref("signin") + "}")));
+        tv.focused = null;
+        T.eq("not-actionable", code(type("{\"text\":\"x\"}")));
+        T.eq("target-stale", code(type("{\"text\":\"x\",\"ref\":1,\"epoch\":9}")));
+        T.eq("target-not-found", code(type("{\"text\":\"x\",\"ref\":99}")));
+    }
+
+    public void testBadArgs() {
+        T.eq("bad-args", code(type("{}")));
+        T.eq("bad-args", code(type("{\"text\":5}")));
+        T.eq("bad-args", code(type("{\"text\":\"\",\"mode\":\"append\"}")));
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 501; i++) big.append('a');
+        T.eq("bad-args", code(type("{\"text\":\"" + big + "\"}")));
+        T.eq("bad-args", code(type("{\"text\":\"x\",\"mode\":\"insert\"}")));
+    }
+
+    public void testLadderDecisions() {
+        Snapshot.Item f = new Snapshot.Item();
+        f.actions = UiNode.ACT_SET_TEXT;
+        T.eq(Arrays.asList("set_text", "ime"), TypeTool.ladder(f, true));
+        T.eq(Arrays.asList("set_text"), TypeTool.ladder(f, false));
+        f.actions = 0;
+        T.eq(Arrays.asList("ime"), TypeTool.ladder(f, true));
+        T.eq(Arrays.asList(), TypeTool.ladder(f, false));
+        f.value = "ab";
+        T.eq("abc", TypeTool.expected(f, "c", true));
+        T.eq("c", TypeTool.expected(f, "c", false));
+    }
+
+    public void testRecoverAfterACrashLeftOurKeyboard() {
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS + ":" + FieldTv.LATIN + ";123:" + FieldTv.BRIDGE;
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        T.eq(true, s.recover());
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq(false, s.recover()); // nothing to do now
+        T.check(ImeSwitch.same("app.tvpilot.daemon/.android.TvPilotIme",
+                "app.tvpilot.daemon/app.tvpilot.daemon.android.TvPilotIme"), "short and long forms");
+        T.check(!ImeSwitch.safe("a/b;rm -rf"), "never a shell metacharacter");
+    }
+
+    public void testSnapshotShowsOurKeyboardOnlyWhileTyping() {
+        T.eq(false, map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("ime")).get("tvpilot_ime"));
+        tv.defaultIme = FieldTv.OURS;
+        T.eq(true, map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("ime")).get("tvpilot_ime"));
+    }
+}

@@ -64,4 +64,35 @@ public interface Device {
      * source id in this window. False if the node is gone, the action is refused, or the service is off.
      */
     boolean nodeAction(int windowId, String nodeId, int action);
+
+    /**
+     * ACTION_SET_TEXT with this text on the node with this source id in this window. False if the node is gone,
+     * refuses, or the service is off. The text is never logged.
+     */
+    default boolean setText(int windowId, String nodeId, String text) {
+        return false;
+    }
+
+    /** The TVPilot IME's input-method id ("pkg/.Class"), or null when this build has none. */
+    default String imeId() {
+        return null;
+    }
+
+    /** True when the TVPilot IME is attached to an input field, with input started at or after sinceMs (uptime). */
+    default boolean imeAttached(long sinceMs) {
+        return false;
+    }
+
+    /**
+     * Commits text through the TVPilot IME into the attached field: append = at the end, else replacing all of
+     * it. False when no field is attached. The text is never logged.
+     */
+    default boolean imeCommit(String text, boolean append) {
+        return false;
+    }
+
+    /** The attached field's editor action (search, go, done...), or ENTER when it has none. False if none attached. */
+    default boolean imeSubmit() {
+        return false;
+    }
 }

@@ -44,6 +44,10 @@ public final class InfoTool implements Tool {
         // Playback state and transport controls come from dumpsys / the shell helper over the local ADB link
         // (the owner declined the notification-listener permission), so they work exactly when the link does.
         d.mediaSession = tv.playback != null && adb.connected();
+        // The daemon enables its IME itself the first time it types (owner-approved) and makes it the active
+        // input method only while typing, so Unicode typing works whenever the link does.
+        d.ime = tv.ime != null && adb.connected();
+        if (d.ime) tv.ime.recover(); // a crash mid-typing must not leave the user on the TVPilot keyboard
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
