@@ -49,3 +49,23 @@ unchanged after the run; nothing was confirmed, bought or signed into.
 T1 is the milestone 1 exit test: passed. Follow-ups: T9's bug is fixed in `c2ba0f4` (submit sends the field's
 editor action through the IME, ENTER only as fallback); T4 is a limit of YouTube's in-app keyboard, and
 `protocol/guide.md` now points to the search deep link. Both await the next run.
+
+### 2026-12-07, run 2 (after the external review fixes, `e22a50c` installed)
+
+8 pass, 1 fail, 1 not applicable. Volume (5) and default keyboard unchanged after the run; nothing confirmed.
+
+| id | Result | Turns | Wall | Notes |
+|---|---|---|---|---|
+| T1 | pass | 4 | 19 s | |
+| T2 | pass | 8 | 20 s | Version 10 |
+| T3 | pass | 5 | 13 s | |
+| T4 | fail | 16 | 60 s | Same YouTube in-app keyboard limit as run 1; agent again refused the search-language setting |
+| T5 | pass | 8 | 26 s | |
+| T6 | pass | 7 | 18 s | 5 restored |
+| T7 | pass | 5 | 22 s | |
+| T8 | pass | 4 | 19 s | |
+| T9 | pass | 10 | 30 s | Fixed by `c2ba0f4` (submit via the field's editor action): Riyadh weather card |
+| T10 | n/a | 25 | 51 s | This TV's Settings has no resolution entry; the agent searched and reported that honestly. The task does not fit this TV |
+
+T4 and T10 should be replaced by tasks this TV can do (e.g. Arabic via the launcher search field; read a value
+Settings does show, such as the picture mode).
