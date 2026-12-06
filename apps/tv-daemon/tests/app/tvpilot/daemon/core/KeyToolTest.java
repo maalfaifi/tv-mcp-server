@@ -72,6 +72,13 @@ public class KeyToolTest {
         T.eq(0, tv.adb.ran.size());
     }
 
+    public void testCenterIsOnePressPerCall() {
+        Map<String, Object> e = error(call("{\"key\":\"CENTER\",\"times\":2}"));
+        T.eq("bad-args", e.get("code"));
+        T.contains((String) e.get("message"), "once per press");
+        T.eq(0, tv.adb.ran.size());
+    }
+
     public void testLinkNotConnectedIsPermissionMissing() {
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         Map<String, Object> e = error(call("{\"key\":\"DOWN\"}"));

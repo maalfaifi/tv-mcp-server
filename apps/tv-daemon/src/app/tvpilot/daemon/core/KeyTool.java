@@ -11,7 +11,8 @@ import app.tvpilot.daemon.core.adb.AdbException;
 /**
  * tv_key: remote keys injected through the daemon's local ADB link. POWER and SLEEP are not in the contract's
  * Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies the focused
- * element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element).
+ * element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element). CENTER is
+ * one press per call (times 1): a later press would land on a screen nobody classified.
  */
 public final class KeyTool implements Tool {
     /** The contract's Key enum to Android KeyEvent codes. */
@@ -128,6 +129,12 @@ public final class KeyTool implements Tool {
             screenshot = a.bool("screenshot", false);
             if (longPress && times != 1) throw a.bad("long_press requires times 1");
             if (confirmed && "CENTER".equals(key) && times != 1) throw a.bad("a confirmed CENTER requires times 1");
+            if ("CENTER".equals(key) && times != 1) {
+                // The safety floor classifies what each press activates, and the first press changes the screen:
+                // so CENTER is pressed once per call (daemon rule, protocol/README.md section 9.2).
+                throw a.bad("CENTER takes times 1: the safety floor checks each press against the screen it lands "
+                        + "on. Call tv_key with key CENTER once per press, looking at the result in between");
+            }
         } catch (TvState.Failure f) {
             return f.result;
         }
