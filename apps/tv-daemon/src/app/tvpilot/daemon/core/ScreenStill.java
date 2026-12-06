@@ -2,27 +2,55 @@ package app.tvpilot.daemon.core;
 
 /**
  * Visual settling for screens whose accessibility tree cannot show change: opaque apps (YouTube draws its
- * results with static placeholder views, so a loading spinner sends no events) and tree-less surfaces. Waits
- * until consecutive low-resolution luma signatures of the screen (see {@link ScreenCapture#signature()}) stop
- * changing: at least {@link #MATCHES} matches in a row, spanning at least the quiet window.
+ * results with static placeholder views, so a loading spinner sends no events) and tree-less surfaces. Compares
+ * consecutive low-resolution luma signatures of the screen (see {@link ScreenCapture#signature()}) against the
+ * first one of the current run. The screen counts as settled when either
+ * <ul>
+ * <li>it is still: {@link #MATCHES} match(es) in a row spanning at least the quiet window, or
+ * {@link #SPARSE_QUIET_MS} on a sparse screen (loading screens are sparse: YouTube shows a blank page for
+ * about 1.3 s between its splash and its spinner), or</li>
+ * <li>the screen has content and only a small region keeps moving (at most {@link #MAX_ANIMATED_PERCENT}% of
+ * the cells, all through the run) for {@link #STEADY_MS}: a looping animation on a loaded page, such as the
+ * preview of a live stream on the focused YouTube card.</li>
+ * </ul>
+ * Anything larger (a page being drawn, a fade, a video) starts a new run. Measured on the MiTV (YouTube): a
+ * spinner or splash page has at most 4% content cells, a results page 22-84%, the launcher 37%.
  */
 public final class ScreenStill {
-    /** One signature of the screen now, or null when the screen cannot be seen (no link, blocked, black). */
+    /** One signature of the screen now, or null when the screen cannot be seen (no link, secure window). */
     public interface Source {
         int[] grab();
     }
 
     public static final String STILL = "still";
-    /** Still changing at the deadline (an animation, live video, a slow load). */
+    /** Settled with a small looping animation left. */
+    public static final String ANIMATED = "animated";
+    /** Still changing at the deadline (a video, a slow load). */
     public static final String MOVING = "moving";
     /** The screen cannot be seen: settle on the tree alone. */
     public static final String BLIND = "blind";
 
     /** A cell whose mean luma (0-255) moves by more than this has changed. Static UI moves by 0. */
     static final int CELL_DELTA = 3;
-    /** Consecutive equal signatures after the first one of a still run. */
-    static final int MATCHES = 2;
-    /** Pause between grabs (a grab itself takes about 0.3-0.7 s on the MiTV). */
+    /**
+     * Equal signatures after the first one of a still run. One is enough: a grab takes about 1 s on the MiTV
+     * (the 8 MB raw frame crosses adbd), so one match already spans the quiet window, and the sparse screens a
+     * spinner turns on need {@link #SPARSE_QUIET_MS}.
+     */
+    static final int MATCHES = 1;
+    /** Frames of a run before it can count as a settled loop. */
+    static final int MIN_LOOP_FRAMES = 3;
+    /** Largest share of the screen a looping animation may cover and still count as settled. */
+    static final int MAX_ANIMATED_PERCENT = 20;
+    /** How long a small region must keep looping, with the rest still, to count as settled. */
+    static final long STEADY_MS = 3000;
+    /** A screen with at least this share of content cells (see {@link #contentPercent}) is not a loading screen. */
+    static final int RICH_PERCENT = 15;
+    /** A cell is content when its luma is this far from the screen's median (its background). */
+    static final int CONTENT_DELTA = 12;
+    /** Quiet window on a sparse screen. */
+    static final long SPARSE_QUIET_MS = 2500;
+    /** Pause between grabs (a grab itself takes about 0.3-1 s on the MiTV). */
     static final long GAP_MS = 50;
 
     private ScreenStill() {}
@@ -36,15 +64,44 @@ public final class ScreenStill {
         return true;
     }
 
+    /** Share of cells (percent) whose luma is more than {@link #CONTENT_DELTA} from the median. */
+    static int contentPercent(int[] sig) {
+        int[] sorted = sig.clone();
+        java.util.Arrays.sort(sorted);
+        int median = sorted[sorted.length / 2];
+        int n = 0;
+        for (int v : sig) if (Math.abs(v - median) > CONTENT_DELTA) n++;
+        return n * 100 / Math.max(1, sig.length);
+    }
+
+    /** Marks in moved the cells where b differs from a; returns how many cells are marked in total. */
+    static int mark(int[] a, int[] b, boolean[] moved) {
+        int n = 0;
+        for (int i = 0; i < a.length; i++) {
+            if (Math.abs(a[i] - b[i]) > CELL_DELTA) moved[i] = true;
+            if (moved[i]) n++;
+        }
+        return n;
+    }
+
     /**
-     * Grabs until the screen has been still for quietMs (and {@link #MATCHES} matches), or until deadline on
-     * the device's uptime clock. Returns {@link #STILL}, {@link #MOVING} or {@link #BLIND}.
+     * Grabs until the screen settles (see the class comment), or until deadline on the device's uptime clock.
+     * Returns {@link #STILL}, {@link #ANIMATED}, {@link #MOVING} or {@link #BLIND}.
      */
     public static String await(Source source, Device clock, long quietMs, long deadline) throws InterruptedException {
-        long anchorAt = clock.uptimeMs();
-        int[] anchor = source.grab();
-        if (anchor == null) return BLIND;
+        long t0 = clock.uptimeMs();
+        int[] first = source.grab();
+        if (first == null) return BLIND;
+        // Two runs: the still run restarts on any change; the animation run only when the change grows past
+        // MAX_ANIMATED_PERCENT of the screen. Both compare against their first frame, so slow drift (a fade)
+        // cannot pass as still.
+        int[] still = first;
+        long stillAt = t0;
         int matches = 0;
+        int[] anim = first;
+        long animAt = t0;
+        boolean[] moved = new boolean[first.length];
+        int frames = 1;
         while (true) {
             long now = clock.uptimeMs();
             if (now >= deadline) return MOVING;
@@ -52,14 +109,25 @@ public final class ScreenStill {
             long at = clock.uptimeMs();
             int[] cur = source.grab();
             if (cur == null) return BLIND;
-            if (same(anchor, cur)) {
+            long after = clock.uptimeMs();
+            boolean rich = contentPercent(cur) >= RICH_PERCENT;
+            if (same(still, cur)) {
                 matches++;
-                if (matches >= MATCHES && clock.uptimeMs() - anchorAt >= quietMs) return STILL;
+                if (matches >= MATCHES && after - stillAt >= (rich ? quietMs : Math.max(quietMs, SPARSE_QUIET_MS))) {
+                    return STILL;
+                }
             } else {
-                // Compare against the first frame of the run, so slow drift (a fade) cannot pass as still.
-                anchor = cur;
-                anchorAt = at;
+                still = cur;
+                stillAt = at;
                 matches = 0;
+            }
+            if (cur.length != anim.length || mark(anim, cur, moved) > anim.length * MAX_ANIMATED_PERCENT / 100) {
+                anim = cur;
+                animAt = at;
+                moved = new boolean[cur.length];
+                frames = 1;
+            } else if (++frames >= MIN_LOOP_FRAMES && after - animAt >= STEADY_MS && rich) {
+                return ANIMATED;
             }
         }
     }

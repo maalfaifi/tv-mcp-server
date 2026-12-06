@@ -109,12 +109,12 @@ public final class ScreenCapture {
     /**
      * A cheap fingerprint of the screen for {@link ScreenStill}: mean luma of each cell of a 64x36 grid (raw
      * capture only, no encoding). Null when the screen cannot be seen: no frame (secure window, unknown raw
-     * layout; the PNG fallback is too slow for polling) or a black one (video overlay). Throws only for link
-     * failures.
+     * layout; the PNG fallback is too slow for polling). A black frame is a frame: apps show one while they
+     * start, and a black video overlay simply stays the same. Throws only for link failures.
      */
     public int[] signature() throws IOException {
         Frame f = parseRaw(adb.run("exec:screencap", TIMEOUT_MS, MAX_BYTES));
-        if (f == null || isBlack(f)) return null;
+        if (f == null) return null;
         return lumaGrid(f, GRID_W, GRID_H, 2);
     }
 

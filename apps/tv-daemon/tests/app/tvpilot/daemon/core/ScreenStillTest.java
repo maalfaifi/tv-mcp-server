@@ -22,10 +22,34 @@ public class ScreenStillTest {
         };
     }
 
+    private static final int CELLS = ScreenCapture.GRID_W * ScreenCapture.GRID_H;
+
+    /** A page with content: every other cell at 40, the others at 120 (50% content cells). */
+    private static int[] page(int v) {
+        int[] s = new int[CELLS];
+        for (int i = 0; i < CELLS; i++) s[i] = i % 2 == 0 ? v : v + 80;
+        return s;
+    }
+
+    /** The page at 40 with a spinner cell at v. */
     private static int[] sig(int v) {
-        int[] s = new int[ScreenCapture.GRID_W * ScreenCapture.GRID_H];
-        Arrays.fill(s, 40);
+        int[] s = page(40);
         s[100] = v; // the one cell a spinner occupies
+        return s;
+    }
+
+    /** The page at 40 with the first percent of the cells at v (a looping region of that size). */
+    private static int[] region(int percent, int v) {
+        int[] s = page(40);
+        Arrays.fill(s, 0, CELLS * percent / 100, v);
+        return s;
+    }
+
+    /** A blank loading screen (every cell at 30) with a spinner cell at v. */
+    private static int[] blank(int v) {
+        int[] s = new int[CELLS];
+        Arrays.fill(s, 30);
+        s[100] = v;
         return s;
     }
 
@@ -37,12 +61,12 @@ public class ScreenStillTest {
         T.check(!ScreenStill.same(new int[2], new int[3]), "sizes");
     }
 
-    public void testStaticScreenIsStillAfterTwoMatchesAndTheQuietWindow() throws Exception {
+    public void testStaticScreenIsStillAfterAMatchAndTheQuietWindow() throws Exception {
         int[] grabs = {0};
         long start = tv.now;
         String r = ScreenStill.await(script(400, Arrays.asList(sig(40)), grabs), tv, 600, start + 10_000);
         T.eq(ScreenStill.STILL, r);
-        T.eq(3, grabs[0]);
+        T.eq(2, grabs[0]);
         T.check(tv.now - start < 1500, "fast on a still screen: " + (tv.now - start));
     }
 
@@ -55,30 +79,79 @@ public class ScreenStillTest {
 
     public void testSpinnerThenResultsSettlesOnlyOnceResultsStopChanging() throws Exception {
         List<int[]> frames = new ArrayList<>();
-        for (int i = 0; i < 6; i++) frames.add(sig(i % 2 == 0 ? 200 : 40 + i * 30)); // spinner turning
-        frames.add(sig(90)); // results drawn
-        frames.add(sig(120)); // thumbnails arriving
-        frames.add(sig(120));
+        for (int i = 0; i < 5; i++) frames.add(sig(i % 2 == 0 ? 200 : 40 + i * 30)); // 2.2 s of spinner
+        frames.add(page(90)); // results drawn
+        frames.add(page(120)); // thumbnails arriving
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
-        T.eq(10, grabs[0]); // the run starts at frame 8 (index 7) and needs two more matches
+        T.eq(8, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs one match
     }
 
-    public void testRepeatedSpinnerPhaseIsNotEnough() throws Exception {
-        // A spinner that happens to look the same twice, then moves on, must not settle.
-        List<int[]> frames = Arrays.asList(sig(200), sig(200), sig(60), sig(200), sig(200), sig(60), sig(200),
-                sig(200), sig(60), sig(200), sig(200), sig(60), sig(200), sig(200), sig(60), sig(200), sig(200),
-                sig(60), sig(200), sig(200), sig(60), sig(200), sig(200), sig(60), sig(200), sig(200), sig(60));
+    public void testAStillPageAfterASmallChangeIsStill() throws Exception {
+        // The spinner vanishes and the page stays: still against the new frame, not the first one.
+        int[] grabs = {0};
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig(200), sig(40)), grabs), tv, 600,
+                tv.now + 10_000));
+        T.eq(3, grabs[0]);
+    }
+
+    public void testASmallLoopingRegionSettlesAfterTheSteadyTime() throws Exception {
+        // The preview of a live stream on the focused card loops forever (about 8% of the screen).
+        List<int[]> frames = new ArrayList<>();
+        for (int i = 0; i < 40; i++) frames.add(region(8, 60 + (i % 5) * 20));
+        int[] grabs = {0};
+        long start = tv.now;
+        T.eq(ScreenStill.ANIMATED, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
+        T.check(tv.now - start >= ScreenStill.STEADY_MS && tv.now - start < ScreenStill.STEADY_MS + 1000,
+                "steady time: " + (tv.now - start));
+    }
+
+    public void testALargeLoopingRegionNeverSettles() throws Exception {
+        List<int[]> frames = new ArrayList<>();
+        for (int i = 0; i < 40; i++) frames.add(region(30, 60 + (i % 5) * 20)); // a video in a large window
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
         T.check(tv.now - start >= 8000 && tv.now - start < 9000, "bounded by the deadline: " + (tv.now - start));
     }
 
+    public void testRepeatedSpinnerPhaseIsNotStill() throws Exception {
+        // A spinner on its blank loading page that looks the same twice, then moves on, is not still: a sparse
+        // screen needs the longer quiet window.
+        List<int[]> frames = Arrays.asList(blank(200), blank(200), blank(60), blank(200), blank(200), blank(60),
+                page(90));
+        int[] grabs = {0};
+        long start = tv.now;
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+        T.eq(8, grabs[0]); // the results page, plus one match
+    }
+
+    public void testContentPercent() {
+        T.eq(50, ScreenStill.contentPercent(page(40)));
+        T.eq(0, ScreenStill.contentPercent(blank(30)));
+        T.eq(0, ScreenStill.contentPercent(blank(200))); // one spinner cell rounds to 0%
+    }
+
+    public void testABlankLoadingScreenNeedsTheLongerQuiet() throws Exception {
+        int[] grabs = {0};
+        long start = tv.now;
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(blank(30)), grabs), tv, 600,
+                start + 10_000));
+        T.check(tv.now - start >= ScreenStill.SPARSE_QUIET_MS, "sparse quiet: " + (tv.now - start));
+    }
+
+    public void testASpinnerOnABlankScreenIsNeverASettledLoop() throws Exception {
+        List<int[]> frames = new ArrayList<>();
+        for (int i = 0; i < 40; i++) frames.add(blank(i % 2 == 0 ? 200 : 90));
+        int[] grabs = {0};
+        long start = tv.now;
+        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+    }
+
     public void testSlowDriftIsComparedAgainstTheRunsFirstFrame() throws Exception {
         List<int[]> frames = new ArrayList<>();
-        for (int v = 40; v < 120; v += 2) frames.add(sig(v)); // a fade: each step within delta of the last
+        for (int v = 40; v < 160; v += 4) frames.add(page(v)); // a fade over the whole screen
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
@@ -115,16 +188,27 @@ public class ScreenStillTest {
         int[] s = c.signature();
         T.eq(ScreenCapture.GRID_W * ScreenCapture.GRID_H, s.length);
         T.check(ScreenStill.same(s, c.signature()), "a static fake screen is stable");
-        tv.show("tvplus_menu"); // live video: black capture
-        T.eq(null, c.signature());
+        tv.show("tvplus_menu"); // live video: a black capture is still a frame (apps start on black too)
+        int[] black = c.signature();
+        T.eq(3, black[0]);
+        T.check(!ScreenStill.same(s, black), "black differs from the page");
         tv.show("netflix"); // secure window: no data
         T.eq(null, c.signature());
     }
 
     // ------------------------------------------------------------------- settling on the fake TV (YouTube is opaque)
 
-    /** Screencaps on YouTube cost 400 ms; the first spinnerShots show a moving spinner, later ones a still page. */
+    /** Screencaps on YouTube cost 400 ms; the first spinnerShots show a moving spinner, later ones a still results page. */
     private int[] spinner(int spinnerShots) {
+        return screen(spinnerShots, false);
+    }
+
+    /** Screencaps on YouTube show a full-screen video that never stops. */
+    private int[] video() {
+        return screen(0, true);
+    }
+
+    private int[] screen(int spinnerShots, boolean video) {
         int[] shots = {0};
         Function<String, byte[]> base = tv.adb.output;
         tv.adb.output = service -> {
@@ -132,7 +216,10 @@ public class ScreenStillTest {
             tv.now += 400;
             int n = shots[0]++;
             byte[] raw = FakeCodec.raw(192, 108, false);
-            if (n < spinnerShots) {
+            if (video) {
+                ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+                for (int i = f.offset; i < raw.length; i += 4) raw[i] = (byte) (n * 40);
+            } else if (n < spinnerShots) {
                 ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
                 int x0 = 90 + (n % 4) * 3;
                 for (int y = 50; y < 56; y++) {
@@ -141,6 +228,10 @@ public class ScreenStillTest {
                         raw[i] = raw[i + 1] = raw[i + 2] = (byte) 255;
                     }
                 }
+            } else {
+                // The results page replaces the spinner page.
+                ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+                for (int i = f.offset + 2; i < raw.length; i += 4) raw[i] = (byte) 220;
             }
             return raw;
         };
@@ -169,13 +260,13 @@ public class ScreenStillTest {
         int[] shots = spinner(6);
         Map<String, Object> change = map(sc(call(server, "tv_open_link", RESULTS)).get("change"));
         T.eq(true, change.get("settled"));
-        T.check(shots[0] >= 9, "watched past the spinner: " + shots[0]);
+        T.check(shots[0] >= 8, "watched past the spinner: " + shots[0]);
         T.check(((Number) change.get("elapsed_ms")).longValue() >= 6 * 400, "elapsed " + change.get("elapsed_ms"));
     }
 
     public void testOpenLinkOnAScreenThatNeverStopsIsNotSettled() throws Exception {
         McpServer server = RealContract.server(tv);
-        spinner(Integer.MAX_VALUE);
+        video();
         Map<String, Object> change = map(sc(call(server, "tv_open_link", RESULTS)).get("change"));
         T.eq(false, change.get("settled"));
         long elapsed = ((Number) change.get("elapsed_ms")).longValue();
@@ -186,17 +277,27 @@ public class ScreenStillTest {
     public void testWaitForSettledWatchesTheScreenOnOpaqueApps() throws Exception {
         McpServer server = RealContract.server(tv);
         tv.show("youtube");
-        int[] shots = spinner(8);
+        int[] shots = spinner(6);
         Map<String, Object> w = sc(call(server, "tv_wait_for", "{\"condition\":\"settled\"}"));
         T.eq(true, w.get("met"));
-        T.check(((Number) w.get("waited_ms")).longValue() >= 8 * 400, "waited " + w.get("waited_ms"));
-        T.check(shots[0] >= 11, "shots " + shots[0]);
+        T.check(((Number) w.get("waited_ms")).longValue() >= 6 * 400, "waited " + w.get("waited_ms"));
+        T.check(shots[0] >= 8, "shots " + shots[0]);
+    }
+
+    public void testWaitForSettledAcceptsASmallEndlessLoop() throws Exception {
+        McpServer server = RealContract.server(tv);
+        tv.show("youtube");
+        spinner(Integer.MAX_VALUE);
+        Map<String, Object> w = sc(call(server, "tv_wait_for", "{\"condition\":\"settled\"}"));
+        T.eq(true, w.get("met"));
+        long waited = ((Number) w.get("waited_ms")).longValue();
+        T.check(waited >= ScreenStill.STEADY_MS && waited < ScreenStill.STEADY_MS + 2000, "waited " + waited);
     }
 
     public void testWaitForSettledTimesOutWhileTheScreenMoves() throws Exception {
         McpServer server = RealContract.server(tv);
         tv.show("youtube");
-        spinner(Integer.MAX_VALUE);
+        video();
         long start = tv.now;
         Map<String, Object> r = call(server, "tv_wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
         T.eq("timeout", map(sc(r).get("error")).get("code"));
@@ -206,7 +307,7 @@ public class ScreenStillTest {
 
     public void testTreeScreensAndPlayingVideoSkipTheScreenWatch() throws Exception {
         McpServer server = RealContract.server(tv);
-        spinner(Integer.MAX_VALUE);
+        video();
         Map<String, Object> w = sc(call(server, "tv_wait_for", "{\"condition\":\"settled\"}")); // launcher: good tree
         T.eq(true, w.get("met"));
         T.check(((Number) w.get("waited_ms")).longValue() < 1000, "launcher stays fast");
@@ -215,6 +316,17 @@ public class ScreenStillTest {
         tv.mediaDump = MediaDumpTest.dump("media_session.playing"); // video moves forever: the tree decides
         T.eq(true, sc(call(server, "tv_wait_for", "{\"condition\":\"settled\"}")).get("met"));
         T.eq(0L, screencaps());
+    }
+
+    public void testAStalePlayingSessionWithoutActionsDoesNotStopTheWatch() throws Exception {
+        // As recorded on the MiTV: YouTube's results page with a leftover "playing" session, actions=0.
+        McpServer server = RealContract.server(tv);
+        tv.show("youtube");
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing").replace("actions=379", "actions=0");
+        int[] shots = spinner(5);
+        Map<String, Object> w = sc(call(server, "tv_wait_for", "{\"condition\":\"settled\"}"));
+        T.eq(true, w.get("met"));
+        T.check(shots[0] >= 7, "watched: " + shots[0]);
     }
 
     public void testBlindAppsSettleOnTheTree() throws Exception {

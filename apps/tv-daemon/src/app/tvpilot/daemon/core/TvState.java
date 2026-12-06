@@ -98,6 +98,9 @@ public final class TvState {
     /** How old a playback reading a snapshot may reuse (ms). */
     public static final long PLAYBACK_TTL_MS = 1000;
 
+    /** Timing logs. */
+    public Log log = Log.NONE;
+
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
     public boolean screenshots;
     public boolean keys;
@@ -291,18 +294,33 @@ public final class TvState {
         if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
         Map<String, Object> p = s.playback != null ? s.playback
                 : playback == null ? null : playback.get(PLAYBACK_TTL_MS);
-        return p == null || !"playing".equals(p.get("state"));
+        return p == null || !videoPlaying(p);
+    }
+
+    /**
+     * Playing, with transport actions. YouTube on the MiTV leaves a session "playing" with no actions (and a
+     * position of hours) after playback ended, over a still results page: that one does not count.
+     */
+    static boolean videoPlaying(Map<String, Object> p) {
+        Object actions = p.get("actions");
+        return "playing".equals(p.get("state")) && actions instanceof java.util.List
+                && !((java.util.List<?>) actions).isEmpty();
     }
 
     /** Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline) or BLIND. */
     public String stillScreen(long deadline) throws InterruptedException {
-        return ScreenStill.await(() -> {
+        long t0 = device.uptimeMs();
+        int[] grabs = {0};
+        String r = ScreenStill.await(() -> {
+            grabs[0]++;
             try {
                 return capture.signature();
             } catch (IOException e) {
                 return null;
             }
         }, device, STILL_QUIET_MS, deadline);
+        log.info("still screen: " + r + " after " + (device.uptimeMs() - t0) + " ms, " + grabs[0] + " grabs");
+        return r;
     }
 
     /**

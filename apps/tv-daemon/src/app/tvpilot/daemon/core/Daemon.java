@@ -18,6 +18,8 @@ public final class Daemon {
         public java.util.function.LongSupplier elapsedRealtime;
         /** Private-storage file for the user's input method while the TVPilot IME is active (needs adb). */
         public java.io.File imeState;
+        /** Timing logs (still-screen settles); never screen content. */
+        public Log log = Log.NONE;
     }
 
     /** How long the start-up keyboard recovery waits for the local ADB link. */
@@ -48,6 +50,7 @@ public final class Daemon {
         LocalAdb adb = local.adb;
         TvState tv = new TvState(device, adb,
                 adb != null && local.codec != null ? new ScreenCapture(adb, local.codec) : null);
+        tv.log = local.log;
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("tv_guide", new GuideTool(bundle));
         registry.implement("tv_info", new InfoTool(bundle, registry, info, tv));
@@ -98,6 +101,7 @@ public final class Daemon {
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device,
             Local local, Log log) {
+        if (local.log == Log.NONE) local.log = log;
         return new McpServer(bundle, daemonVersion, tools(bundle, info, device, local), log);
     }
 }
