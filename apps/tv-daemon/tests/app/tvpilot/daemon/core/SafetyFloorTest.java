@@ -201,6 +201,23 @@ public class SafetyFloorTest {
         T.eq("settings", f.category);
         T.eq(Arrays.asList("Bluetooth"), f.matched);
 
+        // A Settings row that flips the Switch drawn inside it (seen on the MiTV: Sound > System sounds).
+        UiNode row = node("row", "android.widget.LinearLayout", 1200, 182, 1920, 278);
+        row.focusable = true;
+        row.clickable = true;
+        row.focused = true;
+        row.children.add(text("rt", "System sounds", 1240, 200, 1600, 260));
+        UiNode inner = node("sw2", "android.widget.Switch", 1714, 203, 1808, 257);
+        inner.checkable = true;
+        inner.checked = true;
+        inner.text = "ON";
+        row.children.add(inner);
+        s = build(screen(SETTINGS, SETTINGS + ".Main", row));
+        f = SafetyFloor.classify(s, item(s, "System sounds"));
+        T.eq("settings", f.category);
+        T.eq(Arrays.asList("System sounds"), f.matched);
+        T.eq("settings", SafetyFloor.classify(s, item(s, "ON")).category);
+
         T.eq("settings", flag(SETTINGS, "Factory reset").category);
         T.eq("settings", flag(SETTINGS, "Clear data").category);
         T.eq("settings", flag(SETTINGS, "Uninstall").category);

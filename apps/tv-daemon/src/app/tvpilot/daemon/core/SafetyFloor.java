@@ -28,7 +28,8 @@ import java.util.regex.Pattern;
  * daemon decisions, both documented in apps/tv-daemon/README.md:
  * <ul>
  * <li>Inside a system Settings package, menu entries are navigation ("plain menu navigation inside Settings is
- *     not flagged"): toggles, sliders, checkable items and destructive labels are flagged, and the other
+ *     not flagged"): toggles, sliders, checkable items (and rows that contain one: Settings draws a row's
+ *     Switch as a separate, unfocusable child and the row flips it) and destructive labels are flagged, and the other
  *     categories only when the entry's own label starts with the action ("Sign out", "Remove account", "Add
  *     account"), so section names such as "Accounts &amp; Sign In" open their page unasked. Confirm buttons there
  *     (OK, Yes, Continue...) also read the page's text, so "Factory reset? [OK]" is flagged.</li>
@@ -287,7 +288,7 @@ public final class SafetyFloor {
     private static Flag settings(Snapshot s, Snapshot.Item t) {
         String[][] destructive = {concat(SETTINGS, SETTINGS_WORDS)};
         String what = t.label.isEmpty() ? t.role : t.label;
-        if ("toggle".equals(t.role) || "slider".equals(t.role) || t.checkable) {
+        if ("toggle".equals(t.role) || "slider".equals(t.role) || t.checkable || t.control) {
             return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(InfoTool.clip(what, 80))), "settings");
         }
         for (String part : new String[] {t.label, t.detail}) {

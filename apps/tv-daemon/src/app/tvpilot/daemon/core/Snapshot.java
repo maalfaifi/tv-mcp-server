@@ -64,6 +64,11 @@ public final class Snapshot {
         public boolean focusable;
         public boolean clickable;
         public boolean checkable;
+        /**
+         * The element is, or contains, a switch, checkbox or slider (Settings rows: pressing the row flips the
+         * Switch drawn inside it, which is a separate non-focusable element).
+         */
+        public boolean control;
         public boolean enabled;
         public boolean editable;
         public boolean sensitive;

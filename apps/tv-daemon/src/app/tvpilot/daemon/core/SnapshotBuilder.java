@@ -310,6 +310,17 @@ public final class SnapshotBuilder {
         return snap;
     }
 
+    /** The node or a visible descendant is a switch, checkbox or slider. */
+    private static boolean control(UiNode n) {
+        String cls = n.shortClass().toLowerCase(Locale.ROOT);
+        if (n.checkable || n.range || cls.contains("switch") || cls.contains("checkbox") || cls.contains("seekbar")
+                || cls.contains("slider") || cls.contains("toggle")) {
+            return true;
+        }
+        for (UiNode c : n.children) if (c.visible && control(c)) return true;
+        return false;
+    }
+
     /** The untruncated per-element facts tools need beyond the JSON (navigation, the safety floor). */
     private void facts(Snapshot snap, List<El> reading, List<Row> rowsInOrder, Map<Row, Integer> rowIndex, El focus,
             UiScreen.Window fg) {
@@ -336,6 +347,7 @@ public final class SnapshotBuilder {
             it.focusable = n.focusable;
             it.clickable = n.clickable;
             it.checkable = n.checkable;
+            it.control = control(n);
             it.enabled = n.enabled;
             it.editable = n.editable;
             it.sensitive = n.editable && n.isSensitive();
