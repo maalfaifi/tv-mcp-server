@@ -4,27 +4,31 @@ A sideloaded Android TV app, `app.tvpilot.daemon` (label **TVPilot**), that runs
 TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract in
 [`protocol/README.md`](../../protocol/README.md). Java, no Gradle, no third-party libraries (decision A19).
 
-## Status: stage 1
+## Status: stage 2
 
 | Area | State |
 |---|---|
 | Transport | Done: v0.1 minimum of protocol/README.md section 3 (POST JSON-RPC with plain JSON replies, notifications 202, GET/DELETE 405, Origin 403, `/.well-known/*` 404, bearer auth 401, `MCP-Protocol-Version` 400, bodies over 1 MiB 413) |
 | MCP methods | Done: `initialize` (2025-06-18, falls back to 2025-03-26), `notifications/*`, `ping`, `tools/list` (exactly `protocol/bundle.py` output, 16 tools), `tools/call` |
-| `tv_guide` | Works: `guide.md` verbatim |
-| `tv_info` | Works: device, contract version, limits; every capability reports `false`; `epoch` is 1 and `app.package` is `""` because there is no foreground-app tracking yet |
-| The other 14 tools | Listed, but return a tool error `action-unsupported` ("not implemented in this daemon build yet") |
-| Not yet | AccessibilityService, local ADB, IME, MediaSession, screenshots, safety floor, mDNS, token regeneration on the TV, `notifications/cancelled` handling (accepted with 202, nothing is cancellable) |
+| AccessibilityService | `TvAccessibilityService`: all interactive windows (app, IME, system dialogs; the daemon's own excluded), view ids, not-important views, all event types; no key filtering. Window-state events of real activities give the epoch (no key injection, no shell) |
+| Snapshot pipeline | In core (Mac-tested): elements, labels, roles, rows (collection/scrollable parent, else y-band; Leanback row titles), texts, focus, masked text fields, perception, priority order and caps, refs/epochs (`RefRegistry`), nonce-wrapped text, `ChangeSummary` |
+| Working tools | `tv_guide`, `tv_info` (accessibility reported live, current epoch and app), `tv_snapshot` (`screenshot: true` answers capture `unavailable`), `tv_list_apps` (LEANBACK_LAUNCHER + LAUNCHER, system apps included; works without accessibility), `tv_launch` (package or exact label), `tv_open_link` (VIEW intent; settings/purchase/subscription/sign-in/account-switch links return `needs-confirmation`), `tv_back`/`tv_home` (accessibility global actions), `tv_wait_for` (settled, app, text, text_gone, ime_shown, ime_hidden) |
+| Without the service | The server keeps running; tree/action tools return `permission-missing` (`details.permission: accessibility`) |
+| Not yet (stage 3/4) | `tv_focus`, `tv_select`, `tv_key`, `tv_type`, `tv_screenshot`, `tv_media`, `tv_volume` (`action-unsupported`); `tv_wait_for` playing/paused; local ADB, IME, MediaSession, screenshots, mDNS, token regeneration on the TV, `notifications/cancelled` |
+
+Measured on the MiTV: `tv_snapshot` over HTTP from the Mac 70-180 ms on the launcher, 30-110 ms in YouTube and
+Netflix; `tv_launch` 1-3.5 s; `tv_open_link` to a YouTube search about 3.4 s; `tv_home` 0.8-3.6 s.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/app/tvpilot/daemon/core/` | Pure Java (no `android.*`): strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry and result builders, `tv_guide`/`tv_info`, token and install-id storage (`Secrets`). Runs and is tested on the Mac JVM |
-| `src/app/tvpilot/daemon/android/` | Foreground `DaemonService` hosting the server, `MainActivity` (status screen), `BootReceiver`, `DeviceInfoProvider` (tv_info facts) |
+| `src/app/tvpilot/daemon/android/` | Foreground `DaemonService` hosting the server, `MainActivity` (status screen), `BootReceiver`, `DeviceInfoProvider` (tv_info facts), `TvAccessibilityService`, `NodeCapture` (node trees to the core model, password/PIN text masked here), `AndroidDevice` (core `Device`: tree, global actions, app and link starts), `DumpReceiver` (debug node dumps) |
 | `AndroidManifest.xml`, `res/` | minSdk 26, targetSdk 34 (Play Protect blocks low targetSdk), Leanback + normal launcher, vector banner |
 | `build.sh` | Builds `build/tvpilot-daemon.apk` |
 | `test.sh` | Mac JVM tests for core, plus the contract check |
-| `tests/` | Java tests (main-based runner, no JUnit), `ContractDump`, `test_daemon_contract.py` |
+| `tests/` | Java tests (main-based runner, no JUnit), `ContractDump`, `test_daemon_contract.py`, `fixtures/` (real node dumps from the TV, redacted) |
 
 HTTP server notes: bodies need `Content-Length`; any `Transfer-Encoding` (chunked) gets 411, which MCP clients
 never hit (they send small JSON bodies with a length). `Expect: 100-continue` is honoured. Keep-alive is on, with
@@ -57,6 +61,31 @@ The activity starts the foreground service and shows status, the LAN URL, the to
 The service also starts on boot and after an `install -r` update, and keeps running after leaving the activity.
 Logs: `adb logcat -s TVPilot` (tokens and tool arguments are never logged).
 
+## Accessibility service
+
+Enable it on the TV (Settings > Device Preferences > Accessibility > TVPilot) or over adb. Append to the
+existing list rather than overwrite it, and note the old values so they can be restored:
+
+```
+adb -s 192.168.8.102:5555 shell settings get secure enabled_accessibility_services   # keep this value
+adb -s 192.168.8.102:5555 shell settings put secure enabled_accessibility_services \
+    "<old value>:app.tvpilot.daemon/app.tvpilot.daemon.android.TvAccessibilityService"   # just ours if old is null
+adb -s 192.168.8.102:5555 shell settings put secure accessibility_enabled 1
+```
+
+It stays enabled across `install -r` updates.
+
+## Node dumps (debug)
+
+`DumpReceiver` writes the current screen's plain node model as JSON (the fixture format), guarded by
+`android.permission.DUMP`, which adb's shell holds and ordinary apps cannot get. Redact names, accounts and
+network names before committing a dump as a fixture.
+
+```
+adb -s 192.168.8.102:5555 shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name launcher
+adb -s 192.168.8.102:5555 shell run-as app.tvpilot.daemon cat files/dumps/launcher.json > launcher.json
+```
+
 ## Token
 
 Created on first start: 32 bytes from `SecureRandom`, base64url without padding (43 chars), stored in the app's
@@ -83,10 +112,13 @@ apps/tv-daemon/test.sh      # also run by scripts/test.sh
 
 Compiles core and tests with `javac --release 8` and runs them on the Mac JVM: JSON (strictness, Arabic,
 surrogates), MCP dispatch (initialize negotiation, tools/list, tools/call happy and error paths), bearer auth,
-and HTTP over real sockets (401, 403, 404, 405, 411, 413, 202, keep-alive, 100-continue). Then `ContractDump`
+HTTP over real sockets (401, 403, 404, 405, 411, 413, 202, keep-alive, 100-continue), the snapshot pipeline on
+synthetic trees and on the real dumps in `tests/fixtures`, and the stage-2 tools against `FakeTv`, a fake TV
+that replays those dumps. Then `ContractDump`
 writes the daemon's real responses, and `tests/test_daemon_contract.py` checks them with the validator from
 `protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result
-must satisfy its `outputSchema`.
+(45 responses, including launch, back, home, deep link, needs-confirmation, waits and accessibility-off cases)
+must satisfy its canonical `outputSchema`.
 
 Manual check against the TV (read the token as above into `$TOKEN`):
 
