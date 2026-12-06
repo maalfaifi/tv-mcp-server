@@ -42,3 +42,44 @@ and the tree dumped again. Nothing was selected.
   Some web-rendered TV apps only build their accessibility tree when one is active. Testing this
   means enabling an accessibility service on the TV (a system-setting change: ask first).
 - Netflix: deep links (`nflx://` / `https://www.netflix.com/title/<id>`) may be the only reliable way in.
+
+## 2026-12-06: with the TVPilot AccessibilityService enabled
+
+Stage 2 of the daemon adds its own AccessibilityService (`typeAllMask` events, `flagReportViewIds`,
+`flagRetrieveInteractiveWindows`, `flagIncludeNotImportantViews`, `canRetrieveWindowContent`). Some
+web-rendered TV apps only build an accessibility tree while a service is active, so each app was read again
+through the service itself (the daemon's debug node dump and `tv_snapshot`), not through `uiautomator`.
+Nothing was selected; YouTube's account choice and Netflix's profiles were not touched.
+
+| App | Nodes (visible) | Focusable | Labeled focusable | Focus in the tree | `perception.tree` |
+|---|---|---|---|---|---|
+| Google TV launcher (reference) | 101 (89) | 28 | 28 | Yes, the real tab/card | good |
+| Settings (reference) | 50 (50) | 8 | 8 | Yes (a non-focusable title also reports focused) | good |
+| YouTube home | 16 (16) | 10 | 0 | Only a fake full-screen `View` | opaque |
+| YouTube search results (deep link) | 16 (16) | 10 | 0 | Only a fake full-screen `View` | opaque |
+| YouTube Music | 16 (16) | 10 | 0 | Only a fake `View` | opaque |
+| Prime Video | 12 (12) | 6 | 0 | Only the full-screen `ignite_surface` | opaque |
+| Netflix | 7 (6) | 1 | 0 | No: the focused `player0` is invisible | none |
+| Xiaomi TV+ playing / channel overlay | 17 / 39 | 0 / 3 | 0 / 3 | — / Yes | none / good |
+
+Findings:
+
+1. **No change for YouTube, YouTube Music, Prime Video or Netflix.** The service sees the same structure
+   `uiautomator` saw. YouTube (Cobalt) exposes one focusable `View` plus a fixed 3x3 grid of 10x10 px virtual
+   children with empty text; the grid is identical on the home page and on a search-results page, so it is a
+   placeholder for D-pad capture, not content. Prime Video exposes `ignite_surface` with five 1x1 px virtual
+   children. Netflix exposes its `gibbon` surface and an invisible focused player view.
+2. **Focus is not visible in these trees.** The focused node is always the fake container. In one YouTube Music
+   dump its bounds were card-sized (156,243 to 684,540) instead of full-screen, but on a later dump with focus on
+   the left navigation it was full-screen again, so its bounds are not a usable focus indicator.
+3. **YouTube Music runs inside YouTube.** Its launcher entry is a trampoline: the foreground package and
+   activity become `com.google.android.youtube.tv` / `...activity.MainActivity`.
+4. **Deep links work without a tree.** `tv_open_link https://www.youtube.com/results?search_query=lofi` opened
+   YouTube straight on "Search results for lofi" (checked with a screenshot), settling in about 3.4 s.
+5. Not tested: whether Cobalt builds a real tree only for TalkBack (touch exploration / spoken feedback).
+   That needs TalkBack enabled, a further settings change not approved for this stage.
+6. Reading through the service is fast: a node dump takes 12-150 ms on the TV, and a full `tv_snapshot` over
+   HTTP from the Mac takes 70-180 ms on the launcher and 30-110 ms in YouTube and Netflix (versus 2-3 s per
+   `uiautomator` dump).
+
+So the earlier plan stands: these apps need screenshots and keys (stage 3), plus deep links.
