@@ -24,7 +24,9 @@ import app.tvpilot.daemon.core.UiScreen;
  *
  * Also a navigation knob for measurements: {@code --es nav_skip accessibility[,predicted]} makes tv_focus and
  * tv_select skip those rungs of the navigator until set back with {@code --es nav_skip none}. Nothing is dumped.
- * Likewise {@code --es type_skip set_text} makes tv_type go straight to the TVPilot IME ({@code none} resets).
+ * Likewise {@code --es type_skip set_text} makes tv_type go straight to the TVPilot IME, and {@code ime_submit}
+ * makes a set_text submit press ENTER instead of the IME's editor action (both: comma-separated; {@code none}
+ * resets).
  */
 public final class DumpReceiver extends BroadcastReceiver {
     @Override

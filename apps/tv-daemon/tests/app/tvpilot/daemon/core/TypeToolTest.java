@@ -221,11 +221,46 @@ public class TypeToolTest {
         T.eq("package", new Device.ImeEditor(0x01, null).refusal("a.b"));
     }
 
-    public void testSubmitPressesEnterAfterSetText() {
+    public void testSubmitAfterSetTextUsesTheEditorAction() {
+        // Live run T9: the launcher's search overlay closed on ENTER; the keyboard's search action submits it.
         Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}"); // the focused search field
         T.eq("set_text", field(r).get("method"));
-        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(Arrays.asList("q:ime-action"), tv.submitted);
+        T.eq("lofi", tv.values.get("q"));
+        T.eq(Arrays.asList("lofi"), tv.typedLog); // typed once, by set_text; the IME only submitted
         T.contains((String) map(sc(r).get("change")).get("action"), ", then submitted");
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq(Arrays.asList(true, false), tv.armLog);
+    }
+
+    public void testSubmitAfterSetTextFallsBackToEnter() {
+        tv.imeRefuses = true; // the keyboard never attaches: nothing sent through it
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"submit\":true}");
+        T.eq("set_text", field(r).get("method"));
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // The debug switch forces ENTER (TV comparisons), without touching the keyboard.
+        tv.imeRefuses = false;
+        tv.submitted.clear();
+        tv.adb.ran.clear();
+        TypeTool.debugSkip = "ime_submit";
+        try {
+            type("{\"text\":\"jazz\",\"submit\":true}");
+        } finally {
+            TypeTool.debugSkip = "";
+        }
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.check(!tv.adb.ran.contains("exec:ime set '" + FieldTv.OURS + "'"), "keyboard untouched");
+    }
+
+    public void testSubmitAfterSetTextNeverActsOnAnotherField() {
+        tv.focusJumpsTo = "name"; // the keyboard lands on another field: no editor action there
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
+        T.check(!tv.submitted.contains("name:ime-action"), "never submitted name: " + tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // It falls back to ENTER, which gives q focus back (and checks it) first.
+        T.eq("set_text", field(r).get("method"));
+        T.eq(Arrays.asList("q:enter"), tv.submitted);
     }
 
     public void testSubmitFocusesTheFieldBeforeEnter() {
@@ -233,7 +268,7 @@ public class TypeToolTest {
         Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}");
         T.eq("set_text", field(r).get("method"));
         T.check(tv.actions.contains("focus q"), "focused first");
-        T.eq(Arrays.asList("q:enter"), tv.submitted);
+        T.eq(Arrays.asList("q:ime-action"), tv.submitted);
     }
 
     public void testSubmitNeverPressesEnterWhenFocusDidNotMove() {
