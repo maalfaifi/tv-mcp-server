@@ -309,6 +309,30 @@ public class SafetyFloorTest {
         T.check(flag(MOVIES, "Allow", "Allow notifications from friends") == null, "an app's own Allow");
     }
 
+    public void testContinueReadsThePageOutsideSettings() {
+        // A checkout or sign-up step: the page says what Continue confirms.
+        SafetyFloor.Flag f = flag(MOVIES, "Continue", "Premium", "$9.99/month after your free trial");
+        T.eq("subscription", f.category);
+        T.eq("page", f.source);
+        T.eq("purchase", flag(MOVIES, "Continue", "Total: SAR 15").category);
+        T.eq("sign_in_out", flag(MOVIES, "OK", "Sign in with your Google account").category);
+        T.eq("subscription", flag(MOVIES, "متابعة", "ابدأ تجربة مجانية لمدة شهر").category);
+        // Arabic confirm labels ending in ta marbuta are confirm labels in Settings too.
+        T.eq("settings", flag(SETTINGS, "متابعة", "إعادة ضبط المصنع؟").category);
+        // An ordinary Continue / OK: nothing on the page.
+        harmlessOn("Continue", "Dune: Part Two", "Episode 3 · 45 min");
+        harmlessOn("OK", "No internet connection");
+        harmlessOn("متابعة", "حلقة ٣");
+        // Labels that merely start with "Continue" are not confirm buttons.
+        T.check(flag(MOVIES, "Continue watching", "$3.99") == null || !"page".equals(
+                flag(MOVIES, "Continue watching", "$3.99").source), "never read from the page");
+    }
+
+    static void harmlessOn(String label, String... texts) {
+        SafetyFloor.Flag f = flag(MOVIES, label, texts);
+        T.check(f == null, "expected no flag for " + label + " but got " + f);
+    }
+
     public void testFalsePositivesStayHarmless() {
         harmless("The Social Reckoning");
         harmless("Shop");

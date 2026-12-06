@@ -45,7 +45,7 @@ public final class SafetyFloor {
     public static final class Flag {
         public final String category;
         public final List<String> matched;
-        /** Where the match came from: label, row, dialog, window, picker, link, settings. */
+        /** Where the match came from: label, row, dialog, window, picker, page, link, settings. */
         public final String source;
 
         Flag(String category, List<String> matched, String source) {
@@ -301,6 +301,11 @@ public final class SafetyFloor {
         if (f == null) for (String d : s.dialogTexts) if ((f = text(d, "dialog")) != null) break;
         if (f == null) f = text(target.windowTitle, "window");
         if (f == null && "app".equals(target.windowType)) f = text(s.windowTitle, "window");
+        if (f == null && isConfirm(target.label)) {
+            // A bare "Continue"/"OK"/"متابعة" confirms what the page says: flagged when the page shows a price, a
+            // purchase, plan or trial, or a sign-in (an in-app checkout or sign-up step), not otherwise.
+            for (String c : s.texts) if ((f = text(c, "page")) != null) break;
+        }
         if (f == null && isPicker(s.texts)) {
             f = new Flag(ACCOUNT_SWITCH, new ArrayList<>(Collections.singletonList(
                     InfoTool.clip(target.label.isEmpty() ? "profile picker" : target.label, 80))), "picker");
@@ -339,7 +344,7 @@ public final class SafetyFloor {
         }
         if (!permission && !usb) return null;
         boolean grant = isAllow(t.label) || (usb && (t.checkable
-                || CONFIRM_LABELS.contains(String.join(" ", words(t.label)))));
+                || isConfirm(t.label)));
         if (!grant) return null;
         String what = t.label.isEmpty() ? (usb ? "Allow USB debugging" : "Allow") : t.label;
         return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(InfoTool.clip(what, 80))), "dialog");
@@ -351,6 +356,14 @@ public final class SafetyFloor {
         if (ws.isEmpty()) return false;
         if (ws.contains("allow")) return !ws.contains("don't") && !ws.contains("dont") && !ws.contains("not");
         for (String w : ws) if (wordMatches(w, "سماح", true) || wordMatches(w, "اسمح", true)) return !ws.contains("عدم");
+        return false;
+    }
+
+    /** A confirm button's whole label: OK, Yes, Continue, Accept, متابعة... ({@link #CONFIRM_LABELS}). */
+    static boolean isConfirm(String label) {
+        String l = String.join(" ", words(label));
+        // Compared normalized on both sides: "متابعة" ends in ta marbuta, which words() turns into ha.
+        for (String c : CONFIRM_LABELS) if (String.join(" ", words(c)).equals(l)) return true;
         return false;
     }
 
@@ -368,7 +381,7 @@ public final class SafetyFloor {
         Flag f = pick(hits(t.label, GROUPS, true), GROUPS, "label");
         if (f == null) f = standalone(t.label, "label");
         if (f != null) return f;
-        if (CONFIRM_LABELS.contains(String.join(" ", words(t.label)))) {
+        if (isConfirm(t.label)) {
             List<String> context = new ArrayList<>(s.texts);
             context.addAll(s.dialogTexts);
             if (t.windowTitle != null) context.add(t.windowTitle);
