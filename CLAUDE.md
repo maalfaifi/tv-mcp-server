@@ -15,11 +15,20 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `protocol/`: language-neutral `tv_*` tool contract, contract 0.1.0 (MCP tools as JSON Schema, `guide.md`
   served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the daemon serves.
-- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (stage 2). Java, `core/` (pure Java, tested on the Mac
-  JVM: snapshot pipeline, refs/epochs, change summaries, tools) + `android/` (service, activity, boot receiver,
-  AccessibilityService, node capture). Working: `tv_guide`, `tv_info`, `tv_snapshot`, `tv_list_apps`,
-  `tv_launch`, `tv_open_link`, `tv_back`, `tv_home`, `tv_wait_for`; the other 7 tools return
-  `action-unsupported` (stage 3/4). See apps/tv-daemon/README.md.
+- `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (stage 3a code done). Java, `core/` (pure Java, tested on
+  the Mac JVM: snapshot pipeline, refs/epochs, change summaries, tools, `core/adb/` ADB client) + `android/`
+  (service, activity, boot receiver, AccessibilityService, node capture, Bitmap codec) + `shell/` (KeyServer, a
+  key injector the daemon runs in the shell user's context). Working: `tv_guide`, `tv_info`, `tv_snapshot`,
+  `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home`, `tv_wait_for`, and (once the daemon's ADB
+  key is allowed on the TV) `tv_key`, `tv_screenshot`; the other 5 tools return `action-unsupported`.
+  See apps/tv-daemon/README.md.
+  - Local ADB (stage 3a): the daemon connects to the TV's own adbd at 127.0.0.1:5555 with its own RSA key
+    (`files/adb/` in its private storage). The first connect shows "Allow USB debugging?" on the TV; the owner
+    must accept it with "Always allow" ticked. As of 2026-12-06 15:13 the first prompt was NOT accepted yet:
+    it was up from 15:02 but hidden behind the screensaver (`Sys2023:dream` has focus over
+    `UsbDebuggingActivity`). Wake the TV with the remote to see it. The build installed on the TV is commit
+    9645d40 (link + tv_info only); install the current build once the key is allowed, then verify tv_key and
+    tv_screenshot (latencies, blocked/black on Netflix and Xiaomi TV+).
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -33,7 +42,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
-88 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
+130 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 
 ## Current state
@@ -44,7 +53,12 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
   Play Protect blocks low targetSdk APKs on this TV: use targetSdk 34.
 - Prototype verified on the real TV: perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard), and "Open YouTube" end to end.
-- `screencap` on this TV prints debug lines before the PNG (prototype/tvpilot/adb.py strips them).
+- `screencap` on this TV prints debug lines before the PNG (prototype/tvpilot/adb.py strips them), and before
+  raw output too. `screencap -p` takes ~2.1 s on the TV (PNG encoding); raw `screencap` ~0.3 s (8.3 MB RGBA,
+  16-byte header w/h/format/dataspace), so the daemon uses raw.
+- `input keyevent` costs ~0.76 s per call (app_process start), whatever the number of keys in it; `adb shell
+  true` ~0.12 s. The shell user is in the `input` group.
+- System dialogs such as "Allow USB debugging?" open *under* the screensaver if it is running.
 - Each `uiautomator dump` takes ~2-2.5 s, so ADB navigation costs ~5 s per key press.
 - Per-app perception: docs/app-perception-audit.md. Launcher/Settings/Xiaomi TV+ have good trees; YouTube,
   YouTube Music, Prime are screenshot-only; Netflix is fully blind via ADB (empty tree, capture blocked).
@@ -63,8 +77,9 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
 2. TV daemon in `apps/tv-daemon/`: Java Android app, MCP server over Streamable HTTP on the LAN,
    built with `build.sh` (decisions A5-A7, A19). Stages 1 and 2 done and installed on the TV with the owner's
    approval (transport, auth, `tv_guide`, `tv_info`; AccessibilityService perception, snapshot/launch/deep
-   link/back/home/wait tools, the link part of the safety floor). Next stages: local ADB keys and screenshots,
-   focus/select, IME, the rest of the safety floor (A21). Ask the user before installing new stages, enabling any accessibility service or
+   link/back/home/wait tools, the link part of the safety floor). Stage 3a (local ADB, `tv_key`,
+   `tv_screenshot`) is committed but not yet verified on the TV: waiting for the owner to allow the daemon's key.
+   Next stages: focus/select, IME, the rest of the safety floor (A21; `TvState.commitGuard` is the seam for CENTER). Ask the user before installing new stages, enabling any accessibility service or
    connecting the daemon to local ADB. Never touch the user's `local.tvhelper` app.
 3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:
    "open YouTube and search for lofi" from Claude Code, through the daemon alone. `apps/host` is postponed (A20).
