@@ -14,6 +14,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 11+ (targetSdk 30+) hides other packages. The daemon needs every one, not just those a <queries>
+         intent matches: tv_list_apps/tv_launch, link handlers, the label of whatever app is in front, and the
+         activity check behind epochs. A normal permission, granted at install; the APK is sideloaded. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

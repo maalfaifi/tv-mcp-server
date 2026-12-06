@@ -50,4 +50,9 @@ final class ManifestTest {
         T.check(p.contains("android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"), "FOREGROUND_SERVICE_CONNECTED_DEVICE");
         T.check(p.contains("android.permission.CHANGE_NETWORK_STATE"), "a connectedDevice prerequisite");
     }
+
+    /** Android 11+ hides other packages: tv_list_apps, tv_launch, links and app labels need them all. */
+    public void testSeesAllPackages() throws Exception {
+        T.check(permissions(manifest()).contains("android.permission.QUERY_ALL_PACKAGES"), "QUERY_ALL_PACKAGES");
+    }
 }
