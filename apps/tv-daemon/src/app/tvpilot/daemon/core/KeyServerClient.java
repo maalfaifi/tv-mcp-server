@@ -102,19 +102,19 @@ public final class KeyServerClient implements KeyTool.Sender {
     private LocalAdb.Pipe server() throws IOException {
         if (pipe != null && !pipe.isClosed()) return pipe;
         pipe = null;
-        if (apkPath == null || System.currentTimeMillis() < noServerUntilMs) return null;
+        if (apkPath == null || nowMs() < noServerUntilMs) return null;
         LocalAdb.Pipe p;
         try {
             p = adb.open(service(apkPath), START_TIMEOUT_MS); // NotConnected propagates
         } catch (AdbException e) {
-            noServerUntilMs = System.currentTimeMillis() + RETRY_START_MS;
+            noServerUntilMs = nowMs() + RETRY_START_MS;
             return null;
         }
         try {
             // Vendor builds print debug lines first (this TV: "Init wrapper sys mutex ..."): skip to "ready".
-            long deadline = System.currentTimeMillis() + START_TIMEOUT_MS;
+            long deadline = nowMs() + START_TIMEOUT_MS;
             while (true) {
-                long left = deadline - System.currentTimeMillis();
+                long left = deadline - nowMs();
                 String l = left > 0 ? line(p, left) : null;
                 if (l == null || l.startsWith("error")) break;
                 if ("ready".equals(l)) {
@@ -127,7 +127,7 @@ public final class KeyServerClient implements KeyTool.Sender {
         }
         p.close();
         pending.setLength(0);
-        noServerUntilMs = System.currentTimeMillis() + RETRY_START_MS;
+        noServerUntilMs = nowMs() + RETRY_START_MS;
         return null;
     }
 
@@ -137,9 +137,14 @@ public final class KeyServerClient implements KeyTool.Sender {
         pending.setLength(0);
     }
 
+    /** Monotonic milliseconds for deadlines and back-offs (wall-clock changes must not stretch or skip them). */
+    private static long nowMs() {
+        return System.nanoTime() / 1_000_000;
+    }
+
     /** Next line without its newline, or null at the end of the stream. */
     private String line(LocalAdb.Pipe p, long timeoutMs) throws IOException {
-        long deadline = System.currentTimeMillis() + timeoutMs;
+        long deadline = nowMs() + timeoutMs;
         byte[] buf = new byte[256];
         while (true) {
             int nl = pending.indexOf("\n");
@@ -148,7 +153,7 @@ public final class KeyServerClient implements KeyTool.Sender {
                 pending.delete(0, nl + 1);
                 return l;
             }
-            long left = deadline - System.currentTimeMillis();
+            long left = deadline - nowMs();
             if (left <= 0) throw new AdbException("timed out", true, true);
             int n = p.read(buf, 0, buf.length, left);
             if (n < 0) return null;

@@ -66,7 +66,8 @@ public final class LocalAdbLink implements LocalAdb {
     }
 
     public LocalAdbLink(AdbKeyStore keys, String keyName, Log log) {
-        this(HOST, PORT, keys, keyName, log, System::currentTimeMillis);
+        // Monotonic: back-offs and probe intervals must not jump when the TV sets its clock (NTP after boot).
+        this(HOST, PORT, keys, keyName, log, () -> System.nanoTime() / 1_000_000);
     }
 
     @Override
