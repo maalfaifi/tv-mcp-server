@@ -51,6 +51,8 @@ public final class TvState {
             + "Accessibility > TVPilot. Then call tv_info to check.";
 
     public final Device device;
+    /** The daemon's own ADB link (keys, screenshots), or null in builds without one. */
+    public final LocalAdb adb;
     public final RefRegistry registry = new RefRegistry();
     private final AtomicBoolean busy = new AtomicBoolean();
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
@@ -58,7 +60,49 @@ public final class TvState {
     public boolean keys;
 
     public TvState(Device device) {
+        this(device, null);
+    }
+
+    public TvState(Device device, LocalAdb adb) {
         this.device = device;
+        this.adb = adb;
+    }
+
+    /** The local ADB status, or unavailable when this build has no link. Never blocks. */
+    public LocalAdb.Status adbStatus() {
+        return adb == null ? new LocalAdb.Status(LocalAdb.UNAVAILABLE, "this daemon build has no local ADB link")
+                : adb.status();
+    }
+
+    /** permission-missing for the local ADB link, telling the model what the user has to do. Nothing was sent. */
+    public static ToolResult localAdbMissing(LocalAdb.Status st) {
+        String msg;
+        boolean retryable = false;
+        switch (st.state) {
+            case LocalAdb.WAITING_FOR_USER:
+                msg = "The TV is showing an \"Allow USB debugging?\" prompt for the TVPilot daemon. Ask the user to "
+                        + "accept it on the TV with the remote, ticking \"Always allow from this computer\". Then call "
+                        + "tv_info until local_adb is true and retry. Nothing was sent.";
+                break;
+            case LocalAdb.CONNECTING:
+                msg = "The daemon is still connecting to the TV's own ADB. Wait a few seconds and retry. Nothing was sent.";
+                retryable = true;
+                break;
+            case LocalAdb.UNAUTHORIZED:
+                msg = "The TV did not allow the TVPilot daemon's debugging key (the prompt was denied or dismissed). "
+                        + "Ask the user whether to try again: a minute later, tv_info shows the prompt once more, and "
+                        + "they must accept it on the TV with the remote. Nothing was sent.";
+                break;
+            default:
+                msg = "The daemon cannot use the TV's own ADB (" + InfoTool.clip(st.reason, 120) + "). Ask the user to "
+                        + "check that network debugging is on in the TV's Developer options, then call tv_info. "
+                        + "Nothing was sent.";
+        }
+        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, msg, retryable, false);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
+        error.put("details", Json.obj("permission", "local_adb"));
+        return r;
     }
 
     public static ToolResult permissionMissing() {

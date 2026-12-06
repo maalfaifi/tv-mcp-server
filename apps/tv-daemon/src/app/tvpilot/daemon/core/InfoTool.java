@@ -35,6 +35,11 @@ public final class InfoTool implements Tool {
         if (!arguments.isEmpty()) return ToolResult.error(ErrorCode.BAD_ARGS, "tv_info takes no arguments; call it with {}.");
         DeviceInfo d = device.get();
         d.accessibility = tv.device.accessibility();
+        // tv_info is where a session starts and where the model checks after permission-missing: connect lazily
+        // here (rate-limited by the link; never re-asks while the TV's prompt is up).
+        if (tv.adb != null) tv.adb.connectInBackground();
+        LocalAdb.Status adb = tv.adbStatus();
+        d.localAdb = adb.connected();
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
@@ -85,12 +90,12 @@ public final class InfoTool implements Tool {
                         "screenshot_max_side", SCREENSHOT_MAX_SIDE),
                 "epoch", epoch,
                 "app", app);
-        return ToolResult.ok(text(d, now), structured);
+        return ToolResult.ok(text(d, now, adb), structured);
     }
 
     /** Daemon-authored only: the user-set device name (untrusted) is deliberately left out. */
     @SuppressWarnings("unchecked")
-    private String text(DeviceInfo d, Snapshot now) {
+    private String text(DeviceInfo d, Snapshot now, LocalAdb.Status adb) {
         StringBuilder sb = new StringBuilder();
         sb.append("TVPilot daemon ").append(d.daemonVersion).append(", contract ").append(bundle.contractVersion)
                 .append(". ").append(d.manufacturer).append(' ').append(d.model).append(", Android ")
@@ -102,6 +107,7 @@ public final class InfoTool implements Tool {
                 .append(", media_session ").append(yes(d.mediaSession))
                 .append(", screenshot ").append(yes(d.screenshot))
                 .append(", events no.\n");
+        if (tv.adb != null) sb.append(adbLine(adb)).append('\n');
         sb.append("Tools that work in this daemon build: ")
                 .append(String.join(", ", registry.implementedNames()))
                 .append(". Every other tool returns action-unsupported until the daemon on the TV is updated.\n");
@@ -113,6 +119,25 @@ public final class InfoTool implements Tool {
                     + "on the TV (Settings > Device Preferences > Accessibility > TVPilot).");
         }
         return sb.toString();
+    }
+
+    /** Daemon-authored: the link state and what the user has to do about it. */
+    static String adbLine(LocalAdb.Status adb) {
+        String line = "Local ADB (keys, screenshots): " + adb.state;
+        switch (adb.state) {
+            case LocalAdb.CONNECTED:
+                return line + ".";
+            case LocalAdb.WAITING_FOR_USER:
+                return line + ": the TV shows \"Allow USB debugging?\" for the TVPilot daemon. Ask the user to accept "
+                        + "it with the remote, ticking \"Always allow from this computer\", then call tv_info again.";
+            case LocalAdb.CONNECTING:
+                return line + ": call tv_info again in a few seconds.";
+            case LocalAdb.UNAUTHORIZED:
+                return line + ": the TV did not allow the daemon's key (prompt denied or dismissed). A later tv_info "
+                        + "call shows the prompt again.";
+            default:
+                return line + " (" + clip(adb.reason, 120) + ").";
+        }
     }
 
     private static String yes(boolean b) {

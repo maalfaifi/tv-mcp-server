@@ -33,6 +33,8 @@ final class FakeTv implements Device {
     }
 
     boolean accessibility = true;
+    /** The daemon's local ADB link on this fake TV. */
+    final FakeLocalAdb adb = new FakeLocalAdb();
     long now = 1_000_000;
     long lastChange = now;
     final Deque<String> stack = new ArrayDeque<>();

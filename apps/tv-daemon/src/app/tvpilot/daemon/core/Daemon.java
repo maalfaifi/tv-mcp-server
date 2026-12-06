@@ -7,7 +7,12 @@ public final class Daemon {
     private Daemon() {}
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
-        TvState tv = new TvState(device);
+        return tools(bundle, info, device, null);
+    }
+
+    /** adb: the daemon's local ADB link, or null for a build without key injection and screenshots. */
+    public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, LocalAdb adb) {
+        TvState tv = new TvState(device, adb);
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("tv_guide", new GuideTool(bundle));
         registry.implement("tv_info", new InfoTool(bundle, registry, info, tv));
@@ -22,6 +27,11 @@ public final class Daemon {
     }
 
     public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device, Log log) {
-        return new McpServer(bundle, daemonVersion, tools(bundle, info, device), log);
+        return mcpServer(bundle, daemonVersion, info, device, null, log);
+    }
+
+    public static McpServer mcpServer(Bundle bundle, String daemonVersion, Supplier<DeviceInfo> info, Device device,
+            LocalAdb adb, Log log) {
+        return new McpServer(bundle, daemonVersion, tools(bundle, info, device, adb), log);
     }
 }

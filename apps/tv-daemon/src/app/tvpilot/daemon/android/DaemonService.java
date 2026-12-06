@@ -22,7 +22,11 @@ import app.tvpilot.daemon.core.HttpServer;
 import app.tvpilot.daemon.core.Log;
 import app.tvpilot.daemon.core.McpHttpHandler;
 import app.tvpilot.daemon.core.McpServer;
+import app.tvpilot.daemon.core.LocalAdb;
 import app.tvpilot.daemon.core.Secrets;
+import app.tvpilot.daemon.core.adb.AdbKeyStore;
+import app.tvpilot.daemon.core.adb.AdbKeys;
+import app.tvpilot.daemon.core.adb.LocalAdbLink;
 
 /**
  * Foreground service hosting the MCP server on 0.0.0.0:{@link #PORT}. Started by the launcher activity and on
@@ -46,6 +50,8 @@ public final class DaemonService extends Service {
     }
 
     private static volatile Status status = new Status(false, null);
+    /** The daemon's ADB link to this TV's adbd; created with the server, connected lazily by the tools. */
+    private static volatile LocalAdbLink localAdb;
 
     private final Log log = new AndroidLog();
     private HttpServer server;
@@ -61,6 +67,12 @@ public final class DaemonService extends Service {
 
     static Status status() {
         return status;
+    }
+
+    /** The local ADB link's state for the status screen, or null when the server is not running. */
+    static LocalAdb.Status localAdbStatus() {
+        LocalAdbLink l = localAdb;
+        return l == null ? null : l.status();
     }
 
     @Override
@@ -82,6 +94,9 @@ public final class DaemonService extends Service {
             destroyed = true;
             if (server != null) server.stop();
             server = null;
+            LocalAdbLink l = localAdb;
+            localAdb = null;
+            if (l != null) l.close();
         }
         status = new Status(false, null);
         super.onDestroy();
@@ -100,12 +115,15 @@ public final class DaemonService extends Service {
             BearerAuth auth = new BearerAuth(() -> token);
             final String version = versionName();
             final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
-            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), log);
+            // The key lives in private storage (files/adb) and is created on the first connect, not here.
+            LocalAdbLink adb = new LocalAdbLink(new AdbKeyStore(getFilesDir()), AdbKeys.keyName(android.os.Build.MODEL), log);
+            McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), adb, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);
             s.start();
             server = s;
+            localAdb = adb;
             status = new Status(true, null);
         } catch (Exception e) {
             log.warn("daemon failed to start", e);

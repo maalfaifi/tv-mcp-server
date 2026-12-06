@@ -17,6 +17,7 @@ import android.widget.TextView;
 import java.io.IOException;
 
 import app.tvpilot.daemon.core.Pairing;
+import app.tvpilot.daemon.core.LocalAdb;
 import app.tvpilot.daemon.core.Secrets;
 
 /**
@@ -117,7 +118,9 @@ public final class MainActivity extends Activity {
             token = "(cannot read the token: " + e.getMessage() + ")";
         }
         String state = s.running ? "Running" : s.error != null ? "Failed: " + s.error : "Stopped";
-        statusView.setText("Status: " + state + (ip == null ? "  (no network)" : ""));
+        LocalAdb.Status adb = DaemonService.localAdbStatus();
+        statusView.setText("Status: " + state + (ip == null ? "  (no network)" : "")
+                + (adb == null ? "" : "\nLocal ADB (keys, screenshots): " + adb.state));
         urlView.setText(Pairing.url(host, DaemonService.PORT));
         tokenView.setText(token);
         commandView.setText(Pairing.claudeCommand(host, DaemonService.PORT, token));

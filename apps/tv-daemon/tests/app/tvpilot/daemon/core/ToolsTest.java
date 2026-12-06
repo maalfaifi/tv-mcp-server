@@ -49,7 +49,7 @@ public class ToolsTest {
         Map<String, Object> sc = map(r.get("structuredContent"));
         T.eq("0.1.0", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
-        T.eq("{\"accessibility\":true,\"local_adb\":false,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
+        T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
                 Json.write(sc.get("capabilities")));
         T.eq("com.google.android.tvlauncher", map(sc.get("app")).get("package"));
         T.eq(".MainActivity", map(sc.get("app")).get("activity"));
@@ -59,6 +59,32 @@ public class ToolsTest {
         T.contains(t, "Tools that work in this daemon build: " + WORKING + ".");
         T.contains(t, "Foreground app: com.google.android.tvlauncher/.MainActivity (epoch 1, tree good).");
         T.check(!t.contains("Living Room TV"), "the user-set (untrusted) device name stays out of the text");
+        T.contains(t, "Local ADB (keys, screenshots): connected.");
+    }
+
+    public void testInfoConnectsLocalAdbLazilyAndSaysWhatTheUserMustDo() throws Exception {
+        FakeTv tv = new FakeTv();
+        McpServer server = RealContract.server(tv);
+        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
+        Map<String, Object> r = map(server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":"
+                + "{\"name\":\"tv_info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
+        T.eq(1, tv.adb.connectCalls);
+        T.eq(false, map(map(r.get("structuredContent")).get("capabilities")).get("local_adb"));
+        T.contains(text(r), "Local ADB (keys, screenshots): waiting-for-user: the TV shows \"Allow USB debugging?\"");
+    }
+
+    public void testLocalAdbMissingMessages() {
+        for (String state : new String[] {LocalAdb.WAITING_FOR_USER, LocalAdb.CONNECTING, LocalAdb.UNAUTHORIZED,
+                LocalAdb.UNAVAILABLE}) {
+            ToolResult r = TvState.localAdbMissing(new LocalAdb.Status(state, "nothing listens on the TV's ADB port"));
+            Map<String, Object> e = map(r.structured.get("error"));
+            T.eq("permission-missing", e.get("code"));
+            T.eq(false, e.get("committed"));
+            T.eq(LocalAdb.CONNECTING.equals(state), e.get("retryable"));
+            T.eq("{\"permission\":\"local_adb\"}", Json.write(e.get("details")));
+            T.contains((String) e.get("message"), "Nothing was sent.");
+        }
+        T.contains(TvState.localAdbMissing(new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "")).text, "Always allow");
     }
 
     public void testInfoWithAccessibilityOff() throws Exception {
