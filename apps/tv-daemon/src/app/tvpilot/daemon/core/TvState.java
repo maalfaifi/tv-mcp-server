@@ -35,6 +35,7 @@ public final class TvState {
     }
 
     static final long POLL_MS = 50;
+    static final long TOP_CHECK_MS = 300;
     static final String ACCESSIBILITY_OFF = "The TVPilot accessibility service is off, so the daemon cannot read "
             + "the screen or act. Tell the user to enable it on the TV: Settings > Device Preferences > "
             + "Accessibility > TVPilot. Then call tv_info to check.";
@@ -86,12 +87,17 @@ public final class TvState {
         long deadline = startedAt + s.maxMs;
         boolean arrived = s.untilPackage == null;
         long arrivedAt = startedAt;
+        long lastTopCheck = startedAt; // first window check after TOP_CHECK_MS: give the action time to start
         while (true) {
             long now = device.uptimeMs();
-            if (!arrived && s.untilPackage.equals(device.foregroundPackage())) {
+            if (!arrived && (s.untilPackage.equals(device.foregroundPackage())
+                    || (now - lastTopCheck >= TOP_CHECK_MS && onTop(s.untilPackage)))) {
+                // Events name the new activity; the window check covers screens that send none (HOME on the
+                // home screen, or right after the service reconnected).
                 arrived = true;
                 arrivedAt = now;
             }
+            if (!arrived && now - lastTopCheck >= TOP_CHECK_MS) lastTopCheck = now;
             if (arrived) {
                 long quietSince = Math.max(device.lastChangeMs(), arrivedAt);
                 if (now - quietSince >= s.quietMs) {

@@ -147,6 +147,16 @@ public class DeviceToolsTest {
         T.eq(true, map(sc(call("tv_home", "{}")).get("change")).get("settled"));
     }
 
+    public void testHomeOnHomeWithoutActivityEventsSettlesQuickly() {
+        UiScreen launcher = FakeTv.load("launcher");
+        launcher.eventPackage = null; // just reconnected: no window-state event seen yet
+        launcher.eventActivity = null;
+        tv.cache.put("launcher", launcher);
+        Map<String, Object> c = map(sc(call("tv_home", "{}")).get("change"));
+        T.eq(true, c.get("settled"));
+        T.check(((Number) c.get("elapsed_ms")).longValue() < 1500, "found by the window check: " + c.get("elapsed_ms"));
+    }
+
     public void testOpenYouTubeSearchLink() {
         Map<String, Object> r = call("tv_open_link",
                 "{\"uri\":\"https://www.youtube.com/results?search_query=lofi\"}");
