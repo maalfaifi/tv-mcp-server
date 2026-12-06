@@ -29,6 +29,10 @@ Order of work: protocol, then the daemon, then **connect Claude Code and run the
 "build apps/host" as the step after the daemon). The phone (claude.ai through a tunnel) is a later, separate step.
 Decisions A20-A23 below record the changes; A10 and A17 are superseded.
 
+**Status (2026-12-07):** the daemon is complete (all 16 tools, `apps/tv-daemon/README.md`). The exit test passed
+on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live suite run 1 passed 8 of 10
+(`docs/live-task-suite.md`). `apps/host` stays postponed.
+
 ## Decisions
 
 | # | Decision | Notes |
@@ -40,7 +44,7 @@ Decisions A20-A23 below record the changes; A10 and A17 are superseded.
 | A5 | **The TV daemon is the product's core protocol: an MCP server on the TV.** It exposes `tv_*` tools over MCP Streamable HTTP on the LAN and is found via mDNS. Any MCP client can drive the TV. | No existing Android TV control protocol fits. |
 | A6 | **The daemon executes every tool itself, including D-pad keys** (via its own local ADB on `localhost:5555` on this TV, plus AccessibilityService for tree, focus, click and text, and an IME for Arabic). The host needs no adb. | Design for this from day one. |
 | A7 | **Build the daemon first.** No Mac-side ADB stand-in. The Python prototype is **frozen** as a working reference and test bed. | |
-| A8 | **Restructure into the monorepo before daemon work starts**, to have solid ground. | Next step. |
+| A8 | **Restructure into the monorepo before daemon work starts**, to have solid ground. | Done. |
 | A9 | **Tool level: semantic tools plus raw keys**, a small closed set in Open-AutoGLM's style. The daemon does focus navigation on the device. | See the tool list below. |
 | A10 | ~~Safety policy lives only in the agent host.~~ **Superseded by A21.** | With no host of our own in milestone 1, nothing else would enforce it. |
 | A11 | **App plugins are Python code** (prompt section, shortcut tools, screen classifiers, risk detectors, quirks). | Accepted: they'll need porting with the core (A3). |
@@ -76,15 +80,25 @@ adapted to a D-pad TV. Element refs replace tap coordinates.
 | `tv_wait_for(condition, timeout_s)` | `settled`, `playing`, `app:<pkg>`, `text:<s>` |
 | `tv_screenshot(max_side?)` | Image, or `capture-blocked` / `black` |
 
+The final contract is [`protocol/`](../protocol/README.md) (contract 0.1.0); it differs in details, e.g.
+`tv_wait_for` takes `condition` + `value` (plus `text_gone`, `paused`, `ime_shown`, `ime_hidden`), and `tv_type`
+tries accessibility set-text before the IME.
+
 Every action result carries a change summary. Also `tv_guide()` (A23), and an optional `confirmed` input on
 commit-capable tools (A21). The host-only tools (`ask_user`, `finish`, `say`) belong to the agent, not the
 daemon; in milestone 1, Claude Code provides them.
 
 ## Still open
 
-- Exact MCP transport details: auth/pairing token (even with A10, the daemon needs to know who is paired),
-  mDNS service name, how events (app changed, physical remote key) are pushed (MCP notifications).
-- Verify on this TV: the daemon reaching its own adbd on `localhost:5555`, and whether YouTube/Prime expose a
-  richer tree once an AccessibilityService is enabled. Both need a TV settings change: ask first.
+- How events (app changed, physical remote key) are pushed: planned as contract 0.2 (protocol/README.md
+  section 11), not built.
 - Remaining draft questions not covered: languages and dialects, voice, TV overlay, unattended tasks, log
   retention.
+
+Resolved:
+- Auth/pairing token: a bearer token shown on the TV, **New token** to replace it (protocol/README.md section 5).
+- mDNS service name: `_tvpilot._tcp` (protocol/README.md section 4; `android/Discovery`).
+- The daemon reaching its own adbd on `127.0.0.1:5555`: verified on the TV, owner allowed the key on 2026-12-06
+  (stage 3a, apps/tv-daemon/README.md "Local ADB and the one-time prompt").
+- YouTube/Prime with an AccessibilityService enabled: no richer tree (docs/app-perception-audit.md, 2026-12-06
+  section).
