@@ -304,8 +304,63 @@ public final class SnapshotBuilder {
             if (e.detail != null) searchable.add(e.detail.toLowerCase(Locale.ROOT));
         }
         for (Txt t : txts) searchable.add(t.text.toLowerCase(Locale.ROOT));
-        return new Snapshot(json, snapshotId, epoch.id, pkg, activity, focusJson, refs, labels, roles, windowsById,
-                imeVisible, searchable, (String) perception.get("tree"));
+        Snapshot snap = new Snapshot(json, snapshotId, epoch.id, pkg, activity, focusJson, refs, labels, roles,
+                windowsById, imeVisible, searchable, (String) perception.get("tree"));
+        facts(snap, reading, rowsInOrder, rowIndex, focus, fg);
+        return snap;
+    }
+
+    /** The untruncated per-element facts tools need beyond the JSON (navigation, the safety floor). */
+    private void facts(Snapshot snap, List<El> reading, List<Row> rowsInOrder, Map<Row, Integer> rowIndex, El focus,
+            UiScreen.Window fg) {
+        for (El e : reading) {
+            if (e.ime) continue;
+            UiNode n = e.node;
+            Snapshot.Item it = new Snapshot.Item();
+            it.ref = e.ref;
+            it.role = e.role;
+            it.label = e.label;
+            it.detail = e.detail;
+            it.bounds = n.bounds.clone();
+            if (e.container != null) {
+                it.rowKey = e.container.key;
+                it.rowTitle = e.container.title == null ? null : clip(e.container.title, LABEL_MAX);
+                it.rowOrientation = e.container.orientation;
+            }
+            it.windowId = e.win.w.id;
+            it.windowType = e.win.type;
+            it.windowPackage = e.win.w.packageName;
+            it.windowTitle = e.win.w.title == null ? null : clip(norm(e.win.w.title), LABEL_MAX);
+            it.nodeId = n.id;
+            it.className = n.shortClass();
+            it.focusable = n.focusable;
+            it.clickable = n.clickable;
+            it.checkable = n.checkable;
+            it.enabled = n.enabled;
+            it.editable = n.editable;
+            it.sensitive = n.editable && n.isSensitive();
+            String hint = norm(n.hint);
+            it.hint = hint == null || hint.isEmpty() ? null : clip(hint, LABEL_MAX);
+            it.actions = n.actions;
+            snap.items.put(it.ref, it);
+        }
+        for (Row r : rowsInOrder) {
+            Snapshot.RowInfo ri = new Snapshot.RowInfo();
+            ri.key = r.key;
+            ri.orientation = r.orientation;
+            ri.title = r.title == null ? null : clip(r.title, LABEL_MAX);
+            Integer idx = rowIndex.get(r);
+            ri.index = idx == null ? -1 : idx;
+            for (El e : r.els) if (!e.ime) ri.refs.add(e.ref);
+            if (!ri.refs.isEmpty()) snap.rows.add(ri);
+        }
+        snap.focusRef = focus == null || focus.ime ? 0 : focus.ref;
+        for (Txt t : txts) {
+            if ("ime".equals(t.win.type)) continue;
+            snap.texts.add(t.text);
+            if ("system_dialog".equals(t.win.type)) snap.dialogTexts.add(t.text);
+        }
+        snap.windowTitle = fg == null || fg.title == null ? null : clip(norm(fg.title), LABEL_MAX);
     }
 
     // ------------------------------------------------------------------------------------- windows

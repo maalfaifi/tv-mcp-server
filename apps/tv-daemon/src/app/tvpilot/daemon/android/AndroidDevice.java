@@ -8,6 +8,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.tvpilot.daemon.core.Device;
+import app.tvpilot.daemon.core.UiNode;
 import app.tvpilot.daemon.core.UiScreen;
 
 /**
@@ -132,6 +135,27 @@ final class AndroidDevice implements Device {
         if (s == null) return false;
         return s.performGlobalAction("home".equals(which) ? AccessibilityService.GLOBAL_ACTION_HOME
                 : AccessibilityService.GLOBAL_ACTION_BACK);
+    }
+
+    @Override
+    public boolean nodeAction(int windowId, String nodeId, int action) {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        if (s == null) return false;
+        List<AccessibilityWindowInfo> windows = s.getWindows();
+        AccessibilityNodeInfo root = null;
+        for (AccessibilityWindowInfo w : windows) {
+            if (root == null && w.getId() == windowId) root = w.getRoot();
+            w.recycle();
+        }
+        if (root == null) return false;
+        AccessibilityNodeInfo n = NodeCapture.find(root, nodeId);
+        if (n == null) return false;
+        try {
+            return n.performAction(action == UiNode.ACT_CLICK ? AccessibilityNodeInfo.ACTION_CLICK
+                    : AccessibilityNodeInfo.ACTION_FOCUS);
+        } finally {
+            n.recycle();
+        }
     }
 
     private static Intent view(String uri, String pkg) {

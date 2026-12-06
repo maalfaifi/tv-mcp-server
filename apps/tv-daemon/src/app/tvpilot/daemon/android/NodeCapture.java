@@ -144,6 +144,32 @@ final class NodeCapture {
         return u;
     }
 
+    /**
+     * The node under root (inclusive) whose source id is nodeId, or null. Takes ownership of root: every node
+     * except the returned one is recycled.
+     */
+    static AccessibilityNodeInfo find(AccessibilityNodeInfo root, String nodeId) {
+        java.util.ArrayDeque<AccessibilityNodeInfo> queue = new java.util.ArrayDeque<>();
+        queue.add(root);
+        int seen = 0;
+        AccessibilityNodeInfo found = null;
+        while (!queue.isEmpty()) {
+            AccessibilityNodeInfo n = queue.poll();
+            if (found == null && seen++ < MAX_NODES && nodeId.equals(sourceId(n))) {
+                found = n;
+                continue;
+            }
+            if (found == null && seen < MAX_NODES) {
+                for (int i = 0; i < n.getChildCount(); i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) queue.add(c);
+                }
+            }
+            n.recycle();
+        }
+        return found;
+    }
+
     private static int actions(AccessibilityNodeInfo n) {
         int a = 0;
         List<AccessibilityNodeInfo.AccessibilityAction> list = n.getActionList();

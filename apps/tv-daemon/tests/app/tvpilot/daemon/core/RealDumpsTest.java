@@ -49,6 +49,28 @@ public class RealDumpsTest {
         T.check(!Json.write(s.json).toLowerCase().contains("muzahm"), "fixture is redacted");
     }
 
+    public void testElementFactsForNavigationAndTheFloor() {
+        Snapshot s = build("launcher");
+        T.eq(2, s.focusRef);
+        Snapshot.Item home = s.focused();
+        T.eq("Home", home.label);
+        T.eq("tab", home.role);
+        Snapshot.Item yt = s.items.get(8);
+        T.eq("YouTube", yt.label);
+        T.eq("Favorite Apps", yt.rowTitle);
+        T.eq("horizontal", yt.rowOrientation);
+        T.eq(1, s.rowIndexOf(yt));
+        T.eq("com.google.android.tvlauncher", yt.windowPackage);
+        T.eq("app", yt.windowType);
+        T.check(yt.focusable && yt.enabled && !yt.checkable, "card flags");
+        T.check(!yt.nodeId.isEmpty(), "node id kept for accessibility actions");
+        T.eq(24, s.items.size());
+        T.eq(4, s.rows.size());
+        T.eq(java.util.Arrays.asList(8, 9, 10, 11, 12, 13, 14), s.rows.get(1).refs);
+        T.check(s.texts.size() >= 1, "texts kept");
+        T.eq(0, s.dialogTexts.size());
+    }
+
     public void testSettingsMainPage() {
         Snapshot s = build("settings");
         T.eq("good", s.tree);

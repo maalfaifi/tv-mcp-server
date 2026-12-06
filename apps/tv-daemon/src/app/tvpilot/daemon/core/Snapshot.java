@@ -29,6 +29,82 @@ public final class Snapshot {
     /** Every label and text on screen, lower-cased (UNTRUSTED), for tv_wait_for text conditions. */
     public final List<String> searchable;
     public final String tree;
+    /** Every element on screen (IME keys excluded) by ref, untruncated: what navigation and the floor need. */
+    public final Map<Integer, Item> items = new java.util.LinkedHashMap<>();
+    /** Rows in reading order, untruncated, IME keys excluded. */
+    public final List<RowInfo> rows = new java.util.ArrayList<>();
+    /** Ref of the focused element (even if truncated from the JSON), or 0 when nothing has focus. */
+    public int focusRef;
+    /** Texts of system dialog windows (UNTRUSTED). */
+    public final List<String> dialogTexts = new java.util.ArrayList<>();
+    /** Every non-element text on screen, not lower-cased (UNTRUSTED). */
+    public final List<String> texts = new java.util.ArrayList<>();
+    /** Title of the foreground app window, or null (UNTRUSTED). */
+    public String windowTitle;
+
+    /** One element's facts, before truncation. Screen-derived strings are UNTRUSTED. */
+    public static final class Item {
+        public int ref;
+        public String role;
+        public String label;
+        public String detail;
+        public int[] bounds;
+        /** Row key (unique within the snapshot), or null when the element is in no row. */
+        public String rowKey;
+        public String rowTitle;
+        public String rowOrientation;
+        public int windowId;
+        /** Contract window type: app, ime, system_dialog, system, overlay. */
+        public String windowType;
+        public String windowPackage;
+        public String windowTitle;
+        /** Device-side source node id, for accessibility actions. */
+        public String nodeId;
+        public String className;
+        public boolean focusable;
+        public boolean clickable;
+        public boolean checkable;
+        public boolean enabled;
+        public boolean editable;
+        public boolean sensitive;
+        public String hint;
+        /** UiNode.ACT_* bits. */
+        public int actions;
+
+        public int centerX() {
+            return (bounds[0] + bounds[2]) / 2;
+        }
+
+        public int centerY() {
+            return (bounds[1] + bounds[3]) / 2;
+        }
+
+        /** $defs/FocusRef for this element; row is the given JSON row index or null. */
+        public Map<String, Object> focusRef(Integer row) {
+            return Json.obj("ref", ref, "role", role, "label", label, "row", row);
+        }
+    }
+
+    /** One row: its key, orientation, title and element refs in row order. */
+    public static final class RowInfo {
+        public String key;
+        public String orientation;
+        public String title;
+        public final List<Integer> refs = new java.util.ArrayList<>();
+        /** JSON index in Snapshot.rows, or -1 when the row was cut. */
+        public int index = -1;
+    }
+
+    /** The row's JSON index of an element, or null. */
+    public Integer rowIndexOf(Item it) {
+        if (it == null || it.rowKey == null) return null;
+        for (RowInfo r : rows) if (r.key.equals(it.rowKey)) return r.index >= 0 ? r.index : null;
+        return null;
+    }
+
+    public Item focused() {
+        return focusRef == 0 ? null : items.get(focusRef);
+    }
 
     Snapshot(Map<String, Object> json, long id, long epochId, String packageName, String activity,
             Map<String, Object> focus, Set<Integer> refs, Map<Integer, String> labels, Map<Integer, String> roles,
