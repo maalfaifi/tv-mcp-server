@@ -14,7 +14,7 @@ this directory must interoperate.
 | `bundle.py` | Produces the self-contained `tools/list` array the daemon serves |
 | `tests/test_contract.py` | Offline contract checks (stdlib only, Python 3.9+) |
 
-Background: [`docs/architecture-decisions.md`](../docs/architecture-decisions.md) (A5, A6, A9, A10 decide the
+Background: [`docs/architecture-decisions.md`](../docs/architecture-decisions.md) (A5, A6, A9 decide the
 shape) and [`docs/architecture-draft.md`](../docs/architecture-draft.md) sections 4-6. Where this file and the
 draft differ, this file wins for the wire contract.
 
@@ -22,11 +22,15 @@ draft differ, this file wins for the wire contract.
 
 - **Daemon** (MCP server): executes every `tv_*` tool on the TV. Tree, focus, click and text come from its
   AccessibilityService; keys from its own local ADB connection (`localhost:5555`); Unicode text from its IME;
-  playback from MediaSession. It enforces **no** safety policy (decision A10): it does what it is told.
-- **Host** (MCP client): runs the agent loop and the LLM, and owns **all** policy: purchase and settings gates,
-  kids rules, deep-link allow-lists, refusing to type into password fields, approvals, audit log.
-- **Host-only tools** (`ask_user`, `say`, `finish`) are not part of this contract. Neither are app plugins'
-  shortcut tools (decision A11): they are host code composed from `tv_*` calls.
+  playback from MediaSession. It also enforces a **safety floor** (section 9): a small, non-negotiable minimum,
+  because any MCP client may drive it with no policy of its own.
+- **Client / agent**: any MCP client. In milestone 1 that is **Claude Code itself**, connected straight to the
+  daemon: there is no TVPilot host and no TVPilot prompt, so everything the model knows comes from the server
+  `instructions`, tool descriptions and results. Claude Code's own per-tool-call approval prompt is a
+  second safety layer on top of the floor. A later TVPilot host may add richer policy (kids rules, deep-link
+  allow-lists, audit log) on top; it can never relax the floor.
+- **Not in this contract:** `ask_user`, `say`, `finish` (Claude Code provides those behaviours; a later host
+  would implement them itself) and app plugins' shortcut tools (host code composed from `tv_*` calls).
 
 ## 2. Versioning
 
@@ -72,8 +76,8 @@ draft differ, this file wins for the wire contract.
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools in one page (no `nextCursor`), exactly the output of `bundle.py` |
-  | `tools/call` | Section 9. Unknown tool name → JSON-RPC error `-32602`. Everything else, including bad arguments, is a tool result |
-  | `notifications/cancelled` | Cancel the named in-flight request if it has not committed (section 9.3); HTTP 202 |
+  | `tools/call` | Section 10. Unknown tool name → JSON-RPC error `-32602`. Everything else, including bad arguments, is a tool result |
+  | `notifications/cancelled` | Cancel the named in-flight request if it has not committed (section 10.3); HTTP 202 |
 
   Unknown methods → JSON-RPC error `-32601`. Malformed JSON → `-32700`.
 - **Timeouts:** every tool finishes within 15 s, except `tv_wait_for` (its `timeout_s` + 2 s). Clients SHOULD
@@ -106,8 +110,15 @@ The daemon registers `_tvpilot._tcp` (Android `NsdManager`). Instance name = the
 - The user can regenerate the token on the TV, which invalidates all hosts.
 - The MCP OAuth flow is not implemented; `/.well-known/*` → 404.
 - **Known weaknesses, to fix before the product ships:** plain HTTP (token sniffable on the LAN), no per-host
-  tokens, no pairing code exchange, no TLS pinning. Decision A10's accepted risk applies: anyone with the token
-  can drive the TV with no policy.
+  tokens, no pairing code exchange, no TLS pinning. Anyone with the token can drive the TV, limited only by the
+  safety floor.
+
+Registering the daemon with Claude Code (milestone 1) is one line; keep the token in an environment variable or
+Claude's own config, never in the repo:
+
+```
+claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"
+```
 
 ## 6. The snapshot model
 
@@ -162,7 +173,7 @@ A snapshot (`$defs/Snapshot`) is what the TV shows now, built from the accessibi
 Editable elements have role `text_field` and a `field` object. Password and PIN fields (`isPassword`,
 `numberPassword`, 4-6 digit PIN pads) have `sensitive: true` and their `value` is **always exactly `"••••"`**
 when non-empty (`""` when empty), whatever the real length. The real value never leaves the TV, is never logged,
-and is never echoed in any result. Typed text is never echoed in `change.action` either.
+and is never echoed in any result. `tv_type` refuses these fields (section 9.1). Typed text is never echoed in `change.action` either.
 
 ### 6.5 Playback
 
@@ -263,16 +274,65 @@ Settle policy (daemon-internal, informative): after an arrow key wait until no w
 for 120 ms (max 800 ms); after select/CENTER 300 ms quiet (max 3 s, plus window/app events); after launch or
 deep link until the target package is in front, then 500 ms quiet (max 8 s); after typing 150 ms quiet (max 1 s).
 
-## 9. Errors, commit points, concurrency
+## 9. Safety floor (enforced by the daemon)
 
-### 9.1 Error results
+The daemon is reachable by any MCP client, and in milestone 1 the agent is a general-purpose model with no TVPilot
+policy around it, so the daemon enforces a minimum itself. **This is a floor, not a policy engine**: keyword
+classification will miss things and flag harmless things. Claude Code's per-tool-call approval prompt is the
+second layer; a future host may add more, never less.
+
+### 9.1 Always refused
+
+- **Typing into password and PIN fields** (`field.sensitive`): `tv_type` fails with `policy-blocked`, whatever
+  `confirmed` says. The user types secrets with the remote. (The daemon never reveals their values either:
+  section 6.4.)
+- **POWER and SLEEP** are not in the `Key` enum, so `tv_key` rejects them with `bad-args`. Sleeping kills the
+  TV's Wi-Fi and the daemon's own ADB link (this TV then answers "No route to host"), the agent cannot wake it
+  over the LAN, and powering off is the user's call. There is no other tool that sleeps, reboots or powers off.
+
+### 9.2 Needs confirmation
+
+Before a **commit action** the daemon classifies what would be activated. Commit actions: `tv_select`, `tv_key`
+with `CENTER`, `tv_type` with `submit: true`, `tv_open_link`. (`tv_launch`, arrows, `BACK`, `HOME`, media and
+volume keys are never flagged.)
+
+| Category | Flagged when the target or its context matches (English and Arabic, case-insensitive) |
+|---|---|
+| `purchase` | buy, rent, purchase, pay, order, checkout, a price (`$3.99`, `٣٫٩٩ ر.س`, `SAR 15`); شراء، اشتر، استئجار، ادفع، دفع، طلب |
+| `subscription` | subscribe, subscription, free trial, start trial, upgrade, join, membership, plan; اشترك، اشتراك، تجربة مجانية، ترقية، عضوية |
+| `sign_in_out` | sign in, sign out, log in, log out, sign up, register, remove account; تسجيل الدخول، تسجيل الخروج، إنشاء حساب |
+| `account_switch` | switch account/profile, add account/profile, manage profiles, "Who's watching?", any element on a profile or account picker; تبديل الحساب، الملف الشخصي، من يشاهد |
+| `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged |
+
+Context = the target's label and detail, its row title, the focused field's hint (for `submit`), any
+`system_dialog` text, and the window title. For `tv_open_link`, the URI and the package that would handle it.
+
+Flow:
+1. The daemon returns `needs-confirmation` (`committed: false`, `retryable: false`) with
+   `details.confirmation`: category, the daemon-authored `action`, a human-readable `summary` of exactly what
+   would be pressed and why (`Would press "Rent HD $3.99" in Prime Video: looks like a purchase`), the
+   matched words, the target, epoch, package and `expires_in_s` (120).
+2. The agent shows the summary to the user and asks. It MUST NOT set `confirmed` without the user's explicit yes
+   to that specific action; a confirmation never carries over to another action.
+3. On yes, the agent repeats the **same call** with `confirmed: true`. The daemon accepts it only if it issued a
+   matching `needs-confirmation` (same tool, same target identity, same link) within `expires_in_s`, and
+   re-checks that the screen still matches: same epoch, target still present with the same label, same focused
+   element for `tv_key`. Any mismatch → `target-stale`; no pending confirmation → `needs-confirmation` again.
+4. One confirmation covers one activation: `tv_key` `CENTER` with `confirmed: true` requires `times: 1`.
+
+`confirmed: true` on an action that is not flagged is ignored. Classification runs before any side effect,
+so `tv_select` does not move focus before it asks.
+
+## 10. Errors, commit points, concurrency
+
+### 10.1 Error results
 
 Tool failures are **tool results**, not JSON-RPC errors: `isError: true`, `structuredContent` =
 `$defs/ErrorResult` = `{"error": {"code", "message", "retryable", "committed", "details"?}, "change"?}`, and
 `content[0]` is a text block with the message. Every tool's `outputSchema` is `oneOf` its success shape and
 `ErrorResult`.
 
-### 9.2 Codes (closed list; messages are open)
+### 10.2 Codes (closed list; messages are open)
 
 | Code | When | retryable | committed |
 |---|---|---|---|
@@ -289,6 +349,8 @@ Tool failures are **tool results**, not JSON-RPC errors: `isError: true`, `struc
 | `permission-missing` | Accessibility, IME, local ADB, notification listener or capture not granted; `details.permission` says which | no | no |
 | `device-busy` | Another action is running | yes | no |
 | `internal` | Daemon bug or Android exception | no | maybe |
+| `policy-blocked` | Safety floor refuses this outright (typing into a password/PIN field) | no | no |
+| `needs-confirmation` | Commit action looks like a purchase, subscription, sign-in/out, account switch or settings change; ask the user, retry with `confirmed: true` only on their yes (section 9.2) | no | no |
 
 Message guidance (the message is written for the model and says what to do next):
 - `target-stale`: "Element [15] is no longer on screen (the screen changed). Use refs from the latest snapshot."
@@ -297,15 +359,18 @@ Message guidance (the message is written for the model and says what to do next)
 - `action-unsupported` (opaque): "This app exposes no usable elements. Request a screenshot and use tv_key."
 - `permission-missing`: "The TVPilot accessibility service is off. Tell the user to enable it on the TV."
 - `device-busy`: "Another action is running. Wait for it, then retry."
+- `needs-confirmation`: "This looks like a purchase. Show the user the summary and ask. Only if they say yes,
+  call tv_select again with the same ref and confirmed: true."
+- `policy-blocked`: "TVPilot never types into password or PIN fields. Ask the user to enter it with the remote."
 
-### 9.3 Commit points and cancellation
+### 10.3 Commit points and cancellation
 
 `committed` is true once the daemon may have had any side effect: a key injected, an accessibility action
 performed, text committed, an intent started. Before that point `notifications/cancelled` aborts the call with
 `cancelled`. After it, cancellation is ignored and the real result is returned. The host MUST NOT blindly retry a
 committed call; it observes first. Reads never commit.
 
-### 9.4 Concurrency
+### 10.4 Concurrency
 
 - The daemon executes **one action at a time** (FIFO is not promised): a second action while one runs fails
   immediately with `device-busy`.
@@ -314,7 +379,7 @@ committed call; it observes first. Reads never commit.
 - Refs and epochs are per TV, shared by all clients. Two hosts driving one TV will see each other's effects as
   ref churn.
 
-## 10. Events (v0.2, optional, not required for 0.1)
+## 11. Events (v0.2, optional, not required for 0.1)
 
 A later version will push state changes so the host notices the user's own remote presses (user takeover) and
 can wait without polling. Planned shape: the daemon serves `GET /mcp` as an SSE stream (with `Mcp-Session-Id`
@@ -323,7 +388,7 @@ sessions) and sends JSON-RPC notifications `notifications/tvpilot/event` with
 `key_physical` (`key`, `action` down/up, from the user's remote), `window_opened` / `window_closed` (`Window`),
 `media_changed` (`Playback`). `tv_info.capabilities.events` advertises it. 0.1 clients MUST NOT depend on it.
 
-## 11. Tools
+## 12. Tools
 
 Definitions: [`tools/`](tools/). Descriptions are written for the model.
 
@@ -339,7 +404,7 @@ Definitions: [`tools/`](tools/). Descriptions are written for the model.
 substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`. They are structured
 (`condition` + `value`) rather than the `app:<pkg>` strings of the decisions file, so schemas can check them.
 
-## 12. Schema dialect
+## 13. Schema dialect
 
 Schemas are JSON Schema draft 2020-12, restricted to this keyword subset so that small validators in Python,
 Java and Swift agree (the tests enforce the subset):

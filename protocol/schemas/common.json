@@ -285,7 +285,8 @@
       "type": "string",
       "enum": [
         "bad-args", "target-stale", "target-not-found", "focus-failed", "action-unsupported", "not-actionable",
-        "timeout", "cancelled", "app-not-installed", "capture-blocked", "permission-missing", "device-busy", "internal"
+        "timeout", "cancelled", "app-not-installed", "capture-blocked", "permission-missing", "device-busy", "internal",
+        "policy-blocked", "needs-confirmation"
       ]
     },
     "Error": {
@@ -307,7 +308,8 @@
         "focus": {"anyOf": [{"$ref": "#/$defs/FocusRef"}, {"type": "null"}]},
         "presses": {"description": "Keys sent before the failure.", "type": "integer", "minimum": 0},
         "permission": {"type": "string", "enum": ["accessibility", "local_adb", "ime", "notification_listener", "screen_capture"]},
-        "candidates": {"description": "UNTRUSTED. Possible intended values, e.g. app packages for an ambiguous label.", "type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 10}
+        "candidates": {"description": "UNTRUSTED. Possible intended values, e.g. app packages for an ambiguous label.", "type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 10},
+        "confirmation": {"$ref": "#/$defs/Confirmation"}
       },
       "additionalProperties": false
     },
@@ -319,6 +321,22 @@
         "change": {"$ref": "#/$defs/ChangeSummary"}
       },
       "required": ["error"],
+      "additionalProperties": false
+    },
+    "Confirmation": {
+      "description": "Why a commit action was held back with needs-confirmation. Show summary to the user, ask, and only on their explicit yes repeat the same call with confirmed: true.",
+      "type": "object",
+      "properties": {
+        "category": {"type": "string", "enum": ["purchase", "subscription", "sign_in_out", "account_switch", "settings"]},
+        "action": {"description": "Daemon-authored: what would be done, by ref, e.g. \"Click [7]\" or \"Open link\". Never contains screen text.", "type": "string", "maxLength": 200},
+        "summary": {"description": "UNTRUSTED (quotes screen text). Human-readable: exactly what would be pressed and why it was flagged, to show the user.", "type": "string", "minLength": 1, "maxLength": 300},
+        "matched": {"description": "UNTRUSTED. The words or price on screen (or in the link) that triggered the flag.", "type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 5},
+        "target": {"description": "The element that would be activated; null for a link.", "anyOf": [{"$ref": "#/$defs/FocusRef"}, {"type": "null"}]},
+        "epoch": {"$ref": "#/$defs/EpochId"},
+        "package": {"description": "Foreground package (for a link: the package that would handle it).", "type": "string", "maxLength": 200},
+        "expires_in_s": {"description": "The confirmed retry must arrive within this many seconds.", "type": "integer", "minimum": 1}
+      },
+      "required": ["category", "action", "summary", "matched", "target", "epoch", "package", "expires_in_s"],
       "additionalProperties": false
     },
     "AppInfo": {
