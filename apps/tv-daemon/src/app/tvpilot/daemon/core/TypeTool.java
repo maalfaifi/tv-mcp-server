@@ -121,7 +121,9 @@ public final class TypeTool implements Tool {
             if (!submit) return null;
             String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
                     + ", submit: true and confirmed: true";
-            return tv.confirmations.gate("tv_type", "ref " + t.ref, s, t, confirmed, "Type into [" + t.ref
+            // The approval covers this text only: a confirmed retry with other text is asked about again.
+            String slot = "ref " + t.ref + " " + (append ? "append " : "replace ") + Confirmations.digest(text);
+            return tv.confirmations.gate("tv_type", slot, s, t, confirmed, "Type into [" + t.ref
                     + "] and submit", retry, tv.device.uptimeMs(), SafetyFloor.classifySubmit(s, t));
         };
         int chars = text.codePointCount(0, text.length());

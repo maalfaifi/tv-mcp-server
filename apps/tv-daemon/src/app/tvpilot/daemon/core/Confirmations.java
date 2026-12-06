@@ -1,5 +1,6 @@
 package app.tvpilot.daemon.core;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +31,21 @@ public final class Confirmations {
     }
 
     private final Map<String, Pending> pending = new HashMap<>();
+
+    /**
+     * A short SHA-256 digest of s (hex), for confirmation slots that must name content without keeping it
+     * (tv_type's text).
+     */
+    static String digest(String s) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 12; i++) sb.append(String.format("%02x", h[i] & 0xff));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Java and Android runtime has SHA-256
+        }
+    }
 
     private void expire(long nowMs) {
         List<String> gone = new ArrayList<>();

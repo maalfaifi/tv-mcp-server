@@ -240,6 +240,25 @@ public class TypeToolTest {
         T.check(!type("{\"text\":\"D\",\"ref\":" + name + "}").containsKey("isError"), "plain typing");
     }
 
+    public void testAConfirmationCoversOnlyTheTextTheUserApproved() {
+        tv.nameHint = "Promo code to subscribe";
+        int name = ref("name");
+        T.eq("needs-confirmation", code(type("{\"text\":\"ABC\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true}")));
+        // The user said yes to "ABC"; a confirmed call with other text is asked about again, nothing typed.
+        T.eq("needs-confirmation", code(type("{\"text\":\"XYZ\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true,"
+                + "\"confirmed\":true}")));
+        T.check(tv.typedLog.isEmpty() && tv.submitted.isEmpty(), "nothing typed or submitted");
+        // Neither does append instead of replace.
+        T.eq("needs-confirmation", code(type("{\"text\":\"XYZ\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true,"
+                + "\"mode\":\"append\",\"confirmed\":true}")));
+        T.check(tv.typedLog.isEmpty(), "still nothing");
+        T.eq("XYZ", field(type("{\"text\":\"XYZ\",\"ref\":" + name + ",\"epoch\":1,\"submit\":true,"
+                + "\"confirmed\":true}")).get("value"));
+        T.eq(Confirmations.digest("ABC"), Confirmations.digest("ABC"));
+        T.check(!Confirmations.digest("ABC").equals(Confirmations.digest("ABD")), "differs");
+        T.check(!Confirmations.digest("secret").contains("secret"), "never the text itself");
+    }
+
     public void testTargets() {
         T.eq("not-actionable", code(type("{\"text\":\"x\",\"ref\":" + ref("signin") + "}")));
         tv.focused = null;
