@@ -330,6 +330,49 @@ public class TypeToolTest {
         T.eq(FieldTv.LATIN, tv.defaultIme); // still the user's own keyboard
     }
 
+    private static java.io.File stateFile() throws Exception {
+        java.io.File f = java.io.File.createTempFile("ime_previous", "");
+        T.check(f.delete(), "fresh");
+        f.deleteOnExit();
+        return f;
+    }
+
+    public void testThePreviousKeyboardIsKeptOnDiskUntilSwitchedBack() throws Exception {
+        java.io.File f = stateFile();
+        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        s.activate();
+        T.eq(true, s.interrupted());
+        T.eq(FieldTv.LATIN, new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        // The daemon dies here. A new one restores the user's own keyboard, not the first enabled one.
+        ImeSwitch after = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        T.eq(true, after.recover());
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq(false, f.exists());
+        T.eq(false, after.interrupted());
+        // A normal round trip leaves no file either.
+        s.activate();
+        T.eq(true, s.restore());
+        T.eq(false, f.exists());
+    }
+
+    public void testRecoveryAtStartWaitsForTheLinkThenSwitchesBack() throws Exception {
+        java.io.File f = stateFile();
+        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
+        java.nio.file.Files.write(f.toPath(), FieldTv.LATIN.getBytes(StandardCharsets.UTF_8));
+        tv.defaultIme = FieldTv.OURS;
+        TvState state = new TvState(tv, tv.adb);
+        state.ime = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
+        Daemon.recoverImeAtStart(state, 5000); // never waits on the user
+        T.eq(FieldTv.OURS, tv.defaultIme);
+        tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "up");
+        Daemon.recoverImeAtStart(state, 5000);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.eq(false, f.exists());
+        T.check(tv.adb.connectCalls >= 2, "connected the link itself");
+    }
+
     public void testWhenIdleSkipsWhileAnActionRuns() {
         TvState state = new TvState(tv);
         final int[] ran = {0};

@@ -16,6 +16,28 @@ public final class Daemon {
         public String keyServerApk;
         /** The TV's SystemClock.elapsedRealtime() (PlaybackState's clock); null: the device's uptime clock. */
         public java.util.function.LongSupplier elapsedRealtime;
+        /** Private-storage file for the user's input method while the TVPilot IME is active (needs adb). */
+        public java.io.File imeState;
+    }
+
+    /** How long the start-up keyboard recovery waits for the local ADB link. */
+    static final long IME_RECOVERY_WAIT_MS = 120_000;
+
+    /**
+     * At start: if a crash left the TVPilot keyboard active (its state file is still there), connect the local
+     * ADB link (silently: its key was authorized, typing used it) and switch the user's keyboard back as soon as
+     * it is up and no action runs. Never waits on the user: stops if the TV asks to allow the key.
+     */
+    static void recoverImeAtStart(TvState tv, long maxWaitMs) throws InterruptedException {
+        if (tv.ime == null || tv.adb == null || !tv.ime.interrupted()) return;
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(maxWaitMs);
+        while (System.nanoTime() - deadline < 0) {
+            tv.adb.connectInBackground();
+            LocalAdb.Status st = tv.adb.status();
+            if (st.connected() && tv.whenIdle(tv.ime::recover)) return;
+            if (LocalAdb.WAITING_FOR_USER.equals(st.state) || LocalAdb.UNAUTHORIZED.equals(st.state)) return;
+            Thread.sleep(1000);
+        }
     }
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device) {
@@ -54,7 +76,18 @@ public final class Daemon {
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));
         String imeId = device.imeId();
-        tv.ime = adb != null && imeId != null ? new ImeSwitch(adb, imeId) : null;
+        tv.ime = adb != null && imeId != null ? new ImeSwitch(adb, imeId, local.imeState) : null;
+        if (tv.ime != null && tv.ime.interrupted()) {
+            Thread t = new Thread(() -> {
+                try {
+                    recoverImeAtStart(tv, IME_RECOVERY_WAIT_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }, "tvpilot-ime-recover");
+            t.setDaemon(true);
+            t.start();
+        }
         registry.implement("tv_type", new TypeTool(tv, tv.ime));
         return registry;
     }

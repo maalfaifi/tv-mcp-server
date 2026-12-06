@@ -1,13 +1,17 @@
 package app.tvpilot.daemon.core;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /**
  * Makes the TVPilot IME the active input method only while TVPilot types, over the local ADB link, and puts
  * the user's own keyboard back afterwards, on errors too ({@link #restore()} in a finally). The previous
  * {@code default_input_method} is read first; if it is already ours (left over after a crash), the first other
- * enabled input method stands in for it. The IME is enabled once, the first time it is needed, and stays enabled
+ * enabled input method stands in for it. The previous id is also kept in a private-storage file until the switch
+ * back, so the daemon can restore it after a crash ({@link #recover()}, at start and from tv_info). The IME is
+ * enabled once, the first time it is needed, and stays enabled
  * (approved by the owner); it is never left as the default.
  */
 public final class ImeSwitch {
@@ -18,12 +22,22 @@ public final class ImeSwitch {
     private final LocalAdb adb;
     /** Our input-method id, e.g. "app.tvpilot.daemon/.android.TvPilotIme". */
     final String ours;
+    /**
+     * Private-storage file holding the user's input method while ours is active (written before switching,
+     * deleted once switched back), so a restart after a crash restores the user's own keyboard; null: none.
+     */
+    private final File state;
     /** The user's input method to restore, set by {@link #activate()}. */
     private String previous;
 
     public ImeSwitch(LocalAdb adb, String ours) {
+        this(adb, ours, null);
+    }
+
+    public ImeSwitch(LocalAdb adb, String ours, File state) {
         this.adb = adb;
         this.ours = ours;
+        this.state = state;
     }
 
     /** Switches to our IME. Throws if the link fails (then call {@link #restore()} anyway). */
@@ -31,6 +45,7 @@ public final class ImeSwitch {
         String prev = get(GET_DEFAULT);
         if (prev == null || same(prev, ours)) prev = otherEnabled();
         previous = prev;
+        if (prev != null) save(prev);
         if (!enabled(get(GET_ENABLED))) run("enable", ours);
         run("set", ours);
     }
@@ -47,10 +62,10 @@ public final class ImeSwitch {
                 String target = preferred != null ? preferred : otherEnabled();
                 if (target == null) return false;
                 String now = get(GET_DEFAULT);
-                if (now != null && !same(now, ours)) return true;
+                if (now != null && !same(now, ours)) return restored();
                 run("set", target);
                 now = get(GET_DEFAULT);
-                if (now != null && !same(now, ours)) return true;
+                if (now != null && !same(now, ours)) return restored();
             } catch (IOException e) {
                 // retry once
             }
@@ -65,11 +80,50 @@ public final class ImeSwitch {
     public boolean recover() {
         try {
             String now = get(GET_DEFAULT);
-            if (now == null || !same(now, ours)) return false;
-            return restoreTo(otherEnabled());
+            if (now == null || !same(now, ours)) {
+                if (now != null) restored(); // a leftover file: nothing to do
+                return false;
+            }
+            String saved = saved();
+            return restoreTo(saved != null ? saved : otherEnabled());
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** True when the state file says ours was made active and not switched back yet (a crash mid-typing). */
+    public boolean interrupted() {
+        return state != null && state.exists();
+    }
+
+    /** The user's input method saved in the state file, if usable, else null. */
+    String saved() {
+        if (state == null || !state.exists()) return null;
+        try {
+            byte[] b = Files.readAllBytes(state.toPath());
+            String id = new String(b, StandardCharsets.UTF_8).trim();
+            return safe(id) && !same(id, ours) ? id : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private void save(String id) {
+        if (state == null) return;
+        try {
+            File tmp = new File(state.getPath() + ".tmp");
+            Files.write(tmp.toPath(), id.getBytes(StandardCharsets.UTF_8));
+            if (!tmp.renameTo(state)) Files.write(state.toPath(), id.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            // best effort: recover() falls back to the first other enabled input method
+        }
+    }
+
+    /** Switched back: the saved id is no longer needed. Returns true. */
+    private boolean restored() {
+        // If it stays, the next recover() finds our IME is not the default and deletes it then.
+        if (state != null && state.exists()) state.delete();
+        return true;
     }
 
     /** True when our IME is in enabled_input_methods. */

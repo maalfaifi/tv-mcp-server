@@ -125,6 +125,7 @@ public final class DaemonService extends Service {
             local.codec = new AndroidCodec();
             local.keyServerApk = getPackageCodePath();
             local.elapsedRealtime = android.os.SystemClock::elapsedRealtime;
+            local.imeState = new java.io.File(getFilesDir(), "ime_previous");
             McpServer mcp = Daemon.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
