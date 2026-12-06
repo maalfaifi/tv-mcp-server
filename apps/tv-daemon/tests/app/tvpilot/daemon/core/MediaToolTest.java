@@ -74,7 +74,7 @@ public class MediaToolTest {
         pipe.reply = line -> line.startsWith("media ") ? "error no-session\n" : "ok\n";
         Map<String, Object> r = media("{\"cmd\":\"next\"}");
         T.eq("key", sc(r).get("via"));
-        T.eq("[media com.google.android.youtube.tv next 0, key 87 1 0]", pipe.written.toString());
+        T.eq("[media com.google.android.youtube.tv next 0, key 87 1 0 257]", pipe.written.toString());
     }
 
     public void testSeekNeedsASessionThatSeeks() {

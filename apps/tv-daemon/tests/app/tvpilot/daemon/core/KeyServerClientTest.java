@@ -16,7 +16,7 @@ public class KeyServerClientTest {
         T.eq("server", client.lastPath);
         T.eq(1, adb.ran.size()); // one exec of the helper, nothing else
         T.eq("exec:CLASSPATH=/data/app/x/base.apk app_process / app.tvpilot.daemon.shell.KeyServer", adb.ran.get(0));
-        T.eq("[key 20 2 0, key 22 1 1]", pipe[0].written.toString());
+        T.eq("[key 20 2 0 513, key 22 1 1 513]", pipe[0].written.toString());
     }
 
     public void testNoAnswerMeansMaybeSent() throws Exception {
@@ -48,7 +48,7 @@ public class KeyServerClientTest {
         FakeLocalAdb.FakePipe q = new FakeLocalAdb.FakePipe("ready\n");
         adb.pipes = s -> q;
         client.send(21, 1, false);
-        T.eq("[key 21 1 0]", q.written.toString());
+        T.eq("[key 21 1 0 513]", q.written.toString());
     }
 
     public void testFallsBackToInputWhenTheHelperCannotStart() throws Exception {
@@ -72,5 +72,10 @@ public class KeyServerClientTest {
     public void testNotConnectedPropagates() {
         adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         T.throwsA(LocalAdb.NotConnected.class, () -> client.send(20, 1, false));
+    }
+
+    public void testDpadKeysComeFromADpadOthersFromAKeyboard() {
+        for (int code : new int[] {19, 20, 21, 22, 23}) T.eq(0x201, KeyServerClient.source(code));
+        for (int code : new int[] {4, 3, 82, 85, 67, 24, 164, 66}) T.eq(0x101, KeyServerClient.source(code));
     }
 }

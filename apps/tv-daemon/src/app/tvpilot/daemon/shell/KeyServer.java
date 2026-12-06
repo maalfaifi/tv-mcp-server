@@ -25,7 +25,8 @@ import java.util.List;
  * ({@code CLASSPATH=<apk> app_process / app.tvpilot.daemon.shell.KeyServer}), like {@code input keyevent} does
  * internally, but started once: each key then costs milliseconds instead of a ~0.7 s app_process start.
  *
- * <p>Protocol on stdin/stdout, one line each: {@code key <keycode> <times> <long 0|1>} answers {@code ok} or
+ * <p>Protocol on stdin/stdout, one line each: {@code key <keycode> <times> <long 0|1> [<input source>]} (the
+ * source defaults to the keyboard) answers {@code ok} or
  * {@code error <reason>}; {@code media <package> <cmd> <arg>} sends a transport control to that package's media
  * session (cmd play, pause, toggle, stop, next, previous, fast_forward, rewind, seek_to, seek_relative; arg in
  * ms) and answers {@code ok}, {@code error no-session} or {@code error no-seek}. It prints {@code ready} at start. It exits at end of input (the stream closes when
@@ -61,7 +62,7 @@ public final class KeyServer {
                 }
                 continue;
             }
-            if (p.length != 4 || !"key".equals(p[0])) {
+            if ((p.length != 4 && p.length != 5) || !"key".equals(p[0])) {
                 out.println("error bad-command");
                 continue;
             }
@@ -69,7 +70,8 @@ public final class KeyServer {
                 int code = Integer.parseInt(p[1]);
                 int times = Integer.parseInt(p[2]);
                 boolean longPress = "1".equals(p[3]);
-                for (int i = 0; i < times; i++) press(im, inject, code, longPress);
+                int source = p.length == 5 ? Integer.parseInt(p[4]) : InputDevice.SOURCE_KEYBOARD;
+                for (int i = 0; i < times; i++) press(im, inject, code, longPress, source);
                 out.println("ok");
             } catch (Throwable t) {
                 out.println("error " + t.getClass().getSimpleName());
@@ -163,20 +165,20 @@ public final class KeyServer {
         throw new IllegalStateException("no token");
     }
 
-    /** Same events as {@code input keyevent [--longpress]}. */
-    private static void press(Object im, Method inject, int code, boolean longPress) throws Exception {
+    /** Same events as {@code input keyevent [--longpress]}, from this input source. */
+    private static void press(Object im, Method inject, int code, boolean longPress, int source) throws Exception {
         long now = SystemClock.uptimeMillis();
         send(im, inject, new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
-                InputDevice.SOURCE_KEYBOARD));
+                source));
         if (longPress) {
             Thread.sleep(android.view.ViewConfiguration.getLongPressTimeout());
             send(im, inject, new KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, 1, 0,
-                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_LONG_PRESS, InputDevice.SOURCE_KEYBOARD));
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_LONG_PRESS, source));
         }
         // Like input keyevent, a short press's UP carries the DOWN's time (injecting the DOWN waits until the app
         // has handled it, so a later timestamp could make an app that times presses see a long press).
         send(im, inject, new KeyEvent(now, longPress ? SystemClock.uptimeMillis() : now, KeyEvent.ACTION_UP, code, 0, 0,
-                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, source));
     }
 
     private static void send(Object im, Method inject, KeyEvent e) throws Exception {

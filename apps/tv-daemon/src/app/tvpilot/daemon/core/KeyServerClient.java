@@ -32,6 +32,20 @@ public final class KeyServerClient implements KeyTool.Sender {
         this.fallback = fallback;
     }
 
+    /** android.view.InputDevice sources. */
+    static final int SOURCE_KEYBOARD = 0x101;
+    static final int SOURCE_DPAD = 0x201;
+
+    /**
+     * The input source a key is injected with: the D-pad's keys (arrows 19-22, CENTER 23) come from a D-pad, as a
+     * remote's do; every other key from a keyboard. On the MiTV (Android 10) a keyboard-source DOWN in a focused
+     * text field (MovieBoxPro's search) is swallowed, while the same key from a D-pad, or from {@code input
+     * keyevent} (source 0 there), moves focus out of the field.
+     */
+    static int source(int keycode) {
+        return keycode >= 19 && keycode <= 23 ? SOURCE_DPAD : SOURCE_KEYBOARD;
+    }
+
     static String service(String apkPath) {
         return "exec:CLASSPATH=" + apkPath + " app_process / app.tvpilot.daemon.shell.KeyServer";
     }
@@ -46,8 +60,8 @@ public final class KeyServerClient implements KeyTool.Sender {
         }
         lastPath = "server";
         try {
-            p.write(("key " + keycode + " " + times + " " + (longPress ? 1 : 0) + "\n").getBytes(StandardCharsets.UTF_8),
-                    KEY_TIMEOUT_MS);
+            p.write(("key " + keycode + " " + times + " " + (longPress ? 1 : 0) + " " + source(keycode) + "\n")
+                    .getBytes(StandardCharsets.UTF_8), KEY_TIMEOUT_MS);
         } catch (IOException e) {
             // One WRTE message carries the whole line and the helper acts only on a complete line, so a failed
             // write means nothing was pressed.
