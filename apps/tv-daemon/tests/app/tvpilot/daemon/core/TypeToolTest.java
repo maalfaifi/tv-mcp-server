@@ -339,14 +339,53 @@ public class TypeToolTest {
     }
 
     public void testRecoverNeverOverwritesWhatTypingWillRestore() throws Exception {
+        tv.defaultIme = FieldTv.BRIDGE;
         tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
         ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
-        s.activate(); // remembers LATIN
-        T.eq(true, s.recover()); // e.g. a stray call: falls back to the first other enabled one
-        T.eq(FieldTv.BRIDGE, tv.defaultIme);
+        s.activate(); // remembers BRIDGE
+        T.eq(true, s.recover()); // e.g. a stray call: falls back to the best other enabled one
+        T.eq(FieldTv.LATIN, tv.defaultIme);
         tv.defaultIme = FieldTv.OURS;
         T.eq(true, s.restore());
-        T.eq(FieldTv.LATIN, tv.defaultIme); // still the user's own keyboard
+        T.eq(FieldTv.BRIDGE, tv.defaultIme); // still the user's own choice
+    }
+
+    static final String VENDOR = "com.vendor.ime/.VendorIme";
+
+    public void testFallbacksPreferASystemKeyboardAndNeverOurs() {
+        T.eq(Arrays.asList(FieldTv.LATIN, VENDOR, FieldTv.BRIDGE), ImeSwitch.rank(
+                FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + VENDOR + ";1:" + FieldTv.LATIN + ";2", FieldTv.OURS));
+        T.eq(Arrays.asList("com.google.android.leanback.ime/.LeanbackImeService"), ImeSwitch.rank(
+                "app.tvpilot.daemon/app.tvpilot.daemon.android.TvPilotIme:com.google.android.leanback.ime/"
+                        + ".LeanbackImeService", FieldTv.OURS));
+        T.eq(Arrays.asList(), ImeSwitch.rank(FieldTv.OURS, FieldTv.OURS));
+        T.eq(Arrays.asList(), ImeSwitch.rank(null, FieldTv.OURS));
+        T.eq(Arrays.asList(FieldTv.LATIN), ImeSwitch.rank("a/b';reboot:" + FieldTv.LATIN, FieldTv.OURS));
+    }
+
+    public void testRecoverWhenTheSavedKeyboardIsGone() throws Exception {
+        java.io.File f = stateFile();
+        java.nio.file.Files.write(f.toPath(), "com.gone.ime/.GoneIme".getBytes(StandardCharsets.UTF_8));
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + FieldTv.LATIN; // the saved one was uninstalled
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        T.eq(true, s.recover());
+        T.eq(FieldTv.LATIN, tv.defaultIme); // a real keyboard, not the keyless bridge listed first
+        T.eq(false, f.exists());
+    }
+
+    public void testRestoreWhenThePreviousKeyboardWentAwayMidTyping() throws Exception {
+        tv.enabledImes = VENDOR + ":" + FieldTv.LATIN;
+        tv.defaultIme = VENDOR;
+        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        s.activate();
+        tv.enabledImes = FieldTv.LATIN + ":" + FieldTv.OURS; // VENDOR uninstalled while ours was active
+        T.eq(true, s.restore());
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // Nothing to fall back to: reported, never a loop on ours.
+        tv.defaultIme = FieldTv.OURS;
+        tv.enabledImes = FieldTv.OURS;
+        T.eq(false, s.restore());
     }
 
     private static java.io.File stateFile() throws Exception {

@@ -4,12 +4,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Makes the TVPilot IME the active input method only while TVPilot types, over the local ADB link, and puts
  * the user's own keyboard back afterwards, on errors too ({@link #restore()} in a finally). The previous
- * {@code default_input_method} is read first; if it is already ours (left over after a crash), the first other
- * enabled input method stands in for it. The previous id is also kept in a private-storage file until the switch
+ * {@code default_input_method} is read first; if it is already ours (left over after a crash), the best other
+ * enabled input method stands in for it ({@link #fallbacks}: a system keyboard first). If the previous one cannot
+ * be restored (uninstalled or disabled since), the switch back falls back the same way. The previous id is also kept in a private-storage file until the switch
  * back, so the daemon can restore it after a crash ({@link #recover()}, at start and from tv_info). The IME is
  * enabled once, the first time it is needed, and stays enabled
  * (approved by the owner); it is never left as the default.
@@ -55,17 +58,21 @@ public final class ImeSwitch {
         return restoreTo(previous);
     }
 
-    /** Switches from ours to preferred (else the first other enabled input method); true once it is not ours. */
+    /**
+     * Switches from ours to preferred, else (it was uninstalled or disabled since, or is null) to the best other
+     * enabled input method ({@link #fallbacks}); true once the default is not ours.
+     */
     private boolean restoreTo(String preferred) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                String target = preferred != null ? preferred : otherEnabled();
-                if (target == null) return false;
                 String now = get(GET_DEFAULT);
                 if (now != null && !same(now, ours)) return restored();
-                run("set", target);
-                now = get(GET_DEFAULT);
-                if (now != null && !same(now, ours)) return restored();
+                if (preferred != null && setAndCheck(preferred)) return restored();
+                // The preferred one is gone (or refused): never leave the user on a keyboard with no keys.
+                for (String target : fallbacks()) {
+                    if (preferred != null && same(target, preferred)) continue;
+                    if (setAndCheck(target)) return restored();
+                }
             } catch (IOException e) {
                 // retry once
             }
@@ -73,9 +80,16 @@ public final class ImeSwitch {
         return false;
     }
 
+    /** Sets id as the default input method; true when the default is no longer ours afterwards. */
+    private boolean setAndCheck(String id) throws IOException {
+        run("set", id);
+        String now = get(GET_DEFAULT);
+        return now != null && !same(now, ours);
+    }
+
     /**
-     * After a crash mid-typing: if our IME is still the default, restore the first other enabled one. Never
-     * touches {@link #previous} (what a running tv_type will restore); callers run it outside actions only.
+     * After a crash mid-typing: if our IME is still the default, restore the saved one, else the best other
+     * enabled one. Never touches {@link #previous} (what a running tv_type will restore); callers run it outside actions only.
      */
     public boolean recover() {
         try {
@@ -84,8 +98,7 @@ public final class ImeSwitch {
                 if (now != null) restored(); // a leftover file: nothing to do
                 return false;
             }
-            String saved = saved();
-            return restoreTo(saved != null ? saved : otherEnabled());
+            return restoreTo(saved());
         } catch (IOException e) {
             return false;
         }
@@ -115,7 +128,7 @@ public final class ImeSwitch {
             Files.write(tmp.toPath(), id.getBytes(StandardCharsets.UTF_8));
             if (!tmp.renameTo(state)) Files.write(state.toPath(), id.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            // best effort: recover() falls back to the first other enabled input method
+            // best effort: recover() falls back to the best other enabled input method
         }
     }
 
@@ -144,15 +157,50 @@ public final class ImeSwitch {
         return false;
     }
 
+    /** The best other enabled input method ({@link #fallbacks}), or null when there is none. */
     private String otherEnabled() throws IOException {
-        String list = get(GET_ENABLED);
-        if (list == null) return null;
-        for (String entry : list.split(":")) {
+        List<String> f = fallbacks();
+        return f.isEmpty() ? null : f.get(0);
+    }
+
+    /**
+     * Input methods the user's keyboard can be restored to, best first: a system keyboard (Gboard, the Leanback
+     * keyboard, AOSP's), then any other enabled one, then helpers that are input methods without keys (the
+     * remote-control bridge, voice input). Never ours, never an id that is not {@link #safe}.
+     */
+    List<String> fallbacks() throws IOException {
+        return rank(get(GET_ENABLED), ours);
+    }
+
+    /** Known system keyboards (package prefixes). */
+    static final String[] KEYBOARDS = {"com.google.android.inputmethod.latin/", "com.google.android.leanback.ime/",
+        "com.google.android.tvkeyboard", "com.android.inputmethod.latin/", "com.android.leanback.ime/"};
+    /** Input methods with no keys of their own: a last resort. */
+    static final String[] KEYLESS = {"com.google.android.tv.remote.service/", "com.google.android.googlequicksearchbox/",
+        "com.google.android.katniss/"};
+
+    /** The enabled list ranked as {@link #fallbacks} says (pure; tested). */
+    static List<String> rank(String enabledList, String ours) {
+        List<String> keyboards = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        List<String> keyless = new ArrayList<>();
+        if (enabledList == null) return others;
+        for (String entry : enabledList.split(":")) {
             int semi = entry.indexOf(';');
-            String id = semi >= 0 ? entry.substring(0, semi) : entry;
-            if (!id.isEmpty() && !same(id, ours)) return id;
+            String id = (semi >= 0 ? entry.substring(0, semi) : entry).trim();
+            if (id.isEmpty() || same(id, ours) || !safe(id)) continue;
+            if (startsWithAny(id, KEYBOARDS)) keyboards.add(id);
+            else if (startsWithAny(id, KEYLESS)) keyless.add(id);
+            else others.add(id);
         }
-        return null;
+        keyboards.addAll(others);
+        keyboards.addAll(keyless);
+        return keyboards;
+    }
+
+    private static boolean startsWithAny(String id, String[] prefixes) {
+        for (String p : prefixes) if (id.startsWith(p)) return true;
+        return false;
     }
 
     /** "pkg/.Cls" and "pkg/pkg.Cls" name the same component. */

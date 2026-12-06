@@ -2,6 +2,7 @@ package app.tvpilot.daemon.core;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +64,9 @@ final class FieldTv implements Device {
             if (service.startsWith("exec:ime set ")) {
                 String id = unquote(service.substring("exec:ime set ".length()));
                 if (restoreBroken && !id.equals(OURS)) return FakeLocalAdb.utf8("Unknown input method\n");
+                if (!Arrays.asList(enabledImes.replaceAll(";[^:]*", "").split(":")).contains(id)) {
+                    return FakeLocalAdb.utf8("Unknown input method " + id + " cannot be selected for user #0\n");
+                }
                 defaultIme = id;
                 if (defaultIme.equals(OURS)) imeSetAt = now;
                 return FakeLocalAdb.utf8("Input method " + defaultIme + " selected for user #0\n");
