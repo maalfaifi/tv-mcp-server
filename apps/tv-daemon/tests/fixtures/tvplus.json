@@ -1,0 +1,245 @@
+{
+ "format": 1,
+ "width": 1920,
+ "height": 1080,
+ "taken_at_ms": 1796554698019,
+ "event_package": "com.mitv.tvhome.mitvplus",
+ "event_activity": "com.mitv.tvhome.mitvplus.app.SplashActivity",
+ "ime_package": "com.google.android.inputmethod.latin",
+ "windows": [
+  {
+   "id": 301,
+   "type": "app",
+   "layer": 0,
+   "title": "Xiaomi TV+",
+   "focused": true,
+   "active": true,
+   "bounds": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "package": "com.mitv.tvhome.mitvplus",
+   "root": {
+    "id": "ffffffff7ffffffe",
+    "class": "android.widget.FrameLayout",
+    "package": "com.mitv.tvhome.mitvplus",
+    "bounds": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "children": [
+     {
+      "id": "ffffffff00000000",
+      "class": "android.widget.LinearLayout",
+      "package": "com.mitv.tvhome.mitvplus",
+      "bounds": [
+       0,
+       0,
+       1920,
+       1080
+      ],
+      "children": [
+       {
+        "id": "ffffffff00000002",
+        "class": "android.widget.FrameLayout",
+        "package": "com.mitv.tvhome.mitvplus",
+        "view_id": "android:id/content",
+        "bounds": [
+         0,
+         0,
+         1920,
+         1080
+        ],
+        "children": [
+         {
+          "id": "ffffffff00000003",
+          "class": "android.widget.FrameLayout",
+          "package": "com.mitv.tvhome.mitvplus",
+          "bounds": [
+           0,
+           0,
+           1920,
+           1080
+          ],
+          "children": [
+           {
+            "id": "ffffffff00000007",
+            "class": "android.widget.RelativeLayout",
+            "package": "com.mitv.tvhome.mitvplus",
+            "bounds": [
+             0,
+             0,
+             1920,
+             1080
+            ],
+            "children": [
+             {
+              "id": "ffffffff0000005f",
+              "class": "android.widget.FrameLayout",
+              "package": "com.mitv.tvhome.mitvplus",
+              "view_id": "com.mitv.tvhome.mitvplus:id/fragment_privacy",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ]
+             },
+             {
+              "id": "ffffffff00000060",
+              "class": "android.widget.FrameLayout",
+              "package": "com.mitv.tvhome.mitvplus",
+              "view_id": "com.mitv.tvhome.mitvplus:id/fragment_detail_privacy",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ]
+             },
+             {
+              "id": "ffffffff00000026",
+              "class": "android.widget.FrameLayout",
+              "package": "com.mitv.tvhome.mitvplus",
+              "view_id": "com.mitv.tvhome.mitvplus:id/epg_fragment",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ]
+             },
+             {
+              "id": "ffffffff00000008",
+              "class": "android.widget.RelativeLayout",
+              "package": "com.mitv.tvhome.mitvplus",
+              "view_id": "com.mitv.tvhome.mitvplus:id/player_layout",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ],
+              "children": [
+               {
+                "id": "ffffffff00000061",
+                "class": "android.widget.FrameLayout",
+                "package": "com.mitv.tvhome.mitvplus",
+                "desc": "Show player controls",
+                "bounds": [
+                 0,
+                 0,
+                 1920,
+                 1080
+                ],
+                "children": [
+                 {
+                  "id": "ffffffff0000006a",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.mitv.tvhome.mitvplus",
+                  "view_id": "com.mitv.tvhome.mitvplus:id/exo_ad_overlay",
+                  "bounds": [
+                   0,
+                   0,
+                   1920,
+                   1080
+                  ]
+                 },
+                 {
+                  "id": "ffffffff0000006b",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.mitv.tvhome.mitvplus",
+                  "view_id": "com.mitv.tvhome.mitvplus:id/exo_overlay",
+                  "bounds": [
+                   0,
+                   0,
+                   1920,
+                   1080
+                  ]
+                 },
+                 {
+                  "id": "ffffffff00000062",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.mitv.tvhome.mitvplus",
+                  "view_id": "com.mitv.tvhome.mitvplus:id/exo_content_frame",
+                  "bounds": [
+                   0,
+                   0,
+                   1920,
+                   1080
+                  ],
+                  "children": [
+                   {
+                    "id": "ffffffff00000063",
+                    "class": "android.view.View",
+                    "package": "com.mitv.tvhome.mitvplus",
+                    "bounds": [
+                     0,
+                     0,
+                     1920,
+                     1080
+                    ]
+                   },
+                   {
+                    "id": "ffffffff00000066",
+                    "class": "android.widget.FrameLayout",
+                    "package": "com.mitv.tvhome.mitvplus",
+                    "view_id": "com.mitv.tvhome.mitvplus:id/exo_subtitles",
+                    "bounds": [
+                     0,
+                     0,
+                     1920,
+                     1080
+                    ],
+                    "children": [
+                     {
+                      "id": "ffffffff00000067",
+                      "class": "android.view.View",
+                      "package": "com.mitv.tvhome.mitvplus",
+                      "bounds": [
+                       0,
+                       0,
+                       1920,
+                       1080
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "id": "ffffffff0000002a",
+              "class": "android.widget.FrameLayout",
+              "package": "com.mitv.tvhome.mitvplus",
+              "view_id": "com.mitv.tvhome.mitvplus:id/guide_fragment",
+              "bounds": [
+               0,
+               1080,
+               1920,
+               1080
+              ],
+              "flags": [
+               "invisible"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

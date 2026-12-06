@@ -1,0 +1,265 @@
+{
+ "format": 1,
+ "width": 1920,
+ "height": 1080,
+ "taken_at_ms": 1796554633786,
+ "event_package": "com.google.android.youtube.tv",
+ "event_activity": "com.google.android.apps.youtube.tv.activity.MainActivity",
+ "ime_package": "com.google.android.inputmethod.latin",
+ "windows": [
+  {
+   "id": 283,
+   "type": "app",
+   "layer": 0,
+   "title": "YouTube",
+   "focused": true,
+   "active": true,
+   "bounds": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "package": "com.google.android.youtube.tv",
+   "root": {
+    "id": "ffffffff7ffffffe",
+    "class": "android.widget.FrameLayout",
+    "package": "com.google.android.youtube.tv",
+    "bounds": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "children": [
+     {
+      "id": "ffffffff00000000",
+      "class": "android.widget.LinearLayout",
+      "package": "com.google.android.youtube.tv",
+      "bounds": [
+       0,
+       0,
+       1920,
+       1080
+      ],
+      "children": [
+       {
+        "id": "ffffffff00000002",
+        "class": "android.widget.FrameLayout",
+        "package": "com.google.android.youtube.tv",
+        "bounds": [
+         0,
+         0,
+         1920,
+         1080
+        ],
+        "children": [
+         {
+          "id": "ffffffff00000003",
+          "class": "android.widget.LinearLayout",
+          "package": "com.google.android.youtube.tv",
+          "view_id": "com.google.android.youtube.tv:id/action_bar_root",
+          "bounds": [
+           0,
+           0,
+           1920,
+           1080
+          ],
+          "children": [
+           {
+            "id": "ffffffff00000005",
+            "class": "android.widget.FrameLayout",
+            "package": "com.google.android.youtube.tv",
+            "view_id": "android:id/content",
+            "bounds": [
+             0,
+             0,
+             1920,
+             1080
+            ],
+            "children": [
+             {
+              "id": "ffffffff00000006",
+              "class": "android.view.View",
+              "package": "com.google.android.youtube.tv",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ]
+             },
+             {
+              "id": "ffffffff00000007",
+              "class": "android.view.View",
+              "package": "com.google.android.youtube.tv",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ],
+              "flags": [
+               "focusable",
+               "focused"
+              ],
+              "children": [
+               {
+                "id": "100000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 0,
+                 0,
+                 10,
+                 10
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "200000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 10,
+                 0,
+                 20,
+                 10
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "300000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 20,
+                 0,
+                 30,
+                 10
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "400000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 0,
+                 10,
+                 10,
+                 20
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "500000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 10,
+                 10,
+                 20,
+                 20
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "600000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 20,
+                 10,
+                 30,
+                 20
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "700000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 0,
+                 20,
+                 10,
+                 30
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "800000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 10,
+                 20,
+                 20,
+                 30
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               },
+               {
+                "id": "900000007",
+                "class": "android.view.View",
+                "package": "com.google.android.youtube.tv",
+                "text": "",
+                "bounds": [
+                 20,
+                 20,
+                 30,
+                 30
+                ],
+                "flags": [
+                 "focusable"
+                ],
+                "actions": 1
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

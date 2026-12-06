@@ -20,6 +20,7 @@ public final class TestMain {
             ToolsTest.class,
             UiJsonTest.class,
             SnapshotTest.class,
+            RealDumpsTest.class,
     };
 
     public static void main(String[] args) throws Exception {

@@ -1,0 +1,1649 @@
+{
+ "format": 1,
+ "width": 1920,
+ "height": 1080,
+ "taken_at_ms": 1796554592888,
+ "event_package": "com.google.android.tvlauncher",
+ "event_activity": "com.google.android.tvlauncher.MainActivity",
+ "ime_package": "com.google.android.inputmethod.latin",
+ "windows": [
+  {
+   "id": 277,
+   "type": "app",
+   "layer": 0,
+   "title": "Android TV Home",
+   "focused": true,
+   "active": true,
+   "bounds": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "package": "com.google.android.tvlauncher",
+   "root": {
+    "id": "ffffffff7ffffffe",
+    "class": "android.widget.FrameLayout",
+    "package": "com.google.android.tvlauncher",
+    "bounds": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "children": [
+     {
+      "id": "ffffffff000016fe",
+      "class": "android.widget.LinearLayout",
+      "package": "com.google.android.tvlauncher",
+      "bounds": [
+       0,
+       0,
+       1920,
+       1080
+      ],
+      "children": [
+       {
+        "id": "ffffffff00001700",
+        "class": "android.widget.FrameLayout",
+        "package": "com.google.android.tvlauncher",
+        "bounds": [
+         0,
+         0,
+         1920,
+         1080
+        ],
+        "children": [
+         {
+          "id": "ffffffff00001701",
+          "class": "android.widget.LinearLayout",
+          "package": "com.google.android.tvlauncher",
+          "view_id": "com.google.android.tvlauncher:id/action_bar_root",
+          "bounds": [
+           0,
+           0,
+           1920,
+           1080
+          ],
+          "children": [
+           {
+            "id": "ffffffff00001703",
+            "class": "android.widget.FrameLayout",
+            "package": "com.google.android.tvlauncher",
+            "view_id": "android:id/content",
+            "bounds": [
+             0,
+             0,
+             1920,
+             1080
+            ],
+            "children": [
+             {
+              "id": "ffffffff00001704",
+              "class": "android.widget.FrameLayout",
+              "package": "com.google.android.tvlauncher",
+              "view_id": "com.google.android.tvlauncher:id/home_view_container",
+              "bounds": [
+               0,
+               0,
+               1920,
+               1080
+              ],
+              "children": [
+               {
+                "id": "ffffffff00001705",
+                "class": "android.widget.FrameLayout",
+                "package": "com.google.android.tvlauncher",
+                "bounds": [
+                 0,
+                 0,
+                 1920,
+                 1080
+                ],
+                "children": [
+                 {
+                  "id": "ffffffff00001706",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.google.android.tvlauncher",
+                  "bounds": [
+                   0,
+                   0,
+                   1920,
+                   1080
+                  ],
+                  "children": [
+                   {
+                    "id": "ffffffff0000170c",
+                    "class": "android.widget.GridView",
+                    "package": "com.google.android.tvlauncher",
+                    "view_id": "com.google.android.tvlauncher:id/channel_list",
+                    "bounds": [
+                     0,
+                     0,
+                     1920,
+                     1080
+                    ],
+                    "flags": [
+                     "focusable",
+                     "scrollable"
+                    ],
+                    "actions": 1,
+                    "collection": [
+                     5,
+                     1
+                    ],
+                    "children": [
+                     {
+                      "id": "ffffffff00001753",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/channel",
+                      "bounds": [
+                       0,
+                       170,
+                       1920,
+                       394
+                      ],
+                      "flags": [
+                       "collection_item"
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff00001754",
+                        "class": "android.widget.TextView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/channel_title",
+                        "text": "Favorite Apps",
+                        "bounds": [
+                         0,
+                         170,
+                         1108,
+                         202
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00001755",
+                        "class": "android.widget.GridView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/card_list",
+                        "bounds": [
+                         0,
+                         202,
+                         1920,
+                         394
+                        ],
+                        "flags": [
+                         "focusable",
+                         "scrollable"
+                        ],
+                        "actions": 1,
+                        "collection": [
+                         1,
+                         7
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00001756",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           108,
+                           234,
+                           300,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001757",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             108,
+                             234,
+                             300,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff00001758",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "YouTube",
+                              "bounds": [
+                               108,
+                               234,
+                               300,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000175b",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           324,
+                           234,
+                           516,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff0000175c",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             324,
+                             234,
+                             516,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff0000175d",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "MovieBoxPro",
+                              "bounds": [
+                               324,
+                               234,
+                               516,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001760",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           540,
+                           234,
+                           732,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001761",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             540,
+                             234,
+                             732,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff00001762",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "Xiaomi TV+",
+                              "bounds": [
+                               540,
+                               234,
+                               732,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001765",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           756,
+                           234,
+                           948,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001766",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             756,
+                             234,
+                             948,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff00001767",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "Netflix",
+                              "bounds": [
+                               756,
+                               234,
+                               948,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000176a",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           972,
+                           234,
+                           1164,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff0000176b",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             972,
+                             234,
+                             1164,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff0000176c",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "Play Store",
+                              "bounds": [
+                               972,
+                               234,
+                               1164,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000176f",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           1188,
+                           234,
+                           1380,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001770",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             1188,
+                             234,
+                             1380,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff00001771",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "HK Tv+",
+                              "bounds": [
+                               1188,
+                               234,
+                               1380,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001774",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/view_app_card",
+                          "bounds": [
+                           1404,
+                           234,
+                           1596,
+                           374
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001775",
+                            "class": "android.widget.FrameLayout",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/banner_container",
+                            "bounds": [
+                             1404,
+                             234,
+                             1596,
+                             342
+                            ],
+                            "children": [
+                             {
+                              "id": "ffffffff00001776",
+                              "class": "android.widget.ImageView",
+                              "package": "com.google.android.tvlauncher",
+                              "view_id": "com.google.android.tvlauncher:id/banner_image",
+                              "desc": "Add app to favorites",
+                              "bounds": [
+                               1404,
+                               234,
+                               1596,
+                               342
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00001779",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/channel",
+                      "bounds": [
+                       0,
+                       394,
+                       1920,
+                       730
+                      ],
+                      "flags": [
+                       "collection_item"
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff00001782",
+                        "class": "android.widget.TextView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/channel_title",
+                        "text": "Recently Added",
+                        "bounds": [
+                         0,
+                         410,
+                         1108,
+                         442
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00001783",
+                        "class": "android.widget.GridView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/card_list",
+                        "bounds": [
+                         0,
+                         426,
+                         1920,
+                         730
+                        ],
+                        "flags": [
+                         "focusable",
+                         "scrollable"
+                        ],
+                        "actions": 1,
+                        "collection": [
+                         1,
+                         17
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00001785",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           108,
+                           458,
+                           516,
+                           688
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001786",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Coyote vs. Acme",
+                            "bounds": [
+                             108,
+                             458,
+                             516,
+                             688
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000178c",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           540,
+                           458,
+                           948,
+                           688
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff0000178d",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Three Wishes for Cinderella",
+                            "bounds": [
+                             540,
+                             458,
+                             948,
+                             688
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001793",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           972,
+                           458,
+                           1380,
+                           688
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001794",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "The Last Temptation of Becky",
+                            "bounds": [
+                             972,
+                             458,
+                             1380,
+                             688
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000179a",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1404,
+                           458,
+                           1812,
+                           688
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff0000179b",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "The Social Reckoning",
+                            "bounds": [
+                             1404,
+                             458,
+                             1812,
+                             688
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017a1",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1836,
+                           458,
+                           1920,
+                           688
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017a2",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "High Society (1956)",
+                            "bounds": [
+                             1836,
+                             458,
+                             1920,
+                             688
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff000017a8",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/channel",
+                      "bounds": [
+                       0,
+                       730,
+                       1920,
+                       1066
+                      ],
+                      "flags": [
+                       "collection_item"
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff000017b1",
+                        "class": "android.widget.TextView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/channel_title",
+                        "text": "YouTube: Trending",
+                        "bounds": [
+                         0,
+                         746,
+                         1108,
+                         778
+                        ]
+                       },
+                       {
+                        "id": "ffffffff000017b2",
+                        "class": "android.widget.GridView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/card_list",
+                        "bounds": [
+                         0,
+                         762,
+                         1920,
+                         1066
+                        ],
+                        "flags": [
+                         "focusable",
+                         "scrollable"
+                        ],
+                        "actions": 1,
+                        "collection": [
+                         1,
+                         7
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff000017b4",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           108,
+                           794,
+                           516,
+                           1024
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017b5",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "الجفراني 2026 - علموه || كلمات شامان القحطاني - رجل الاعمال عبدالعزيز بن سليم التميمي",
+                            "bounds": [
+                             108,
+                             794,
+                             516,
+                             1024
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017bb",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           540,
+                           794,
+                           948,
+                           1024
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017bc",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Haiwaan - Official Trailer | Akshay Kumar, Saif Ali Khan, Boman, Shriya, Saiyami | Priyadarshan",
+                            "bounds": [
+                             540,
+                             794,
+                             948,
+                             1024
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017c2",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           972,
+                           794,
+                           1380,
+                           1024
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017c3",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Haifa Wehbe - Nogha (Official Music Video) هيفاء وهبي - نوغا",
+                            "bounds": [
+                             972,
+                             794,
+                             1380,
+                             1024
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017c9",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1404,
+                           794,
+                           1812,
+                           1024
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017ca",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Kadim Al Sahir - Todakhinina (feat. Cindy Latty) (Official Lyric Video) / كاظم الساهر - تدخنين",
+                            "bounds": [
+                             1404,
+                             794,
+                             1812,
+                             1024
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017d0",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1836,
+                           794,
+                           1920,
+                           1024
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017d1",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "يارفيقي - عناد الشيباني & خالد ال بريك - راكب اللي داخلية مثل دم الغزال 2026 ",
+                            "bounds": [
+                             1836,
+                             794,
+                             1920,
+                             1024
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff000017d7",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/channel",
+                      "bounds": [
+                       0,
+                       1066,
+                       1920,
+                       1080
+                      ],
+                      "flags": [
+                       "collection_item"
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff000017e0",
+                        "class": "android.widget.TextView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/channel_title",
+                        "text": "Top selling movies",
+                        "bounds": [
+                         0,
+                         1082,
+                         1108,
+                         1080
+                        ],
+                        "flags": [
+                         "invisible"
+                        ]
+                       },
+                       {
+                        "id": "ffffffff000017e1",
+                        "class": "android.widget.GridView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/card_list",
+                        "bounds": [
+                         0,
+                         1098,
+                         1920,
+                         1080
+                        ],
+                        "flags": [
+                         "focusable",
+                         "scrollable",
+                         "invisible"
+                        ],
+                        "actions": 1,
+                        "collection": [
+                         1,
+                         16
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff000017e3",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           108,
+                           1130,
+                           516,
+                           1080
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "invisible",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017e4",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Shutter Island",
+                            "bounds": [
+                             108,
+                             1130,
+                             516,
+                             1080
+                            ],
+                            "flags": [
+                             "invisible"
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017ea",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           540,
+                           1130,
+                           948,
+                           1080
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "invisible",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017eb",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "The Beekeeper",
+                            "bounds": [
+                             540,
+                             1130,
+                             948,
+                             1080
+                            ],
+                            "flags": [
+                             "invisible"
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017f1",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           972,
+                           1130,
+                           1380,
+                           1080
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "invisible",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017f2",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "Dune: Part One",
+                            "bounds": [
+                             972,
+                             1130,
+                             1380,
+                             1080
+                            ],
+                            "flags": [
+                             "invisible"
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017f8",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1404,
+                           1130,
+                           1812,
+                           1080
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "invisible",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff000017f9",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "RESIDENT EVIL",
+                            "bounds": [
+                             1404,
+                             1130,
+                             1812,
+                             1080
+                            ],
+                            "flags": [
+                             "invisible"
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "id": "ffffffff000017ff",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/item_view",
+                          "bounds": [
+                           1836,
+                           1130,
+                           1920,
+                           1080
+                          ],
+                          "flags": [
+                           "focusable",
+                           "clickable",
+                           "long_clickable",
+                           "invisible",
+                           "collection_item"
+                          ],
+                          "actions": 7,
+                          "children": [
+                           {
+                            "id": "ffffffff00001800",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/image",
+                            "desc": "X2",
+                            "bounds": [
+                             1836,
+                             1130,
+                             1920,
+                             1080
+                            ],
+                            "flags": [
+                             "invisible"
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "id": "ffffffff0000170e",
+                    "class": "android.widget.ImageView",
+                    "package": "com.google.android.tvlauncher",
+                    "view_id": "com.google.android.tvlauncher:id/page_logo_image_view",
+                    "bounds": [
+                     116,
+                     70,
+                     366,
+                     106
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "id": "ffffffff00001716",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.google.android.tvlauncher",
+                  "bounds": [
+                   0,
+                   0,
+                   1920,
+                   256
+                  ],
+                  "children": [
+                   {
+                    "id": "ffffffff00001717",
+                    "class": "android.widget.ImageView",
+                    "package": "com.google.android.tvlauncher",
+                    "view_id": "com.google.android.tvlauncher:id/system_bar_background",
+                    "bounds": [
+                     0,
+                     0,
+                     1920,
+                     256
+                    ]
+                   },
+                   {
+                    "id": "ffffffff00001718",
+                    "class": "android.widget.LinearLayout",
+                    "package": "com.google.android.tvlauncher",
+                    "view_id": "com.google.android.tvlauncher:id/items_container",
+                    "bounds": [
+                     0,
+                     0,
+                     1920,
+                     188
+                    ],
+                    "children": [
+                     {
+                      "id": "ffffffff00001719",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/search_widget",
+                      "bounds": [
+                       50,
+                       48,
+                       295,
+                       170
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff0000171a",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/mic_orb",
+                        "bounds": [
+                         92,
+                         48,
+                         164,
+                         120
+                        ],
+                        "flags": [
+                         "focusable",
+                         "clickable"
+                        ],
+                        "actions": 3,
+                        "children": [
+                         {
+                          "id": "ffffffff0000171b",
+                          "class": "android.view.View",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/orb_background",
+                          "bounds": [
+                           92,
+                           48,
+                           164,
+                           120
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000171c",
+                          "class": "android.widget.ImageView",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/search_icon",
+                          "desc": "Click to speak",
+                          "bounds": [
+                           108,
+                           64,
+                           148,
+                           104
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff0000171e",
+                        "class": "android.widget.TextView",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/search_text",
+                        "text": "Search",
+                        "bounds": [
+                         168,
+                         60,
+                         295,
+                         107
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00001723",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "bounds": [
+                       295,
+                       46,
+                       1428,
+                       122
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff00001724",
+                        "class": "android.view.View",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/tab_title_background",
+                        "bounds": [
+                         295,
+                         52,
+                         1428,
+                         116
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00001725",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.google.android.tvlauncher",
+                        "view_id": "com.google.android.tvlauncher:id/tab_title_container",
+                        "bounds": [
+                         295,
+                         60,
+                         698,
+                         107
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00001726",
+                          "class": "android.widget.TextView",
+                          "package": "com.google.android.tvlauncher",
+                          "text": "Home",
+                          "desc": "Selected Home tab",
+                          "bounds": [
+                           295,
+                           60,
+                           438,
+                           107
+                          ],
+                          "flags": [
+                           "focusable",
+                           "focused"
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001727",
+                          "class": "android.widget.TextView",
+                          "package": "com.google.android.tvlauncher",
+                          "text": "Shop",
+                          "desc": "Selected Shop tab",
+                          "bounds": [
+                           438,
+                           60,
+                           568,
+                           107
+                          ],
+                          "flags": [
+                           "focusable"
+                          ],
+                          "actions": 1
+                         },
+                         {
+                          "id": "ffffffff00001728",
+                          "class": "android.widget.TextView",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/end_tab_title_view",
+                          "text": "Apps",
+                          "desc": "Selected Apps tab",
+                          "bounds": [
+                           568,
+                           60,
+                           698,
+                           107
+                          ],
+                          "flags": [
+                           "focusable"
+                          ],
+                          "actions": 1
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff0000173a",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/inputs",
+                      "desc": "Inputs",
+                      "bounds": [
+                       1428,
+                       36,
+                       1532,
+                       140
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff0000173b",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.google.android.tvlauncher",
+                        "bounds": [
+                         1428,
+                         36,
+                         1532,
+                         140
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff0000173c",
+                          "class": "android.view.View",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_background",
+                          "bounds": [
+                           1428,
+                           36,
+                           1532,
+                           140
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000173d",
+                          "class": "android.widget.ImageView",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_icon",
+                          "bounds": [
+                           1456,
+                           64,
+                           1504,
+                           112
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00001744",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/settings",
+                      "desc": "Settings, button",
+                      "bounds": [
+                       1524,
+                       36,
+                       1628,
+                       140
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00001745",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.google.android.tvlauncher",
+                        "bounds": [
+                         1524,
+                         36,
+                         1628,
+                         140
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00001746",
+                          "class": "android.view.View",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_background",
+                          "bounds": [
+                           1524,
+                           36,
+                           1628,
+                           140
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00001747",
+                          "class": "android.widget.ImageView",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_icon",
+                          "bounds": [
+                           1552,
+                           64,
+                           1600,
+                           112
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00001749",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.google.android.tvlauncher",
+                      "bounds": [
+                       1620,
+                       36,
+                       1724,
+                       140
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff0000174a",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.google.android.tvlauncher",
+                        "bounds": [
+                         1620,
+                         36,
+                         1724,
+                         140
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff0000174b",
+                          "class": "android.view.View",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_background",
+                          "bounds": [
+                           1620,
+                           36,
+                           1724,
+                           140
+                          ]
+                         },
+                         {
+                          "id": "ffffffff0000174d",
+                          "class": "android.widget.FrameLayout",
+                          "package": "com.google.android.tvlauncher",
+                          "view_id": "com.google.android.tvlauncher:id/button_account_particle_disc",
+                          "desc": "Owner, button",
+                          "bounds": [
+                           1652,
+                           68,
+                           1692,
+                           108
+                          ],
+                          "children": [
+                           {
+                            "id": "ffffffff0000174e",
+                            "class": "android.widget.ImageView",
+                            "package": "com.google.android.tvlauncher",
+                            "view_id": "com.google.android.tvlauncher:id/og_apd_internal_image_view",
+                            "bounds": [
+                             1652,
+                             68,
+                             1692,
+                             108
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00001752",
+                      "class": "android.widget.TextView",
+                      "package": "com.google.android.tvlauncher",
+                      "view_id": "com.google.android.tvlauncher:id/clock",
+                      "text": "1:56",
+                      "desc": "1:56",
+                      "bounds": [
+                       1736,
+                       64,
+                       1812,
+                       118
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

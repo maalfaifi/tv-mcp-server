@@ -1,0 +1,743 @@
+{
+ "format": 1,
+ "width": 1920,
+ "height": 1080,
+ "taken_at_ms": 1796554619271,
+ "event_package": "com.android.tv.settings",
+ "event_activity": "com.android.tv.settings.MainSettings",
+ "ime_package": "com.google.android.inputmethod.latin",
+ "windows": [
+  {
+   "id": 278,
+   "type": "app",
+   "layer": 0,
+   "title": "Settings",
+   "focused": true,
+   "active": true,
+   "bounds": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "package": "com.android.tv.settings",
+   "root": {
+    "id": "ffffffff7ffffffe",
+    "class": "android.widget.FrameLayout",
+    "package": "com.android.tv.settings",
+    "bounds": [
+     0,
+     0,
+     1920,
+     1080
+    ],
+    "children": [
+     {
+      "id": "ffffffff00000a5e",
+      "class": "android.widget.LinearLayout",
+      "package": "com.android.tv.settings",
+      "bounds": [
+       0,
+       0,
+       1920,
+       1080
+      ],
+      "children": [
+       {
+        "id": "ffffffff00000a60",
+        "class": "android.widget.FrameLayout",
+        "package": "com.android.tv.settings",
+        "view_id": "android:id/content",
+        "bounds": [
+         0,
+         0,
+         1920,
+         1080
+        ],
+        "children": [
+         {
+          "id": "ffffffff00000a61",
+          "class": "android.widget.FrameLayout",
+          "package": "com.android.tv.settings",
+          "view_id": "com.android.tv.settings:id/settings_dialog_container",
+          "bounds": [
+           0,
+           0,
+           1920,
+           1080
+          ],
+          "children": [
+           {
+            "id": "ffffffff00000a62",
+            "class": "android.widget.FrameLayout",
+            "package": "com.android.tv.settings",
+            "view_id": "com.android.tv.settings:id/settings_preference_fragment_container",
+            "bounds": [
+             1200,
+             0,
+             1920,
+             1080
+            ],
+            "children": [
+             {
+              "id": "ffffffff00000a63",
+              "class": "android.widget.LinearLayout",
+              "package": "com.android.tv.settings",
+              "view_id": "com.android.tv.settings:id/main_frame",
+              "bounds": [
+               1200,
+               0,
+               1920,
+               1080
+              ],
+              "children": [
+               {
+                "id": "ffffffff00000a64",
+                "class": "android.widget.FrameLayout",
+                "package": "com.android.tv.settings",
+                "view_id": "com.android.tv.settings:id/decor_title_container",
+                "bounds": [
+                 1200,
+                 0,
+                 1920,
+                 182
+                ],
+                "children": [
+                 {
+                  "id": "ffffffff00000a65",
+                  "class": "android.widget.TextView",
+                  "package": "com.android.tv.settings",
+                  "view_id": "com.android.tv.settings:id/decor_title",
+                  "text": "Settings",
+                  "bounds": [
+                   1200,
+                   54,
+                   1920,
+                   182
+                  ],
+                  "flags": [
+                   "focused",
+                   "selected"
+                  ]
+                 }
+                ]
+               },
+               {
+                "id": "ffffffff00000a66",
+                "class": "android.widget.LinearLayout",
+                "package": "com.android.tv.settings",
+                "bounds": [
+                 1200,
+                 182,
+                 1920,
+                 1080
+                ],
+                "children": [
+                 {
+                  "id": "ffffffff00000a67",
+                  "class": "android.widget.FrameLayout",
+                  "package": "com.android.tv.settings",
+                  "view_id": "android:id/list_container",
+                  "bounds": [
+                   1200,
+                   182,
+                   1920,
+                   1080
+                  ],
+                  "children": [
+                   {
+                    "id": "ffffffff00000a68",
+                    "class": "androidx.recyclerview.widget.RecyclerView",
+                    "package": "com.android.tv.settings",
+                    "view_id": "com.android.tv.settings:id/list",
+                    "bounds": [
+                     1200,
+                     182,
+                     1920,
+                     1080
+                    ],
+                    "flags": [
+                     "focusable"
+                    ],
+                    "actions": 1,
+                    "collection": [
+                     8,
+                     1
+                    ],
+                    "children": [
+                     {
+                      "id": "ffffffff00000a6a",
+                      "class": "android.widget.FrameLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       182,
+                       1920,
+                       258
+                      ],
+                      "flags": [
+                       "heading"
+                      ],
+                      "children": [
+                       {
+                        "id": "ffffffff00000a6b",
+                        "class": "android.widget.TextView",
+                        "package": "com.android.tv.settings",
+                        "view_id": "android:id/title",
+                        "text": "General Settings",
+                        "bounds": [
+                         1248,
+                         203,
+                         1425,
+                         236
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a6c",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       258,
+                       1920,
+                       387
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable",
+                       "collection_item"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a6d",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         298,
+                         1328,
+                         346
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a6e",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           298,
+                           1296,
+                           346
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a6f",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         258,
+                         1808,
+                         387
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a71",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Network & Internet",
+                          "bounds": [
+                           1328,
+                           286,
+                           1558,
+                           324
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00000a72",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/summary",
+                          "text": "Home-WiFi-5GHz",
+                          "bounds": [
+                           1328,
+                           328,
+                           1618,
+                           361
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a75",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       387,
+                       1920,
+                       483
+                      ],
+                      "flags": [
+                       "focusable",
+                       "focused",
+                       "clickable"
+                      ],
+                      "actions": 2,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a76",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         411,
+                         1328,
+                         459
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a77",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           411,
+                           1296,
+                           459
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a78",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         387,
+                         1808,
+                         483
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a7a",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "TV",
+                          "bounds": [
+                           1328,
+                           415,
+                           1363,
+                           453
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a7e",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       483,
+                       1920,
+                       612
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable",
+                       "collection_item"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a7f",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         523,
+                         1328,
+                         571
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a80",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           523,
+                           1296,
+                           571
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a81",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         483,
+                         1808,
+                         612
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a83",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Accounts & Sign In",
+                          "bounds": [
+                           1328,
+                           511,
+                           1561,
+                           549
+                          ]
+                         },
+                         {
+                          "id": "ffffffff00000a84",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/summary",
+                          "text": "owner@example.com",
+                          "bounds": [
+                           1328,
+                           553,
+                           1619,
+                           586
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a87",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       612,
+                       1920,
+                       708
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a88",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         636,
+                         1328,
+                         684
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a89",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           636,
+                           1296,
+                           684
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a8a",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         612,
+                         1808,
+                         708
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a8c",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Apps",
+                          "bounds": [
+                           1328,
+                           640,
+                           1392,
+                           678
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a90",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       708,
+                       1920,
+                       804
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a91",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         732,
+                         1328,
+                         780
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a92",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           732,
+                           1296,
+                           780
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a93",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         708,
+                         1808,
+                         804
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a95",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Timer",
+                          "bounds": [
+                           1328,
+                           736,
+                           1401,
+                           774
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000a99",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       804,
+                       1920,
+                       900
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000a9a",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         828,
+                         1328,
+                         876
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a9b",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           828,
+                           1296,
+                           876
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000a9c",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         804,
+                         1808,
+                         900
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000a9e",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Device Preferences",
+                          "bounds": [
+                           1328,
+                           832,
+                           1569,
+                           870
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "id": "ffffffff00000aa2",
+                      "class": "android.widget.LinearLayout",
+                      "package": "com.android.tv.settings",
+                      "bounds": [
+                       1200,
+                       900,
+                       1920,
+                       996
+                      ],
+                      "flags": [
+                       "focusable",
+                       "clickable"
+                      ],
+                      "actions": 3,
+                      "children": [
+                       {
+                        "id": "ffffffff00000aa3",
+                        "class": "android.widget.FrameLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/icon_frame",
+                        "bounds": [
+                         1248,
+                         924,
+                         1328,
+                         972
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000aa4",
+                          "class": "android.widget.ImageView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/icon",
+                          "bounds": [
+                           1248,
+                           924,
+                           1296,
+                           972
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "id": "ffffffff00000aa5",
+                        "class": "android.widget.LinearLayout",
+                        "package": "com.android.tv.settings",
+                        "view_id": "com.android.tv.settings:id/body_frame",
+                        "bounds": [
+                         1328,
+                         900,
+                         1808,
+                         996
+                        ],
+                        "children": [
+                         {
+                          "id": "ffffffff00000aa7",
+                          "class": "android.widget.TextView",
+                          "package": "com.android.tv.settings",
+                          "view_id": "android:id/title",
+                          "text": "Remotes & Accessories",
+                          "bounds": [
+                           1328,
+                           928,
+                           1622,
+                           966
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
