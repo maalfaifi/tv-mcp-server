@@ -112,6 +112,25 @@ public final class TvState {
         }
     }
 
+    /**
+     * Foreground package: what activity events said, else (no event seen since the service connected) the
+     * top-most app window covering at least half the screen; null if unknown.
+     */
+    public String foregroundPackage() {
+        String fg = device.foregroundPackage();
+        if (fg != null) return fg;
+        UiScreen s = device.capture();
+        if (s == null) return null;
+        long screenArea = (long) Math.max(1, s.width) * Math.max(1, s.height);
+        UiScreen.Window top = null;
+        for (UiScreen.Window w : s.windows) {
+            long area = (long) Math.max(0, w.bounds[2] - w.bounds[0]) * Math.max(0, w.bounds[3] - w.bounds[1]);
+            if (!"app".equals(w.type) || w.packageName == null || area * 2 < screenArea) continue;
+            if (top == null || w.layer > top.layer) top = w;
+        }
+        return top == null ? null : top.packageName;
+    }
+
     /** True if the top-most window covering at least half the screen belongs to pkg. */
     boolean onTop(String pkg) {
         UiScreen s = device.capture();

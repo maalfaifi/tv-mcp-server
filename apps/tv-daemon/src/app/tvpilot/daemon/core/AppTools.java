@@ -43,7 +43,7 @@ public final class AppTools {
                 json.add(Json.obj("package", InfoTool.clip(a.packageName, 200), "label", label, "system", a.system));
                 inner.append('"').append(label).append("\" ").append(a.packageName).append(a.system ? " (system)" : "").append('\n');
             }
-            String fg = tv.device.foregroundPackage();
+            String fg = tv.foregroundPackage();
             String foreground = fg == null ? "" : InfoTool.clip(fg, 200);
             String text = apps.size() + " launcher apps. Foreground: " + (foreground.isEmpty() ? "unknown" : foreground)
                     + ". Launch one with tv_launch(app=<package>).\n" + Render.wrap(inner.toString().trim());

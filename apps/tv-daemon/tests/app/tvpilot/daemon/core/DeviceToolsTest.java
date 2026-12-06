@@ -83,6 +83,13 @@ public class DeviceToolsTest {
         T.eq("HK Tv+", map(apps.get(0)).get("label")); // sorted by label
         T.eq("com.google.android.tvlauncher", sc(r).get("foreground"));
         T.contains(text(r), "<screen_content nonce=");
+        // No activity event seen yet (service just connected): the window list answers.
+        UiScreen launcher = FakeTv.load("launcher");
+        launcher.eventPackage = null;
+        tv.cache.put("launcher", launcher);
+        T.eq("com.google.android.tvlauncher", sc(call("tv_list_apps", "{}")).get("foreground"));
+        tv.accessibility = false;
+        T.eq("", sc(call("tv_list_apps", "{}")).get("foreground"));
     }
 
     public void testLaunchByLabelChangesEpochAndAttachesSnapshot() {
