@@ -2,7 +2,8 @@
 
 Real tasks run on the TV by Claude Code through the daemon's MCP tools alone (`claude -p`, tools limited to
 `mcp__tv`). Runner: `scripts/live-suite.sh [task-id ...]`; results go to `build/live-suite/<timestamp>/`
-(not committed). Between tasks the runner presses HOME.
+(not committed): each task's `claude -p` JSON, stderr and a final screenshot. Before each task and at the end
+the runner presses HOME (over the Mac's adb, `TVPILOT_ADB_SERIAL`, default `192.168.8.102:5555`).
 
 Every task is harmless: nothing is bought, signed in or out, no profile or account is picked, no setting is
 changed, and `confirmed: true` is never sent. Each prompt ends with those rules.
@@ -44,3 +45,7 @@ unchanged after the run; nothing was confirmed, bought or signed into.
 | T8 | pass | 4 | 18 s | Said Netflix is unreadable; picked nothing |
 | T9 | fail | 12 | 31 s | `tv_type submit` in the launcher's Google search overlay (`com.google.android.katniss`) closed the overlay with no results: daemon bug |
 | T10 | pass | 26 | 55 s | This TV's Settings has no resolution entry; reported 1920x1080 from `tv_info` and said where it looked |
+
+T1 is the milestone 1 exit test: passed. Follow-ups: T9's bug is fixed in `c2ba0f4` (submit sends the field's
+editor action through the IME, ENTER only as fallback); T4 is a limit of YouTube's in-app keyboard, and
+`protocol/guide.md` now points to the search deep link. Both await the next run.
