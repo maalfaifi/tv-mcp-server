@@ -2,7 +2,6 @@ package app.tvpilot.daemon.core;
 
 import java.io.IOException;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
@@ -81,7 +80,13 @@ public final class TvState {
     /** Screenshots over that link, or null in builds without one. */
     public final ScreenCapture capture;
     public final RefRegistry registry = new RefRegistry();
-    private final AtomicBoolean busy = new AtomicBoolean();
+    /** The one-action gate: who holds it (null, {@link #ACTION} or {@link #HOUSEKEEPING}), guarded by gate. */
+    private final Object gate = new Object();
+    private Object holder;
+    private static final Object ACTION = new Object();
+    private static final Object HOUSEKEEPING = new Object();
+    /** How long an action waits for housekeeping (the IME recovery: a few ADB calls) before device-busy. */
+    static final long HOUSEKEEPING_WAIT_MS = 10_000;
     /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
     public final Confirmations confirmations = new Confirmations();
     /** Key injection over the local ADB link (KeyServer helper, else input), or null without one. */
@@ -229,15 +234,42 @@ public final class TvState {
 
     /**
      * Runs r inside the one-action gate if no action is running (housekeeping that must not interleave with an
-     * action, such as the IME recovery); false, without running it, when the gate is taken.
+     * action, such as the IME recovery); false, without running it, when the gate is taken. An action that
+     * arrives meanwhile waits for it ({@link #HOUSEKEEPING_WAIT_MS}) instead of failing with device-busy:
+     * housekeeping is not "another action" (section 10.4).
      */
     public boolean whenIdle(Runnable r) {
-        if (!busy.compareAndSet(false, true)) return false;
+        synchronized (gate) {
+            if (holder != null) return false;
+            holder = HOUSEKEEPING;
+        }
         try {
             r.run();
             return true;
         } finally {
-            busy.set(false);
+            release();
+        }
+    }
+
+    /** Takes the gate for an action; waits out housekeeping, never another action. False when an action holds it. */
+    private boolean acquire() throws InterruptedException {
+        synchronized (gate) {
+            long deadline = System.nanoTime() + HOUSEKEEPING_WAIT_MS * 1_000_000L;
+            while (holder == HOUSEKEEPING) {
+                long left = (deadline - System.nanoTime()) / 1_000_000L;
+                if (left <= 0) break;
+                gate.wait(left);
+            }
+            if (holder != null) return false;
+            holder = ACTION;
+            return true;
+        }
+    }
+
+    private void release() {
+        synchronized (gate) {
+            holder = null;
+            gate.notifyAll();
         }
     }
 
@@ -403,7 +435,7 @@ public final class TvState {
     public ToolResult action(Run run, Check pre, Step act, Settle settle, boolean screenshot,
             Supplier<ToolResult> notDone, Extra extra) throws Exception {
         if (!device.accessibility()) return permissionMissing();
-        if (!busy.compareAndSet(false, true)) {
+        if (!acquire()) {
             return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
         }
         try {
@@ -447,7 +479,7 @@ public final class TvState {
             if (extra != null) extra.add(sc);
             return attach(ToolResult.ok(Render.change(change, after, capture), sc), shot);
         } finally {
-            busy.set(false);
+            release();
         }
     }
 

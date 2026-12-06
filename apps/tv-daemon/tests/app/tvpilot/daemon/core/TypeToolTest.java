@@ -453,6 +453,43 @@ public class TypeToolTest {
         T.eq(1, ran[0]);
     }
 
+    public void testAnActionWaitsForHousekeepingInsteadOfDeviceBusy() throws Exception {
+        TvState state = new TvState(tv);
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread house = new Thread(() -> state.whenIdle(() -> {
+            inside.countDown();
+            try {
+                release.await(); // e.g. tv_info's IME recovery, a few ADB calls
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        house.start();
+        inside.await();
+        new Thread(() -> {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                // release now
+            }
+            release.countDown();
+        }).start();
+        ToolResult r = state.action("Pressed BACK", () -> true, new TvState.Settle(0, 0, null), false, null, null);
+        T.check(!r.isError, "the action ran once housekeeping was done: " + r.structured);
+        house.join();
+        // Another action holding the gate is still refused at once, and housekeeping skips it.
+        final ToolResult[] inner = {null};
+        final boolean[] idle = {true};
+        state.action("Pressed BACK", () -> {
+            inner[0] = state.action("Pressed HOME", () -> true, new TvState.Settle(0, 0, null), false, null, null);
+            idle[0] = state.whenIdle(() -> {});
+            return true;
+        }, new TvState.Settle(0, 0, null), false, null, null);
+        T.eq("device-busy", map(inner[0].structured.get("error")).get("code"));
+        T.eq(false, idle[0]);
+    }
+
     public void testSnapshotShowsOurKeyboardOnlyWhileTyping() {
         T.eq(false, map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("ime")).get("tvpilot_ime"));
         tv.defaultIme = FieldTv.OURS;
