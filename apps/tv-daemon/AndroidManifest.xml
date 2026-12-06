@@ -9,6 +9,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+ (targetSdk 34): the service's type needs its own permission, and connectedDevice also one
+         of a set of prerequisites; CHANGE_NETWORK_STATE is the normal (install-time) one that fits a LAN server. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -30,7 +34,12 @@
             </intent-filter>
         </activity>
 
-        <service android:name=".android.DaemonService" android:exported="false" />
+        <!-- connectedDevice (API 29): serves the agent host over the LAN. Not dataSync (time-limited on 15+,
+             and not startable from BOOT_COMPLETED there); not specialUse (API 34, needs a subtype property). -->
+        <service
+            android:name=".android.DaemonService"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false" />
 
         <service
             android:name=".android.TvAccessibilityService"

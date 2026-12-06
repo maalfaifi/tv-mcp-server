@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.IBinder;
 
 import java.io.ByteArrayOutputStream;
@@ -79,7 +81,13 @@ public final class DaemonService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        startForeground(NOTIFICATION_ID, notification());
+        // Android 14+ (targetSdk 34) throws MissingForegroundServiceTypeException without a type; the type
+        // argument exists from API 29 and must match the manifest's foregroundServiceType.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification());
+        }
         // Reading the asset and binding the socket stay off the main thread.
         new Thread(this::startServer, "tvpilot-start").start();
     }
