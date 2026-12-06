@@ -336,11 +336,18 @@ class TestSchemas(unittest.TestCase):
         self.assertEqual({t["name"] for t in b["tools"]}, EXPECTED_TOOLS)
         self.assertEqual(b["instructions"], read_text(os.path.join(PROTOCOL, "guide.md")))
 
+    def test_served_bundle_is_small_and_has_no_output_schemas(self):
+        tools_list = bundle.bundle()["tools"]
+        self.assertFalse(any("outputSchema" in t for t in tools_list))
+        self.assertLess(len(json.dumps(tools_list, ensure_ascii=False)), 40000)
+        full = bundle.bundle(output_schemas=True)["tools"]
+        self.assertTrue(all("outputSchema" in t for t in full))
+
 
 class TestExamples(unittest.TestCase):
     def setUp(self):
         self.tools = tools()
-        self.bundled = {t["name"]: t for t in bundle.bundle()["tools"]}
+        self.bundled = {t["name"]: t for t in bundle.bundle(output_schemas=True)["tools"]}
         self.examples = examples()
 
     def test_required_examples_exist(self):

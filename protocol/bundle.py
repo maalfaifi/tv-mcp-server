@@ -4,6 +4,11 @@
 Every $ref (to schemas/common.json or within it) is inlined, and $schema/$id/$defs are dropped, so the
 result needs no reference resolution in Java, Swift or an LLM function-calling API.
 
+The served list omits outputSchema: inlined, the shared Snapshot/ChangeSummary schemas are copied into every
+tool and the list grows from ~15 KB to ~370 KB, which every MCP client would download and may put in context.
+Results still conform to the canonical output schemas in protocol/tools/*.json; the test suites check that
+with bundle(output_schemas=True).
+
     python3 protocol/bundle.py > tools.json   # {"contract_version", "instructions", "tools": [...]}
 
 Standard library only; Python 3.9+.
@@ -75,11 +80,14 @@ def inline(schema, base_file, depth=0):
     return out
 
 
-def bundle_tool(path):
+def bundle_tool(path, output_schema=False):
     tool = load_json(path)
     out = dict(tool)
     out["inputSchema"] = inline(tool["inputSchema"], path)
-    out["outputSchema"] = inline(tool["outputSchema"], path)
+    if output_schema:
+        out["outputSchema"] = inline(tool["outputSchema"], path)
+    else:
+        out.pop("outputSchema", None)
     return out
 
 
@@ -88,9 +96,10 @@ def guide():
         return f.read()
 
 
-def bundle():
+def bundle(output_schemas=False):
+    """The served tool list. output_schemas=True includes the inlined output schemas (for tests)."""
     return {"contract_version": contract_version(), "instructions": guide(),
-            "tools": [bundle_tool(p) for p in tool_paths()]}
+            "tools": [bundle_tool(p, output_schemas) for p in tool_paths()]}
 
 
 if __name__ == "__main__":

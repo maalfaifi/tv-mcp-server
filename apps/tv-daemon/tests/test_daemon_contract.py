@@ -33,8 +33,8 @@ class DaemonResponses(unittest.TestCase):
     def setUp(self):
         self.assertTrue(os.path.isdir(DUMP_DIR), "set TVPILOT_DUMP_DIR to ContractDump's output")
         self.tools = contract.tools()
-        self.bundle = bundle.bundle()
-        self.bundled = {t["name"]: t for t in self.bundle["tools"]}
+        self.bundle = bundle.bundle()  # what tools/list serves (no outputSchema)
+        self.bundled = {t["name"]: t for t in bundle.bundle(output_schemas=True)["tools"]}
 
     def response(self, name):
         with open(os.path.join(DUMP_DIR, name + ".json"), encoding="utf-8") as f:

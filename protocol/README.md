@@ -80,7 +80,8 @@ draft differ, this file wins for the wire contract.
   | `tools/call` | Section 10. Unknown tool name → JSON-RPC error `-32602`. Everything else, including bad arguments, is a tool result |
   | `notifications/cancelled` | Cancel the named in-flight request if it has not committed (section 10.3); HTTP 202 |
 
-  Unknown methods → JSON-RPC error `-32601`. Malformed JSON → `-32700`.
+  Unknown methods → JSON-RPC error `-32601`. Malformed JSON → HTTP 400 with a JSON-RPC error body, code `-32700`
+  and `id: null`. JSON-RPC batches are not supported in v0.1 and get the same HTTP 400 answer.
 - **Timeouts:** every tool finishes within 15 s, except `tv_wait_for` (its `timeout_s` + 2 s). Clients SHOULD
   use a 45 s HTTP timeout. If the connection drops mid-call the client cannot know whether the action ran: the
   client MUST treat it as outcome-unknown and call `tv_snapshot` before anything else.
@@ -337,6 +338,10 @@ Tool failures are **tool results**, not JSON-RPC errors: `isError: true`, `struc
 `$defs/ErrorResult` = `{"error": {"code", "message", "retryable", "committed", "details"?}, "change"?}`, and
 `content[0]` is a text block with the message. Every tool's `outputSchema` is `oneOf` its success shape and
 `ErrorResult`.
+
+**`tools/list` omits `outputSchema`.** The canonical output schemas live in `protocol/tools/*.json`, and every
+result conforms to them (the test suites check this). They are not served: inlined, they would grow the list
+from about 15 KB to about 370 KB for every client, for no benefit to the model.
 
 ### 10.2 Codes (closed list; messages are open)
 
