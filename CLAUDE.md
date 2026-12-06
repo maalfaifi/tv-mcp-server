@@ -47,14 +47,18 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
     the session's transport controls via the KeyServer helper (seek works on YouTube), else media keys; volume =
     `dumpsys audio` + volume keys / `media volume --set` (music stream 0-100; owner's level was 5). mDNS
     `_tvpilot._tcp` (instance `MiTV-MOOQ0`). Launcher search ("Click to type") is a real EditText with set_text;
-    its rotating hint changes its ref, so type there without a ref. Debug: `DumpReceiver --es type_skip set_text|none`.
+    its rotating hint changes its ref, so type there without a ref. Debug: `DumpReceiver --es type_skip set_text|ime_submit|none`.
   - Review fixes (2026-12-06, installed and checked on the TV): the IME refuses password/PIN editors and other
     apps' editors; the keyboard to restore is kept in `files/ime_previous` until switched back (restored at start
     and by `tv_info` when idle; a failed switch-back is an error); `ime set` ids are single-quoted. `tv_type`
     submit presses ENTER only on the focused target; its confirmations cover the exact text. CENTER is one press
     per `tv_key` call. PIN fields are also found by hint/view id (EN + AR) and 4-6 digit number fields.
     `tv_open_link` opens only https/http/vnd.youtube/youtube/nflx/market/settings. HTTP: 5 s first-byte/idle
-    timeout, 4 connections per address. Known gap: LEFT/RIGHT on Settings sliders is never classified.
+    timeout, 4 connections per address. Later fixes: `tv_type` submit sends the field's editor action through
+    the IME (ENTER only as fallback; fixed live T9); the floor flags Allow on permission/USB-debugging prompts and
+    a bare Continue/OK outside Settings when the page shows a price/plan/sign-in; split PIN boxes are sensitive;
+    CENTER confirmations are bound to the press kind, link confirmations to the handling app.
+    Known gap: LEFT/RIGHT on Settings sliders is never classified.
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -70,6 +74,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
 299 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
+Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-suite.md.
 
 ## Current state
 - TV: Xiaomi MiTV (model `MiTV-MOOQ0` per `Build.MODEL`, Android 10 / API 29, Google TV launcher `com.google.android.tvlauncher`,
@@ -88,6 +93,7 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
 - Each `uiautomator dump` takes ~2-2.5 s, so ADB navigation costs ~5 s per key press.
 - Per-app perception: docs/app-perception-audit.md. Launcher/Settings/Xiaomi TV+ have good trees; YouTube,
   YouTube Music, Prime are screenshot-only; Netflix is fully blind via ADB (empty tree, capture blocked).
+  YouTube's search uses an in-app keyboard with no text field: `tv_type` cannot type there; use the deep link.
   Enabling our own AccessibilityService changed nothing for YouTube/Prime/Netflix (same placeholder trees).
 - The launcher here is the classic "Android TV Home" UI (`com.google.android.tvlauncher`, tabs Home/Shop/Apps,
   rows "Favorite Apps", ...). The screensaver is a full-screen system window (`com.mitv.dream`); HOME wakes it.
@@ -108,8 +114,11 @@ The prototype's suite alone: `cd prototype && python3 -m unittest discover -s te
    key/select part of the safety floor) and stage 4 (`tv_type` + IME, `tv_media`, `tv_volume`, playback,
    `tv_wait_for` playing/paused, mDNS) are done and verified on the TV. Ask the user before installing new stages, enabling any accessibility service or
    connecting the daemon to local ADB. Never touch the user's `local.tvhelper` app.
-3. Then connect Claude Code to the daemon (decision A22) and run the live task suite. Milestone 1 exit test:
-   "open YouTube and search for lofi" from Claude Code, through the daemon alone. `apps/host` is postponed (A20).
+3. Done: Claude Code connected to the daemon (A22). Milestone 1 exit test ("open YouTube and search for lofi",
+   daemon alone) passed 2026-12-06 via Claude Code headless (`claude -p`). Live suite run 1: 8/10 (T4 YouTube
+   in-app keyboard, T9 launcher submit, since fixed). External review fixes merged.
+4. Next: a call log/history of tool calls (proposed), the LEFT/RIGHT Settings slider gap, a live suite re-run.
+   `apps/host` stays postponed (A20).
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (prototype/tvpilot/agent.py enforces a confirmation).
