@@ -19,11 +19,13 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
   something, `tv_focus(ref)` to only move to it. The TV navigates there itself; do not count arrow presses.
 - When the tree is opaque or none, request `screenshot: true` (on `tv_snapshot` or the action), read the focus
   highlight from the image, and move with `tv_key` (UP/DOWN/LEFT/RIGHT, CENTER to press, BACK).
+- CENTER is one press per `tv_key` call (`times` 1): read the result before pressing again.
 - Open apps with `tv_launch` (use `tv_list_apps` for the exact package; never guess package names) instead of
   navigating the home screen. For searching inside an app, prefer a deep link with `tv_open_link` over typing
   on an on-screen keyboard, e.g. `https://www.youtube.com/results?search_query=<words>`.
-- Type with `tv_type` (any language, Arabic included). Use `tv_wait_for` after slow actions (app start, video
-  load) instead of repeated snapshots.
+- Type with `tv_type` (any language, Arabic included) into text fields the snapshot lists. YouTube's search
+  screen has its own on-screen keyboard and no text field, so `tv_type` cannot type there: use the search deep
+  link. Use `tv_wait_for` after slow actions (app start, video load) instead of repeated snapshots.
 - `BACK` leaves a screen; `tv_home` returns to the launcher and is the reset when lost.
 
 ## Google TV launcher quirks
@@ -35,6 +37,8 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
   `tv_select` handles this and opens the app; with raw `tv_key` CENTER, press CENTER again on "Open".
   Prefer `tv_launch` for apps anyway.
 - When the page scrolls, the top tab bar leaves the screen and its refs go stale: take a fresh snapshot.
+- To search from the home screen: `tv_select` the search field ("Click to type"), then `tv_type` with
+  `submit: true` and no ref (the field's hint rotates, so its ref keeps going stale).
 
 ## Apps on this TV
 - Good element trees: the launcher, Settings, Xiaomi TV+ (live TV; its video is black in screenshots, but
@@ -49,8 +53,9 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
   changes return `needs-confirmation` with a summary. In opaque apps (YouTube, Prime Video, Netflix) the TV
   cannot read what OK would press, so check the screenshot for prices, "Rent", "Buy" or "Subscribe" yourself
   and ask the user before pressing. Show the summary to the user and ask. Only if they say yes
-  to that exact action, repeat the same call with `confirmed: true`. Never set `confirmed` on your own, and
-  never reuse a yes for a different action.
+  to that exact action, repeat the same call (same arguments) with `confirmed: true` within
+  2 minutes; one yes covers one press. Never set `confirmed` on your own, and never reuse a yes for a
+  different action.
 - Choosing a profile or account ("Who's watching?") is always the user's choice: ask them.
 - Never type passwords or PINs (refused); ask the user to enter them with the remote. There is no power or
   sleep key: the TV must stay on for you to reach it.
