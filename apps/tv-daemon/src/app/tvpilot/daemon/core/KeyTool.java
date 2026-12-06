@@ -144,9 +144,13 @@ public final class KeyTool implements Tool {
         TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
             Snapshot.Item focused = run.before.focused();
             if (focused == null) return null; // nothing readable has focus: not classified
-            return tv.confirmations.gate("tv_key", "focus", run.before, focused, confirmed,
-                    "Press CENTER on [" + focused.ref + "]", "call tv_key again with key CENTER, times 1 and "
-                            + "confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
+            // The approval covers one kind of press: a long press (often a different action, such as a card
+            // menu) is asked about on its own.
+            String kind = longPress ? "long" : "short";
+            return tv.confirmations.gate("tv_key", "focus " + kind, run.before, focused, confirmed,
+                    (longPress ? "Long-press" : "Press") + " CENTER on [" + focused.ref + "]", "call tv_key again with "
+                            + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
+                            + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
         };
         return tv.action(new TvState.Run(action), floor, run -> {
             try {
