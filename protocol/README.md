@@ -318,7 +318,7 @@ volume keys are never flagged.)
 | `subscription` | subscribe, subscription, free trial, start trial, upgrade, join, membership, plan; اشترك، اشتراك، تجربة مجانية، ترقية، عضوية |
 | `sign_in_out` | sign in, sign out, log in, log out, sign up, register, remove account; تسجيل الدخول، تسجيل الخروج، إنشاء حساب |
 | `account_switch` | switch account/profile, add account/profile, manage profiles, "Who's watching?", any element on a profile or account picker; تبديل الحساب، الملف الشخصي، من يشاهد |
-| `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged |
+| `settings` | In a system Settings package (`com.android.tv.settings` and vendor equivalents): toggles, sliders, checkable items, and labels such as reset, factory, delete, uninstall, clear data, forget, disable, turn off; إعادة ضبط، حذف، إلغاء التثبيت، مسح البيانات، إيقاف. Links that open Settings. Plain menu navigation inside Settings is not flagged. A row counts as a toggle when it contains a switch or checkbox, even if the switch itself is not focusable (Settings draws the switch inside the clickable row). Menu entries are flagged by keyword only when their label starts with the risky word, so entries that merely open sub-pages pass |
 
 
 Context = the target's label and detail, its row title, the focused field's hint (for `submit`), any

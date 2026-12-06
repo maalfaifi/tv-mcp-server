@@ -27,10 +27,14 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 - `BACK` leaves a screen; `tv_home` returns to the launcher and is the reset when lost.
 
 ## Google TV launcher quirks
-- Move to the target's row first, then sideways: pressing RIGHT on the top tab bar switches tabs (For you,
-  Movies, Shows, Apps, Library) instead of moving within a row.
+- Move to the target's row first, then sideways: pressing RIGHT on the top tab bar switches tabs (Search,
+  Home, Shop, Apps) instead of moving within a row.
 - Carousels keep focus at a fixed slot and scroll items underneath, so focus can stay in place while the
   focused item changes. Trust the focused label, not its position.
+- Pressing an app card can open a small card menu (Open / Move / Remove from favorites) instead of the app.
+  `tv_select` handles this and opens the app; with raw `tv_key` CENTER, press CENTER again on "Open".
+  Prefer `tv_launch` for apps anyway.
+- When the page scrolls, the top tab bar leaves the screen and its refs go stale: take a fresh snapshot.
 
 ## Apps on this TV
 - Good element trees: the launcher, Settings, Xiaomi TV+ (live TV; its video is black in screenshots, but
