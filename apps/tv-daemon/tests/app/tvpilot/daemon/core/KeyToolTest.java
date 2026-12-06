@@ -98,22 +98,75 @@ public class KeyToolTest {
         T.eq(true, error(call("{\"key\":\"DOWN\"}")).get("committed"));
     }
 
-    public void testCenterGoesThroughTheCommitGuardWhenInstalled() throws Exception {
-        TvState state = new TvState(tv, tv.adb);
-        int[] checks = {0};
-        state.commitGuard = (tool, args, confirmed) -> {
-            checks[0]++;
-            return confirmed ? null : ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, "Ask the user first.");
-        };
-        KeyTool k = new KeyTool(state, new KeyTool.InputCommand(tv.adb));
-        T.check(k.call(Fixtures.map(Json.parse("{\"key\":\"DOWN\"}"))).isError == false, "arrows are never checked");
-        T.eq(0, checks[0]);
-        ToolResult r = k.call(Fixtures.map(Json.parse("{\"key\":\"CENTER\"}")));
-        T.eq("needs-confirmation", map(r.structured.get("error")).get("code"));
-        T.eq(1, checks[0]);
-        T.eq("shell:input keyevent 20", tv.adb.last());
-        T.check(!k.call(Fixtures.map(Json.parse("{\"key\":\"CENTER\",\"confirmed\":true}"))).isError, "confirmed goes ahead");
+    /** Shows a screen whose focused button looks like a purchase. */
+    private UiNode showRentScreen() {
+        UiNode rent = SnapshotTest.button("rent", "Rent HD $3.99", 100, 100, 600, 160);
+        rent.focused = true;
+        UiNode trailer = SnapshotTest.button("tr", "Trailer", 700, 100, 1000, 160);
+        tv.cache.put("rent", SnapshotTest.screen("com.google.android.videos", "com.google.android.videos.Details",
+                rent, trailer));
+        tv.show("rent");
+        return rent;
+    }
+
+    public void testCenterOnAFlaggedElementNeedsConfirmation() {
+        UiNode rent = showRentScreen();
+        Map<String, Object> e = error(call("{\"key\":\"CENTER\"}"));
+        T.eq("needs-confirmation", e.get("code"));
+        T.eq(false, e.get("committed"));
+        T.eq(0, tv.adb.ran.size()); // nothing pressed
+        Map<String, Object> c = map(map(e.get("details")).get("confirmation"));
+        T.eq("purchase", c.get("category"));
+        T.eq("Press CENTER on [1]", c.get("action"));
+        T.eq(java.util.Arrays.asList("rent", "$3.99"), c.get("matched"));
+        T.eq(120L, ((Number) c.get("expires_in_s")).longValue());
+        T.eq("Rent HD $3.99", map(c.get("target")).get("label"));
+        T.contains((String) e.get("message"), "call tv_key again with key CENTER, times 1 and confirmed: true");
+        // Arrows are never checked. With focus on a harmless element, CENTER is not flagged.
+        T.check(!call("{\"key\":\"RIGHT\"}").containsKey("isError"), "arrows pass");
+        rent.focused = false;
+        tv.cache.get("rent").windows.get(0).root.children.get(1).focused = true;
+        T.check(!call("{\"key\":\"CENTER\"}").containsKey("isError"), "trailer is harmless");
         T.eq("shell:input keyevent 23", tv.adb.last());
+    }
+
+    public void testConfirmationLifecycle() {
+        showRentScreen();
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\"}")).get("code"));
+        Map<String, Object> ok = call("{\"key\":\"CENTER\",\"confirmed\":true}");
+        T.check(!ok.containsKey("isError"), "confirmed goes ahead: " + ok);
+        T.eq("shell:input keyevent 23", tv.adb.last());
+        // One confirmation covers one press.
+        tv.adb.ran.clear();
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\",\"confirmed\":true}")).get("code"));
+        T.eq(0, tv.adb.ran.size());
+        // That re-asked; after 120 s it has expired.
+        tv.now += 121_000;
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\",\"confirmed\":true}")).get("code"));
+        T.eq(0, tv.adb.ran.size());
+        // Within the window it is accepted.
+        tv.now += 100_000;
+        T.check(!call("{\"key\":\"CENTER\",\"confirmed\":true}").containsKey("isError"), "within 120 s");
+        T.eq(1, tv.adb.ran.size());
+    }
+
+    public void testConfirmedCenterIsRecheckedAgainstTheScreen() {
+        UiNode rent = showRentScreen();
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\"}")).get("code"));
+        rent.text = "Buy HD $9.99"; // the slot now shows another offer
+        Map<String, Object> e = error(call("{\"key\":\"CENTER\",\"confirmed\":true}"));
+        T.eq("target-stale", e.get("code"));
+        T.eq(false, e.get("committed"));
+        T.eq(0, tv.adb.ran.size());
+        T.check(!((String) e.get("message")).contains("Buy"), "no screen text in messages");
+        // The stale confirmation was used up.
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\",\"confirmed\":true}")).get("code"));
+    }
+
+    public void testConfirmedIsIgnoredWhenNothingIsFlagged() {
+        T.check(!call("{\"key\":\"CENTER\",\"confirmed\":true}").containsKey("isError"), "launcher Home tab");
+        T.check(!call("{\"key\":\"CENTER\"}").containsKey("isError"), "not flagged");
+        T.eq(2, tv.adb.ran.size());
     }
 
     public void testOpaqueHintNowSuggestsTvKey() {

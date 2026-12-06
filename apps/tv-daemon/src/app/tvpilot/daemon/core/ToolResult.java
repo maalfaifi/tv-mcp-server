@@ -30,12 +30,22 @@ public final class ToolResult {
     }
 
     public static ToolResult error(ErrorCode code, String message, boolean retryable, boolean committed) {
+        return error(code, message, retryable, committed, message);
+    }
+
+    /** An error whose text block is text (it must contain message; screen text only inside a wrapper). */
+    public static ToolResult error(ErrorCode code, String message, boolean retryable, boolean committed, String text) {
         if (message == null || message.isEmpty() || message.length() > 500) {
             throw new IllegalArgumentException("error message must be 1-500 chars");
         }
         Map<String, Object> error = Json.obj("code", code.wire, "message", message,
                 "retryable", retryable, "committed", committed);
-        return new ToolResult(message, Json.obj("error", error), true);
+        return new ToolResult(text, Json.obj("error", error), true);
+    }
+
+    /** The same result with another text block (images are not carried over). */
+    public ToolResult withText(String newText) {
+        return new ToolResult(newText, structured, isError);
     }
 
     /** Attaches an image after the text block. */

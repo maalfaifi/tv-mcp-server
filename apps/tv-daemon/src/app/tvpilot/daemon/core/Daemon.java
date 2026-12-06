@@ -39,6 +39,7 @@ public final class Daemon {
             KeyTool.Sender input = new KeyTool.InputCommand(adb);
             KeyTool.Sender keys = local.keyServerApk == null ? input
                     : new KeyServerClient(adb, local.keyServerApk, input);
+            tv.keySender = keys;
             registry.implement("tv_key", new KeyTool(tv, keys));
         }
         if (tv.capture != null) registry.implement("tv_screenshot", new ScreenshotTool(tv));

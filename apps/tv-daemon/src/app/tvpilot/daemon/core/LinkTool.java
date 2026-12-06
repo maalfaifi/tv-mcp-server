@@ -6,7 +6,6 @@ import java.util.Map;
 /** tv_open_link: a VIEW intent, after the safety floor's link check (section 9.2). */
 public final class LinkTool implements Tool {
     private final TvState tv;
-    private final LinkSafety safety = new LinkSafety();
 
     public LinkTool(TvState tv) {
         this.tv = tv;
@@ -39,9 +38,15 @@ public final class LinkTool implements Tool {
                     : "That package does not open this link (or is not installed). Try without package.");
         }
         LinkSafety.Flag flag = LinkSafety.classify(uri, handler);
-        if (flag != null && !(confirmed && safety.confirm(uri, pkg, tv.device.uptimeMs()))) {
-            safety.ask(uri, pkg, tv.device.uptimeMs());
-            return needsConfirmation(flag, handler);
+        String key = "tv_open_link|" + uri + "\n" + (pkg == null ? "" : pkg);
+        long now = tv.device.uptimeMs();
+        if (flag != null && !(confirmed && tv.confirmations.take(key, now) != null)) {
+            long epoch;
+            synchronized (tv.registry) {
+                epoch = Math.max(1, tv.registry.epochId());
+            }
+            tv.confirmations.issue(key, new Confirmations.Pending(epoch, 0, uri, handler, now));
+            return needsConfirmation(flag, handler, epoch);
         }
         return tv.action("Opened link in " + handler, () -> {
             tv.device.openLink(uri, handler);
@@ -51,32 +56,22 @@ public final class LinkTool implements Tool {
     }
 
     static String describe(String category) {
-        switch (category) {
-            case "purchase": return "looks like a purchase";
-            case "subscription": return "looks like a subscription or trial";
-            case "sign_in_out": return "looks like a sign-in or sign-out";
-            case "account_switch": return "looks like an account or profile switch";
-            default: return "opens Settings";
-        }
+        return "settings".equals(category) ? "opens Settings" : SafetyFloor.describe(category);
     }
 
     @SuppressWarnings("unchecked")
-    private ToolResult needsConfirmation(LinkSafety.Flag flag, String handler) {
+    private ToolResult needsConfirmation(LinkSafety.Flag flag, String handler, long epoch) {
         String what = describe(flag.category);
         ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, "This link " + what + ". Show the user "
                 + "details.confirmation.summary and ask. Only if they say yes to this exact link, call tv_open_link "
-                + "again with the same uri and package and confirmed: true (within " + LinkSafety.EXPIRES_S + " s).");
-        long epoch;
-        synchronized (tv.registry) {
-            epoch = Math.max(1, tv.registry.epochId());
-        }
+                + "again with the same uri and package and confirmed: true (within " + SafetyFloor.EXPIRES_S + " s).");
         java.util.List<Object> matched = new ArrayList<>();
         for (String m : flag.matched) matched.add(InfoTool.clip(m, 80));
         String summary = "Would open a link in " + handler + ": it " + what + " (matched: \""
                 + String.join("\", \"", flag.matched) + "\")";
         Map<String, Object> confirmation = Json.obj("category", flag.category, "action", "Open link",
                 "summary", InfoTool.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
-                "package", InfoTool.clip(handler, 200), "expires_in_s", LinkSafety.EXPIRES_S);
+                "package", InfoTool.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
         ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("confirmation", confirmation));
         return r;
     }

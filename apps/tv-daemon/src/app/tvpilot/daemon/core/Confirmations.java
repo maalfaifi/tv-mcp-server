@@ -1,0 +1,125 @@
+package app.tvpilot.daemon.core;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The safety floor's pending confirmations (protocol/README.md section 9.2): a {@code confirmed: true} retry is
+ * accepted only if the daemon issued a matching needs-confirmation for the same tool and target within
+ * {@link SafetyFloor#EXPIRES_S}, and the screen still matches (same epoch, same element, same label). One
+ * confirmation covers one activation: it is consumed whether the retry goes ahead or turns out stale.
+ */
+public final class Confirmations {
+    /** What a needs-confirmation was issued for. */
+    static final class Pending {
+        final long epoch;
+        final int ref;
+        final String label;
+        final String pkg;
+        final long atMs;
+
+        Pending(long epoch, int ref, String label, String pkg, long atMs) {
+            this.epoch = epoch;
+            this.ref = ref;
+            this.label = label;
+            this.pkg = pkg;
+            this.atMs = atMs;
+        }
+    }
+
+    private final Map<String, Pending> pending = new HashMap<>();
+
+    private void expire(long nowMs) {
+        List<String> gone = new ArrayList<>();
+        for (Map.Entry<String, Pending> e : pending.entrySet()) {
+            if (nowMs - e.getValue().atMs > SafetyFloor.EXPIRES_S * 1000L) gone.add(e.getKey());
+        }
+        for (String k : gone) pending.remove(k);
+    }
+
+    /** Records a needs-confirmation for key (tool and target slot), replacing an older one. */
+    synchronized void issue(String key, Pending p) {
+        expire(p.atMs);
+        pending.put(key, p);
+    }
+
+    /** Removes and returns the unexpired confirmation for key, or null. */
+    synchronized Pending take(String key, long nowMs) {
+        expire(nowMs);
+        return pending.remove(key);
+    }
+
+    /** Number of live confirmations (tests). */
+    synchronized int size(long nowMs) {
+        expire(nowMs);
+        return pending.size();
+    }
+
+    // ------------------------------------------------------------------------------------- the gate
+
+    /**
+     * The floor's check before pressing target (tv_select, tv_key CENTER): null to go ahead, else the
+     * needs-confirmation or target-stale result. slot names the target within the tool ("ref 4", "focus").
+     * retry is the daemon-authored instruction for the confirmed call (e.g. "call tv_select again with ref 4,
+     * epoch 12 and confirmed: true").
+     */
+    public ToolResult gate(String tool, String slot, Snapshot now, Snapshot.Item target, boolean confirmed,
+            String action, String retry, long nowMs) {
+        SafetyFloor.Flag flag = SafetyFloor.classify(now, target);
+        if (flag == null) return null; // confirmed on an action that is not flagged is ignored
+        String key = tool + "|" + slot;
+        if (confirmed) {
+            Pending p = take(key, nowMs);
+            if (p != null) {
+                if (p.epoch == now.epochId && p.ref == target.ref && p.label.equals(target.label)
+                        && p.pkg.equals(now.packageName)) {
+                    return null;
+                }
+                return ToolResult.error(ErrorCode.TARGET_STALE, "The screen changed since the user was asked: ["
+                        + target.ref + "] is no longer the element they approved. Nothing was pressed. Use the latest "
+                        + "snapshot and, if it is still wanted, ask the user again.");
+            }
+        }
+        issue(key, new Pending(now.epochId, target.ref, target.label, now.packageName, nowMs));
+        return needsConfirmation(flag, now, target, action, retry);
+    }
+
+    @SuppressWarnings("unchecked")
+    static ToolResult needsConfirmation(SafetyFloor.Flag flag, Snapshot now, Snapshot.Item target, String action,
+            String retry) {
+        String what = SafetyFloor.describe(flag.category);
+        String message = "Pressing [" + target.ref + "] " + what + ". Nothing was pressed. Show the user the summary "
+                + "and ask. Only if they say yes to this exact action, " + retry + ".";
+        List<Object> matched = new ArrayList<>();
+        for (String m : flag.matched) matched.add(InfoTool.clip(m, 80));
+        String where = now.packageName.isEmpty() ? "" : " in " + now.packageName;
+        String row = target.rowTitle == null ? "" : " (row \"" + target.rowTitle + "\")";
+        String summary = "Would press \"" + (target.label.isEmpty() ? "[" + target.ref + "]" : target.label) + "\""
+                + row + where + ": it " + what + " (" + source(flag.source) + " matched \""
+                + String.join("\", \"", flag.matched) + "\").";
+        long epoch = Math.max(1, now.epochId);
+        Map<String, Object> confirmation = Json.obj("category", flag.category, "action", InfoTool.clip(action, 200),
+                "summary", InfoTool.clip(summary, 300), "matched", matched,
+                "target", target.focusRef(now.rowIndexOf(target)), "epoch", epoch,
+                "package", InfoTool.clip(now.packageName, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
+        String text = message + "\nCategory: " + flag.category + ". Expires in " + SafetyFloor.EXPIRES_S + " s.\n"
+                + Render.wrap("Summary: " + InfoTool.clip(summary, 300));
+        ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, message, false, false, text);
+        ((Map<String, Object>) r.structured.get("error")).put("details",
+                Json.obj("epoch", epoch, "confirmation", confirmation));
+        return r;
+    }
+
+    private static String source(String s) {
+        switch (s) {
+            case "row": return "its row title";
+            case "dialog": return "the dialog text";
+            case "window": return "the window title";
+            case "picker": return "this is a profile or account picker;";
+            case "settings": return "a Settings control;";
+            default: return "its label";
+        }
+    }
+}

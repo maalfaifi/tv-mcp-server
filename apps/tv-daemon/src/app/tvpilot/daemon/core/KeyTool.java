@@ -10,8 +10,8 @@ import app.tvpilot.daemon.core.adb.AdbException;
 
 /**
  * tv_key: remote keys injected through the daemon's local ADB link. POWER and SLEEP are not in the contract's
- * Key enum, so they can never be sent. CENTER is a commit action: it passes {@link TvState#commitGuard} (the
- * safety floor, stage 3b) when one is installed.
+ * Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies the focused
+ * element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element).
  */
 public final class KeyTool implements Tool {
     /** The contract's Key enum to Android KeyEvent codes. */
@@ -123,13 +123,16 @@ public final class KeyTool implements Tool {
             return f.result;
         }
         if (tv.adb == null) return TvState.localAdbMissing(tv.adbStatus());
-        if ("CENTER".equals(key) && tv.commitGuard != null) {
-            ToolResult refused = tv.commitGuard.check("tv_key", arguments, confirmed);
-            if (refused != null) return refused;
-        }
         final int code = KEYCODES.get(key);
         String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
-        return tv.action(action, () -> {
+        TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
+            Snapshot.Item focused = run.before.focused();
+            if (focused == null) return null; // nothing readable has focus: not classified
+            return tv.confirmations.gate("tv_key", "focus", run.before, focused, confirmed,
+                    "Press CENTER on [" + focused.ref + "]", "call tv_key again with key CENTER, times 1 and "
+                            + "confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
+        };
+        return tv.action(new TvState.Run(action), floor, run -> {
             try {
                 sender.send(code, times, longPress);
             } catch (LocalAdb.NotConnected e) {

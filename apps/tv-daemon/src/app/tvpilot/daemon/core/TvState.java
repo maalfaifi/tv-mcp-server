@@ -14,10 +14,17 @@ public final class TvState {
     public static final class Failure extends Exception {
         private static final long serialVersionUID = 1L;
         public final transient ToolResult result;
+        /** Something was sent: the action flow observes the screen and attaches the change summary. */
+        public final boolean observe;
 
         public Failure(ToolResult result) {
+            this(result, false);
+        }
+
+        public Failure(ToolResult result, boolean observe) {
             super(result.text);
             this.result = result;
+            this.observe = observe;
         }
     }
 
@@ -58,15 +65,10 @@ public final class TvState {
     public final ScreenCapture capture;
     public final RefRegistry registry = new RefRegistry();
     private final AtomicBoolean busy = new AtomicBoolean();
-    /**
-     * The safety floor's check before a commit action (protocol/README.md section 9.2), or null while none is
-     * installed (stage 3b). Returns the needs-confirmation / target-stale error, or null to go ahead.
-     */
-    public interface CommitGuard {
-        ToolResult check(String tool, Map<String, Object> arguments, boolean confirmed) throws Exception;
-    }
-
-    public volatile CommitGuard commitGuard;
+    /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
+    public final Confirmations confirmations = new Confirmations();
+    /** Key injection over the local ADB link (KeyServer helper, else input), or null without one. */
+    public KeyTool.Sender keySender;
 
     /** Whether this build has screenshots / key injection (hints only suggest what exists). */
     public boolean screenshots;
@@ -258,29 +260,64 @@ public final class TvState {
         void add(Map<String, Object> structured);
     }
 
+    /** One action in progress: the state before it, and its daemon-authored description (may be updated). */
+    public static final class Run {
+        public Snapshot before;
+        public String action;
+
+        public Run(String action) {
+            this.action = action;
+        }
+    }
+
+    /** Checks before any side effect (target resolution, the safety floor): an error result, or null to go on. */
+    public interface Check {
+        ToolResult check(Run run) throws Exception;
+    }
+
+    /** The side effect, with the state before it. Returns false when it could not be performed. */
+    public interface Step {
+        boolean run(Run run) throws Exception;
+    }
+
     /**
      * The common action flow. notDone is the error when act returns false (not committed). The result carries
      * change, the snapshot if and only if the epoch changed, and capture if a screenshot was requested.
      */
     public ToolResult action(String action, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
             Extra extra) throws Exception {
+        return action(new Run(action), null, r -> act.run(), settle, screenshot, notDone, extra);
+    }
+
+    /**
+     * The action flow with a check that runs inside the one-action gate on the fresh before-state, so what was
+     * checked is what is acted on. A {@link Failure} thrown by act with {@code observe} set (keys were sent)
+     * comes back with the change summary of what happened.
+     */
+    public ToolResult action(Run run, Check pre, Step act, Settle settle, boolean screenshot,
+            Supplier<ToolResult> notDone, Extra extra) throws Exception {
         if (!device.accessibility()) return permissionMissing();
         if (!busy.compareAndSet(false, true)) {
             return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
         }
         try {
-            Snapshot before;
             try {
-                before = snapshot();
+                run.before = snapshot();
             } catch (Failure f) {
                 return f.result;
+            }
+            Snapshot before = run.before;
+            if (pre != null) {
+                ToolResult refused = pre.check(run);
+                if (refused != null) return refused;
             }
             long started = device.uptimeMs();
             boolean done;
             try {
-                done = act.run();
+                done = act.run(run);
             } catch (Failure f) {
-                return f.result;
+                if (!f.observe) return f.result;
+                return observed(f.result, run, started);
             }
             if (!done) return notDone.get();
             boolean settled = settle(settle, started, before.packageName);
@@ -294,7 +331,7 @@ public final class TvState {
                 return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
                         + "look before retrying.", false, true);
             }
-            Map<String, Object> change = ChangeSummary.diff(action, before, after, elapsed, settled);
+            Map<String, Object> change = ChangeSummary.diff(run.action, before, after, elapsed, settled);
             Map<String, Object> sc = Json.obj("change", change);
             if (after.epochId != before.epochId) sc.put("snapshot", after.json);
             Map<String, Object> capture = shot == null ? null : shot.json();
@@ -304,6 +341,22 @@ public final class TvState {
         } finally {
             busy.set(false);
         }
+    }
+
+    /** A committed error with the change summary of what the action did (ErrorResult.change). */
+    @SuppressWarnings("unchecked")
+    private ToolResult observed(ToolResult error, Run run, long started) {
+        Snapshot after;
+        try {
+            after = snapshot();
+        } catch (Failure f) {
+            return error;
+        }
+        Map<String, Object> change = ChangeSummary.diff(run.action, run.before, after, device.uptimeMs() - started, true);
+        Map<String, Object> e = (Map<String, Object>) error.structured.get("error");
+        error.structured.put("change", change);
+        ToolResult r = error.withText(e.get("message") + "\n" + Render.change(change, after, null));
+        return r;
     }
 
     /** Capture metadata when no screenshot could be taken (no link, or it failed): not an error. */
