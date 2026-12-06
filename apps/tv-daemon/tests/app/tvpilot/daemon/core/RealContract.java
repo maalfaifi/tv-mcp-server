@@ -19,7 +19,7 @@ final class RealContract {
         d.id = "5f0c9a1e-7b2d-4c1a-9e8f-2d6b3a4c5e70";
         d.name = "Living Room TV";
         d.manufacturer = "Xiaomi";
-        d.model = "MiTV_MOOQ0";
+        d.model = "MiTV-MOOQ0";
         d.androidRelease = "10";
         d.sdk = 29;
         d.screenWidth = 1920;

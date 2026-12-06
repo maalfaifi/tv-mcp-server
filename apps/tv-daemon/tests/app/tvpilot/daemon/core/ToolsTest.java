@@ -45,11 +45,11 @@ public class ToolsTest {
         T.check(!r.containsKey("isError"), "success");
         Map<String, Object> sc = map(r.get("structuredContent"));
         T.eq("0.1.0", sc.get("contract_version"));
-        T.eq("MiTV_MOOQ0", map(sc.get("device")).get("model"));
+        T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
         T.eq("{\"accessibility\":false,\"local_adb\":false,\"ime\":false,\"media_session\":false,\"screenshot\":false,\"events\":false}",
                 Json.write(sc.get("capabilities")));
         String t = text(r);
-        T.contains(t, "Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080");
+        T.contains(t, "Xiaomi MiTV-MOOQ0, Android 10 (SDK 29), 1920x1080");
         T.contains(t, "Tools that work in this daemon build: tv_guide, tv_info.");
         T.check(!t.contains("Living Room TV"), "the user-set (untrusted) device name stays out of the text");
     }

@@ -32,7 +32,7 @@ The tool contract between the two is language-neutral (JSON Schema), so the host
 | [`prototype/`](prototype/README.md) | exists, **frozen** | The original Python + ADB prototype: working reference and test bed, not developed further |
 | [`scripts/test.sh`](scripts/test.sh) | exists | Runs every test suite in the repo |
 | [`protocol/`](protocol/README.md) | exists | Language-neutral `tv_*` tool contract: MCP tool definitions (JSON Schema), the model's operating guide, examples, contract tests |
-| `apps/tv-daemon/` | planned | The on-TV MCP daemon (Java, built with a no-Gradle `build.sh`) |
+| [`apps/tv-daemon/`](apps/tv-daemon/README.md) | exists, stage 1 | The on-TV MCP daemon (Java, no-Gradle `build.sh`): MCP transport, `tv_guide` and `tv_info` work; the other tools answer `action-unsupported` |
 | `apps/host/` | planned | New Python agent host + CLI + LAN web chat |
 | `apps/ios/` | planned (later) | iOS app that becomes the host via a Swift port |
 
@@ -44,7 +44,8 @@ From the repo root:
 scripts/test.sh
 ```
 
-It runs every suite (the prototype's offline tests and the protocol contract tests) and exits non-zero on any failure. No TV or API key
+It runs every suite (the prototype's offline tests, the protocol contract tests and the TV daemon's Java core tests
+plus its contract check) and exits non-zero on any failure. No TV or API key
 is needed.
 
 ## Docs
@@ -53,4 +54,5 @@ is needed.
 - [`docs/app-perception-audit.md`](docs/app-perception-audit.md): what real TV apps expose to perception
 - [`docs/architecture-draft.md`](docs/architecture-draft.md): background reasoning (superseded where it differs)
 - [`protocol/README.md`](protocol/README.md): the `tv_*` tool contract (MCP transport, snapshot model, safety floor, errors)
+- [`apps/tv-daemon/README.md`](apps/tv-daemon/README.md): the TV daemon: build, install, token, registering with Claude Code
 - [`prototype/README.md`](prototype/README.md): how the frozen prototype works and how to run it
