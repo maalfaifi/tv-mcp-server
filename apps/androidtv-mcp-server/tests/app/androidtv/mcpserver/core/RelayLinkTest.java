@@ -1,0 +1,263 @@
+package app.androidtv.mcpserver.core;
+
+import static app.androidtv.mcpserver.core.Fixtures.map;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+import app.androidtv.mcpserver.core.relay.RelayHttp;
+import app.androidtv.mcpserver.core.relay.RelayLink;
+import app.androidtv.mcpserver.core.relay.RelayStatus;
+import app.androidtv.mcpserver.core.relay.RelayStore;
+import app.androidtv.mcpserver.core.relay.WebSocketClient;
+
+/** RelayLink end to end against a fake relay on loopback: pairing, hello, rpc, keepalive, unpairing. */
+public class RelayLinkTest {
+    private static final String BEARER = "Bearer " + FakeRelayHttp.TV_ID + "." + FakeRelayHttp.SECRET;
+    private final FakeRelayHttp http = new FakeRelayHttp();
+    private final RelayStore store;
+    private final FakeWsServer relay;
+
+    public RelayLinkTest() throws Exception {
+        File dir = Files.createTempDirectory("tvmcp-relaylink").toFile();
+        dir.deleteOnExit();
+        store = new RelayStore(dir, RelayStore.Cipher.NONE);
+        relay = new FakeWsServer();
+    }
+
+    /** No pings unless a test asks for them (an unread ping would time the link out). */
+    private RelayLink link(RelayLink.Dispatcher d, long pingMs, long pongTimeoutMs) {
+        RelayLink.Options o = new RelayLink.Options();
+        o.dialer = WebSocketClient.dialer((host, session) -> false);
+        o.pingMs = pingMs;
+        o.pongTimeoutMs = pongTimeoutMs;
+        o.backoffMinMs = 20;
+        o.backoffMaxMs = 40;
+        o.sleeper = ms -> Thread.sleep(Math.min(ms, 30));
+        return new RelayLink(relay.url("http"), store, http, d,
+                Json.obj("model", "MiTV-MOOQ0", "contract", "0.3.0", "server", "0.3.1"), o, Log.NONE);
+    }
+
+    private RelayLink link(RelayLink.Dispatcher d) {
+        return link(d, 60_000, 60_000);
+    }
+
+    private static RelayLink.Dispatcher mcp() throws Exception {
+        McpServer server = Fixtures.server();
+        return rpc -> server.handle(rpc).body;
+    }
+
+    private static void waitFor(BooleanSupplier condition, String what) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) throw new AssertionError("timed out waiting for " + what);
+            Thread.sleep(5);
+        }
+    }
+
+    private static void waitForState(RelayLink link, RelayStatus.State state) throws InterruptedException {
+        waitFor(() -> link.status().state == state, state + " (is " + link.status().text() + ")");
+    }
+
+    /** Accepts the link's connection, upgrades and returns it with the hello read. */
+    private FakeWsServer.Conn connected(RelayLink link) throws Exception {
+        FakeWsServer.Conn c = relay.accept();
+        T.eq("GET /tv/connect HTTP/1.1", c.requestLine);
+        T.eq(BEARER, c.headers.get("authorization"));
+        c.upgrade();
+        T.eq("{\"type\":\"hello\",\"relay_version\":1,\"model\":\"MiTV-MOOQ0\",\"contract\":\"0.3.0\",\"server\":\"0.3.1\"}",
+                c.readText());
+        waitForState(link, RelayStatus.State.CONNECTED);
+        return c;
+    }
+
+    private static Map<String, Object> frame(FakeWsServer.Conn c) throws Exception {
+        return map(Json.parse(c.readText()));
+    }
+
+    public void testPairsConnectsAndAnswersThroughTheMcpDispatcher() throws Exception {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1))
+                .on("/tv/token", FakeRelayHttp.error(400, "authorization_pending"))
+                .on("/tv/token", FakeRelayHttp.token());
+        RelayLink link = link(mcp());
+        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            T.eq("Connected as Living Room (Sam)", link.status().text());
+            T.eq(FakeRelayHttp.TV_ID, store.credentials().tvId);
+            T.check(store.enabled(), "enabled");
+
+            c.sendText("{\"type\":\"rpc\",\"id\":\"req_1\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"tv_echo\",\"arguments\":{\"x\":\"مرحبا\"}}}}");
+            Map<String, Object> r = frame(c);
+            T.eq("rpc_result", r.get("type"));
+            T.eq("req_1", r.get("id"));
+            Map<String, Object> rpc = map(r.get("rpc"));
+            T.eq(7L, rpc.get("id"));
+            T.eq("{\"args\":{\"x\":\"مرحبا\"}}", Json.write(map(map(rpc.get("result")).get("structuredContent"))));
+
+            c.sendText("{\"type\":\"rpc\",\"id\":\"req_2\",\"rpc\":{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}}");
+            T.eq("{\"type\":\"rpc_result\",\"id\":\"req_2\",\"rpc\":null}", c.readText());
+
+            c.sendText("{\"type\":\"rpc\",\"id\":\"req_3\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"nope\"}}");
+            T.eq(-32601L, map(map(frame(c).get("rpc")).get("error")).get("code"));
+
+            c.sendText("{\"type\":\"something-new\"}");
+            c.sendText("{\"type\":\"rpc\",\"id\":\"req_4\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}}");
+            T.eq("req_4", frame(c).get("id"));
+            link.stop();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+            T.eq("Off (paired as Living Room)", link.status().text());
+        }
+    }
+
+    public void testRequestsRunConcurrentlyAndAnswerInAnyOrder() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        CountDownLatch together = new CountDownLatch(3);
+        RelayLink link = link(rpc -> {
+            together.countDown();
+            try {
+                T.check(together.await(5, TimeUnit.SECONDS), "three calls at once");
+                if ("first".equals(map(rpc).get("id"))) Thread.sleep(100);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return Json.obj("jsonrpc", "2.0", "id", map(rpc).get("id"), "result", Json.obj());
+        });
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            for (String id : new String[] {"first", "second", "third"}) {
+                c.sendText("{\"type\":\"rpc\",\"id\":\"req_" + id + "\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":\"" + id
+                        + "\",\"method\":\"ping\"}}");
+            }
+            Set<Object> ids = new HashSet<>();
+            for (int i = 0; i < 3; i++) ids.add(frame(c).get("id"));
+            T.eq(3, ids.size());
+            link.stop();
+        }
+    }
+
+    public void testNoPongReconnects() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp(), 50, 100);
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            int pings = 0;
+            FakeWsServer.Frame f;
+            while ((f = c.read()).op != FakeWsServer.CLOSE) {
+                T.eq("ping", f.text());
+                pings++;
+            }
+            T.check(pings >= 2, "pinged until the timeout: " + pings);
+        }
+        // Answering pongs keeps the second connection up past several timeouts.
+        try (FakeWsServer.Conn c = connected(link)) {
+            for (int i = 0; i < 6; i++) {
+                T.eq("ping", c.readText());
+                c.sendText("pong");
+            }
+            T.eq(RelayStatus.State.CONNECTED, link.status().state);
+            link.stop();
+        }
+    }
+
+    public void testOtherFailuresRetry() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        relay.accept().refuse(503);
+        try (FakeWsServer.Conn c = relay.accept()) {
+            c.upgrade();
+            c.readText();
+            c.sendClose(4000); // replaced by a newer connection
+        }
+        try (FakeWsServer.Conn c = connected(link)) {
+            T.check(store.credentials() != null, "still paired");
+            link.stop();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+        }
+    }
+
+    public void testClose4401Unpairs() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            c.sendClose(4401);
+            waitForState(link, RelayStatus.State.NOT_PAIRED);
+        }
+        assertUnpaired(link);
+    }
+
+    public void testUnpairedMessageUnpairs() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            c.sendText("{\"type\":\"unpaired\"}");
+            waitForState(link, RelayStatus.State.NOT_PAIRED);
+        }
+        assertUnpaired(link);
+    }
+
+    public void test401AtConnectUnpairs() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        relay.accept().refuse(401);
+        waitForState(link, RelayStatus.State.NOT_PAIRED);
+        assertUnpaired(link);
+    }
+
+    private void assertUnpaired(RelayLink link) throws Exception {
+        T.eq("Not paired (unpaired on the relay)", link.status().text());
+        T.eq(null, store.credentials());
+        T.check(!store.enabled(), "remote control off");
+    }
+
+    public void testUnpairOnTheTvTellsTheRelay() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        http.on("/tv/unpair", new RelayHttp.Response(204, null));
+        RelayLink link = link(mcp());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            link.unpair();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+        }
+        T.eq("Bearer " + http.sent.get(0).bearer, BEARER);
+        T.eq("/tv/unpair", http.sent.get(0).path);
+        T.eq(null, store.credentials());
+        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
+    }
+
+    public void testTurnOffKeepsThePairing() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.startIfEnabled();
+        T.eq("Off (paired as Living Room)", link.status().text());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            link.disable();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+        }
+        T.eq("Off (paired as Living Room)", link.status().text());
+        T.check(store.credentials() != null, "still paired");
+        T.check(!store.enabled(), "off");
+    }
+
+    public void testPairingRefusedTurnsOff() throws Exception {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1))
+                .on("/tv/token", FakeRelayHttp.error(400, "access_denied"));
+        RelayLink link = link(mcp());
+        link.enable();
+        waitFor(() -> link.status().reason != null, "refusal");
+        T.eq("Not paired (refused on the phone)", link.status().text());
+        T.check(!store.enabled(), "off");
+    }
+}

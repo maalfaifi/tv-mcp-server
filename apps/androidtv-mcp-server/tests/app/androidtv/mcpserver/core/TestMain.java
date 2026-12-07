@@ -40,6 +40,12 @@ public final class TestMain {
             ScreenStillTest.class,
             ManifestTest.class,
             MdnsKeeperTest.class,
+            WebSocketClientTest.class,
+            RelayHttpTest.class,
+            RelayPairingTest.class,
+            RelayStoreTest.class,
+            RelayLinkTest.class,
+            QrCodeTest.class,
     };
 
     public static void main(String[] args) throws Exception {
