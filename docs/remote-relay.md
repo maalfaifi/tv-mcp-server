@@ -1,6 +1,6 @@
 # Remote relay: Claude on the phone drives the TV from anywhere (A25, proposed)
 
-Status: **proposed 2026-12-07, not built.** Decision A25 in [architecture-decisions.md](architecture-decisions.md).
+Status: **accepted 2026-12-07, being built** (`apps/relay/`, TV relay client). Decision A25 in [architecture-decisions.md](architecture-decisions.md).
 
 ## Goal
 
@@ -57,7 +57,7 @@ to that account and sees its TVs.
    them with `verification_uri_complete` = `https://<relay>/pair?code=849201`.
 2. The TV shows the QR code and the typed code, and polls `GET /tv/status?device_code=…` every 3 s
    (`authorization_pending` / `slow_down` / `expired_token` as in RFC 8628).
-3. On the phone, the QR opens `/pair`: sign in (identity provider, see Open questions), check the code, name the
+3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), check the code, name the
    TV ("Living Room"), Approve.
 4. The Worker creates `tv_id` + a 32-byte `device_secret` (stores only its hash), links the TV to the user, and
    marks the pairing done. The next poll returns `tv_id` + `device_secret` once.
@@ -68,10 +68,18 @@ Reboot: the server starts, reads `files/relay/`, reconnects. No re-pairing.
 Unpair: on the TV (server screen) or on the relay's account page. Both delete the link and the secret hash; the
 Durable Object closes the socket.
 
+## Sign-in: passkeys
+
+Relay pages (account, `/pair`, `/authorize`) sign in with WebAuthn passkeys (Face ID / Touch ID), decided
+2026-12-07: no passwords to leak or phish, no third-party identity provider to register. The first account may
+register freely; later sign-ups need `ALLOW_SIGNUP=true`. Sessions: random id (hashed in D1), `__Host-` cookie,
+HttpOnly, Secure, SameSite=Lax; state-changing POSTs check `Origin`. Wire contract with the TV:
+[protocol/relay.md](../protocol/relay.md).
+
 ## Flow 2: connect Claude (OAuth 2.1)
 
 1. The user adds `https://<relay>/mcp` as a custom connector in Claude and taps Connect.
-2. Claude registers itself (DCR), opens `/authorize`; the user signs in with the same identity provider and
+2. Claude registers itself (DCR), opens `/authorize`; the user signs in with a passkey and
    approves. No QR scanning in this flow.
 3. Claude gets an access token + refresh token bound to the user. Expiry: Claude refreshes at `/token`.
 
@@ -111,7 +119,6 @@ time, not CPU time.
 
 ## Open questions
 
-- Identity provider for sign-in: GitHub or Google OAuth (personal use) vs. email magic link.
 - Domain and Cloudflare account; free plan limits for Durable Objects (SQLite-backed) and WebSocket message
   size for full-size screenshots.
 - Several users per TV (household) and per-user policy (kids/guests, A15): later, with the host.
