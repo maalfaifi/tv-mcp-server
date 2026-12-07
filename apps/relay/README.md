@@ -49,13 +49,18 @@ npm run dev       # local: wrangler dev on http://localhost:8787 (local D1/KV; a
 
 `./test.sh` does the same and is run by the repo's `scripts/test.sh`.
 
-## Setup (one time, manual)
+## Deployed
+
+`https://tvmcp-relay.mohda1415.workers.dev` (2026-12-07). D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
+`wrangler.jsonc`. Redeploy: `npm run deploy`; schema changes: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
+
+## Setup (one time, manual, for a new account)
 
 1. Log in: `npx wrangler login`.
 2. D1: `npx wrangler d1 create tvmcp-relay`; put the printed `database_id` in `wrangler.jsonc`
-   (replace `PLACEHOLDER_D1_DATABASE_ID`).
+   (`database_id`).
 3. KV: `npx wrangler kv namespace create OAUTH_KV`; put the printed `id` in `wrangler.jsonc`
-   (replace `PLACEHOLDER_KV_NAMESPACE_ID`).
+   (`OAUTH_KV` `id`).
 4. Schema: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
 5. Deploy: `npm run deploy`. Note the URL (`https://tvmcp-relay.<account>.workers.dev`) or add a custom
    domain in `wrangler.jsonc` (`routes` with `custom_domain: true`). The passkey rpID is the host, so pick the
