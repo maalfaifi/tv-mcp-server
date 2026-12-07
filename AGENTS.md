@@ -93,6 +93,7 @@ prototype was removed): in milestone 1 Claude Code on the Mac is the agent, `app
     `adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity`.
   - Token: `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token` (debuggable build).
     Endpoint `http://192.168.8.102:8765/mcp`.
+- `apps/relay/`: Cloudflare Worker relay (A25), TypeScript, `npm test` / `npm run deploy` in it.
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (21 protocol contract tests + 324 Java
@@ -152,8 +153,10 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
    build): 8/10. External review fixes merged.
 5. Next: a call log/history of tool calls (proposed), the LEFT/RIGHT Settings slider gap. `apps/host` stays
    postponed (A20).
-6. Proposed: remote relay for Claude on the iPhone (A25, docs/remote-relay.md): Cloudflare Worker + one Durable
-   Object per TV, RFC 8628 pairing. Not built.
+6. Remote relay (A25, docs/remote-relay.md, protocol/relay.md): `apps/relay/` (Cloudflare Worker + TvLink Durable
+   Object + D1 + KV, OAuth 2.1 for Claude connectors, passkey sign-in) deployed 2026-12-07 at
+   `https://tvmcp-relay.mohda1415.workers.dev`; TV relay client in `core/relay/` (build with
+   `TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev`). Not yet installed on the TV or paired.
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).
