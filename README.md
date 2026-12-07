@@ -43,6 +43,7 @@ the full list is in [protocol/README.md section 1.1](protocol/README.md#11-requi
 | [`docs/`](docs/) | exists | Architecture decisions, the original draft, the app perception audit, the live task suite |
 | [`protocol/`](protocol/README.md) | exists | Language-neutral `tv_*` tool contract: MCP tool definitions (JSON Schema), the model's operating guide, examples, contract tests |
 | [`apps/androidtv-mcp-server/`](apps/androidtv-mcp-server/README.md) | exists, all stages done | The on-TV MCP server (Java, no-Gradle `build.sh`). Every `tv_*` tool is implemented: perception, launch and links, D-pad navigation, select, keys, screenshots, typing (accessibility set-text, else its own IME, Arabic included), media, volume, waits, plus the safety floor |
+| [`apps/relay/`](apps/relay/README.md) | built, not deployed | Cloudflare Worker relay (A25): Claude on the phone drives a paired TV from anywhere. OAuth 2.1 MCP endpoint, passkey sign-in, TV pairing, one Durable Object per TV holding its WebSocket |
 | [`scripts/`](scripts/) | exists | `test.sh` (every offline suite), `live-suite.sh` (the live task suite on a real TV) |
 | `apps/host/` | postponed (A20) | Python agent host + CLI + LAN web chat |
 | `apps/ios/` | later | iOS app that becomes the host via a Swift port |
@@ -74,7 +75,7 @@ scripts/test.sh
 ```
 
 It runs every offline suite: the protocol contract tests, the server's Java core tests on the Mac JVM and
-its contract check against `protocol/`. No TV or API key is needed. Exits non-zero on any failure.
+its contract check against `protocol/`, and the relay's tests (Node, in workerd; `npm ci` on first run). No TV or API key is needed. Exits non-zero on any failure.
 
 The **live task suite** ([`docs/live-task-suite.md`](docs/live-task-suite.md)) runs ten real, harmless tasks on
 the TV through Claude Code and the server alone, with the `tv` MCP server registered as above:

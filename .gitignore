@@ -11,3 +11,7 @@ local.properties
 .env
 # Coding agent local state (for example Claude Code worktrees and settings)
 .claude/
+# Node / Cloudflare Workers (apps/relay)
+node_modules/
+.wrangler/
+.dev.vars*
