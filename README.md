@@ -41,7 +41,6 @@ the full list is in [protocol/README.md section 1.1](protocol/README.md#11-requi
 | Path | Status | What |
 |---|---|---|
 | [`docs/`](docs/) | exists | Architecture decisions, the original draft, the app perception audit, the live task suite |
-| [`prototype/`](prototype/README.md) | exists, **frozen** | The original Python + ADB prototype: working reference and test bed, not developed further |
 | [`protocol/`](protocol/README.md) | exists | Language-neutral `tv_*` tool contract: MCP tool definitions (JSON Schema), the model's operating guide, examples, contract tests |
 | [`apps/tv-daemon/`](apps/tv-daemon/README.md) | exists, all stages done | The on-TV MCP daemon (Java, no-Gradle `build.sh`). Every `tv_*` tool is implemented: perception, launch and links, D-pad navigation, select, keys, screenshots, typing (accessibility set-text, else its own IME, Arabic included), media, volume, waits, plus the safety floor |
 | [`scripts/`](scripts/) | exists | `test.sh` (every offline suite), `live-suite.sh` (the live task suite on a real TV) |
@@ -74,7 +73,7 @@ From the repo root:
 scripts/test.sh
 ```
 
-It runs every offline suite: the prototype's tests, the protocol contract tests, the TV daemon's Java core
+It runs every offline suite: the protocol contract tests, the TV daemon's Java core
 tests on the Mac JVM and its contract check against `protocol/`. No TV or API key is needed. Exits non-zero on
 any failure.
 
@@ -97,4 +96,3 @@ runs in the doc. Run 1 (2026-12-06) passed 8 of 10, including the milestone 1 ex
 - [`docs/live-task-suite.md`](docs/live-task-suite.md): the milestone 1 live tasks and their results
 - [`docs/app-perception-audit.md`](docs/app-perception-audit.md): what real TV apps expose to perception
 - [`docs/architecture-draft.md`](docs/architecture-draft.md): background reasoning (superseded where it differs)
-- [`prototype/README.md`](prototype/README.md): how the frozen prototype works and how to run it

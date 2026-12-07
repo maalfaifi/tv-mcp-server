@@ -22,9 +22,6 @@ The repo is a **monorepo**; see README.md for the layout and docs/architecture-d
 architecture (it wins over docs/architecture-draft.md): an agent host (the brain, Python on the Mac now, later a
 Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV that executes every `tv_*` tool.
 
-- `prototype/`: the original Python ADB prototype. **FROZEN**: a working reference and test bed, not developed
-  further. Python standard library only (written for 3.10+; the Mac's python3 is 3.9.6 and the offline tests
-  pass on it). See prototype/README.md.
 - `protocol/`: language-neutral `tv_*` tool contract, contract 0.2.0 (MCP tools as JSON Schema, `guide.md`
   served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the daemon serves.
@@ -92,9 +89,8 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
     Endpoint `http://192.168.8.102:8765/mcp`.
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
-Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
+Tests: `scripts/test.sh` from the repo root runs every suite (21 protocol contract tests +
 324 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
-The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-suite.md.
 
 ## Current state
@@ -103,9 +99,9 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
   If `adb connect` says "No route to host", the TV is likely asleep; wake it and retry.
 - Already sideloaded by the user: `local.tvhelper` (Bluetooth remote fix, built with the same no-Gradle approach).
   Play Protect blocks low targetSdk APKs on this TV: use targetSdk 34.
-- Prototype verified on the real TV: perception on the launcher, the D-pad navigator (row-first moves,
+- Verified on the real TV (first with the Python prototype, since removed): perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard), and "Open YouTube" end to end.
-- `screencap` on this TV prints debug lines before the PNG (prototype/tvpilot/adb.py strips them), and before
+- `screencap` on this TV prints debug lines before the PNG (the daemon's `core/ScreenCapture` skips them), and before
   raw output too. `screencap -p` takes ~2.1 s on the TV (PNG encoding); raw `screencap` ~0.3 s (8.3 MB RGBA,
   16-byte header w/h/format/dataspace), so the daemon uses raw.
 - `input keyevent` costs ~0.76 s per call (app_process start), whatever the number of keys in it; `adb shell
@@ -121,10 +117,6 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
 - YouTube Music's launcher entry is a trampoline: it runs in `com.google.android.youtube.tv`'s MainActivity.
 - `https://www.youtube.com/results?search_query=<q>` via `tv_open_link` opens YouTube on the search results
   (~3.4 s): the shortcut for the milestone exit test.
-- Model: users bring their own OpenAI-compatible LLM. For testing: Ollama Cloud,
-  TVPILOT_BASE_URL=https://ollama.com/v1, TVPILOT_MODEL=glm-5.3-flash, with vision. Use reasoning effort
-  `low` (hidden reasoning counts against max_tokens). Keys only via TVPILOT_API_KEY: never write them into the repo.
-
 ## Next steps
 1. Done: tool contract in `protocol/` (decision A9).
 2. TV daemon in `apps/tv-daemon/`: Java Android app, MCP server over Streamable HTTP on the LAN,
@@ -142,7 +134,7 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
    `apps/host` stays postponed (A20).
 
 ## Cautions
-- Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (prototype/tvpilot/agent.py enforces a confirmation).
+- Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the daemon's `core/SafetyFloor` enforces a confirmation).
 - Ask the user before changing system settings on the TV beyond enabling debugging.
 
 ## Working style

@@ -6,9 +6,6 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
-echo "==> prototype (Python, frozen)"
-(cd prototype && python3 -m unittest discover -s tests -v)
-
 echo "==> protocol (tool contract)"
 python3 -m unittest discover -s protocol/tests -v
 
