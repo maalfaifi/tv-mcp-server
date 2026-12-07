@@ -53,8 +53,8 @@ Pairing is **separate from** connecting Claude. A TV is paired once to an accoun
 to that account and sees its TVs.
 
 1. The owner turns on "Remote control" on the server's own screen. The TV calls `POST /tv/init` → the Worker
-   stores a pairing row (`device_code`, `user_code` like `849-201`, expires in 10 min, single use) and returns
-   them with `verification_uri_complete` = `https://<relay>/pair?code=849201`.
+   stores a pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires in 10 min, single use) and returns
+   them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
 2. The TV shows the QR code and the typed code, and polls `GET /tv/status?device_code=…` every 3 s
    (`authorization_pending` / `slow_down` / `expired_token` as in RFC 8628).
 3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), check the code, name the
