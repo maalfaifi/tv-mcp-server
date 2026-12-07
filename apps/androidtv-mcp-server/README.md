@@ -98,6 +98,7 @@ Deleting the server's app data makes it generate a new key (and a new prompt).
 | Path | What |
 |---|---|
 | `src/app/androidtv/mcpserver/core/` | Pure Java (no `android.*`): strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry and result builders, `tv_guide`/`tv_info`, token and install-id storage (`Secrets`). Runs and is tested on the Mac JVM |
+| `src/app/androidtv/mcpserver/core/relay/` | Relay client (A25): `WebSocketClient` (RFC 6455), `RelayHttp`, `RelayPairing` (device grant), `RelayStore` (`files/relay/`), `RelaySession`/`RelayLink` (connection loop), `RelayStatus`, `QrCode` |
 | `src/app/androidtv/mcpserver/core/adb/` | ADB client: `AdbMessage` (framing), `AdbKeys` (key format, signature), `AdbConnection` (handshake, streams), `AdbKeyStore`, `LocalAdbLink` (the lazy link and its states) |
 | `src/app/androidtv/mcpserver/shell/` | `KeyServer`: runs in the shell user's context via `app_process`, injects keys with `InputManager` and sends media transport controls |
 | `src/app/androidtv/mcpserver/android/` | Foreground `McpServerService` hosting the server, `MainActivity` (status screen), `BootReceiver`, `DeviceInfoProvider` (tv_info facts), `TvAccessibilityService`, `TvmcpIme` (the keyboard), `Discovery` (mDNS), `NodeCapture` (node trees to the core model, password/PIN text masked here), `AndroidDevice` (core `Device`: tree, global actions, app and link starts), `DumpReceiver` (debug node dumps) |
@@ -122,7 +123,7 @@ Needs only what is already installed (nothing is downloaded): Homebrew `openjdk@
 apps/androidtv-mcp-server/build.sh
 ```
 
-Steps: `protocol/bundle.py` → `assets/tools.json`; aapt2 compile/link (versionName from `protocol/VERSION`,
+Steps: `protocol/bundle.py` → `assets/tools.json`; `TVMCP_RELAY_URL` → `assets/relay_url` (see Remote relay); aapt2 compile/link (versionName from `protocol/VERSION`,
 versionCode `major*10000 + minor*100 + patch`); javac (`-source/-target 8` against `android.jar`); d8
 `--min-api 26`; zipalign; apksigner. The signing key lives **outside the repo** at
 `~/.android-keys/tvmcp-debug.keystore` (alias `tvmcp`, password `android`) and is created on first build.
@@ -228,6 +229,37 @@ claude mcp add --transport http tv http://192.168.8.102:8765/mcp \
 Then `claude mcp list` shows `tv`, and the model gets `protocol/guide.md` as the server instructions. The endpoint
 is also discoverable: `dns-sd -B _tvmcp._tcp` then `dns-sd -L <instance> _tvmcp._tcp local`.
 
+## Remote relay (A25)
+
+A second way in, beside the LAN: the server opens an **outbound** WebSocket to the relay
+([`docs/remote-relay.md`](../../docs/remote-relay.md), wire contract [`protocol/relay.md`](../../protocol/relay.md)), so
+Claude on the phone can drive the TV from anywhere. Every incoming JSON-RPC message goes through the same
+`McpServer` as `/mcp` (same tools, refs, safety floor and confirmations). Off by default; LAN mode is unchanged.
+
+- **Relay URL**: built in with `TVMCP_RELAY_URL=https://… apps/androidtv-mcp-server/build.sh`, or set on the TV
+  in `files/relay/url` (wins). Only `https://` (`http://` only to localhost). No URL: the section is hidden and no
+  connection is made.
+- **Pair**: on the server's screen, **Turn on remote control**. The TV calls `/tv/init` and shows the code
+  (`XXXX-XXXX`), the address and a QR code of `verification_uri_complete`; approve on the phone. The TV polls
+  `/tv/token` (`slow_down` +5 s, an expired code starts over, a refusal turns remote control off).
+- **Stored** in private `files/relay/`: `credentials` (`tv_id`, name, account label, and the device secret wrapped
+  with an AES-256-GCM key in the Android Keystore, alias `tvmcp-relay`), `enabled`, `url`. Never logged. After a
+  reboot the service reconnects without pairing again.
+- **Link**: `wss://<relay>/tv/connect` with `Authorization: Bearer <tv_id>.<device_secret>`, a `hello`, then
+  `rpc` → `rpc_result` on up to 4 worker threads (32 queued; beyond that a JSON-RPC error "busy"); text `ping`
+  every 30 s, no `pong` within 60 s → reconnect; reconnects back off 1, 2, 4 … 60 s (±25%). A 401, close code 4401 or
+  `{"type":"unpaired"}` deletes the credentials and shows "Not paired".
+- **Status** on the screen: Not paired / Pairing / Connecting / Connected as <name> / Offline: <reason> / Off.
+  Also in logcat (`relay: …`, never the code or secret). `tv_info` does not show it: its `outputSchema` is strict
+  (`additionalProperties: false`), so the contract is unchanged.
+- **Turn off** keeps the pairing; **Unpair** (press twice within 5 s) deletes it here and calls `/tv/unpair`.
+- Debug knobs (debuggable builds, through `DumpReceiver`):
+
+```
+adb shell am broadcast -n app.androidtv.mcpserver/.android.DumpReceiver --es relay_url https://relay.example.com   # none removes; restarts the server
+adb shell am broadcast -n app.androidtv.mcpserver/.android.DumpReceiver --ez relay_on true    # or relay_off, relay_unpair
+```
+
 ## Test
 
 ```
@@ -250,7 +282,13 @@ tests), and `tv_focus`/`tv_select` with the confirmation lifecycle (`FocusToolsT
 playback in snapshots/changes/waits (`PlaybackTest`), `tv_media` (`MediaToolTest`), `tv_volume`
 (`VolumeToolTest`), and `tv_type` on `FieldTv`, a fake search screen with set_text, IME-only and password fields
 and the IME settings (`TypeToolTest`: ladder decisions, Arabic round trip, append, masking/policy-blocked, submit
-and its confirmation, keyboard restored on failure, crash recovery). Then `ContractDump`
+and its confirmation, keyboard restored on failure, crash recovery). The relay client adds the WebSocket client
+against `FakeWsServer`, a WebSocket server on a real socket (`WebSocketClientTest`: handshake and accept check, 401,
+masking, 16/64-bit lengths, fragments with interleaved ping, close codes, 8 MiB limit, binary refused, read
+timeout), `RelayHttpTest` against the server's own `HttpServer`, the device grant with a scripted relay
+(`RelayPairingTest`), `RelayStoreTest`, `RelayLinkTest` end to end (pairing, hello, rpc through `McpServer`,
+notifications, concurrent calls, no-pong reconnect, retries, 401/4401/`unpaired`, unpair, turn off) and
+`QrCodeTest` (versions 1, 7 and 10 against macOS Core Image's encoder). Then `ContractDump`
 writes the server's real responses, and `tests/test_server_contract.py` checks them with the validator from
 `protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result
 (95 responses, including tv_type set_text/append/ime-Arabic/policy-blocked/submit confirmation, tv_media
