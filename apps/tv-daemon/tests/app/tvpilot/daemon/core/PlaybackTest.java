@@ -100,4 +100,66 @@ public class PlaybackTest {
         T.eq(true, c.get("playback_changed"));
         T.eq("paused", map(c.get("playback")).get("state"));
     }
+
+    private static final String PRIME = "com.amazon.amazonvideo.livingroom";
+
+    /** Prime in front with a player but no MediaSession (like MovieBoxPro, whose real player list this is). */
+    private void playerWithoutSession(String state) {
+        tv.show("prime");
+        tv.uids.put(PRIME, 10091);
+        tv.mediaDump = MediaDumpTest.dump("media_session.idle");
+        tv.audioDump = MediaDumpTest.dump("audio.players").replace("state:started", "state:" + state);
+    }
+
+    public void testPlayerWithoutASessionIsReadFromTheAudioPlayers() {
+        playerWithoutSession("started");
+        Map<String, Object> r = call("tv_snapshot", "{}");
+        Map<String, Object> pb = map(map(sc(r).get("snapshot")).get("playback"));
+        T.eq("playing", pb.get("state"));
+        T.eq(PRIME, pb.get("package"));
+        T.eq("audio", pb.get("source"));
+        T.eq(null, pb.get("title"));
+        T.eq(null, pb.get("position_ms"));
+        T.eq(0, ((List<?>) pb.get("actions")).size());
+        T.contains(text(r), "Playback: playing in " + PRIME + " · actions none · from the app's audio player");
+        T.check(TvState.videoPlaying(pb), "counts as video playing");
+    }
+
+    public void testSessionPlaybackSaysItsSource() {
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing");
+        Map<String, Object> pb = map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("playback"));
+        T.eq("media_session", pb.get("source"));
+    }
+
+    public void testWaitForPlayingAndPausedWithoutASession() {
+        playerWithoutSession("paused");
+        Map<String, Object> w = call("tv_wait_for", "{\"condition\":\"paused\",\"timeout_s\":2}");
+        T.eq(true, sc(w).get("met"));
+        tv.onSleep = () -> tv.audioDump = MediaDumpTest.dump("audio.players");
+        w = call("tv_wait_for", "{\"condition\":\"playing\",\"timeout_s\":3}");
+        T.eq(true, sc(w).get("met"));
+        T.eq("audio", map(map(sc(w).get("change")).get("playback")).get("source"));
+    }
+
+    public void testAudioFallbackOnlyForTheForegroundApp() {
+        tv.uids.put(PRIME, 10091);
+        tv.mediaDump = MediaDumpTest.dump("media_session.idle");
+        tv.audioDump = MediaDumpTest.dump("audio.players");
+        // The launcher is in front: its players (and other apps') are not read at all.
+        T.eq(null, map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("playback"));
+        T.check(!tv.adb.reads.contains("exec:dumpsys audio"), "no audio read on the launcher: " + tv.adb.reads);
+        // Another app in front whose uid has no player.
+        tv.show("youtube");
+        tv.uids.put("com.google.android.youtube.tv", 10062);
+        tv.now += TvState.PLAYBACK_TTL_MS + 1;
+        T.eq(null, map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("playback"));
+    }
+
+    public void testAPlayingSessionWinsOverTheAudioPlayers() {
+        playerWithoutSession("started");
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing");
+        Map<String, Object> pb = map(map(sc(call("tv_snapshot", "{}")).get("snapshot")).get("playback"));
+        T.eq("media_session", pb.get("source"));
+        T.check(!tv.adb.reads.contains("exec:dumpsys audio"), "the session was enough");
+    }
 }

@@ -105,6 +105,7 @@ public final class Render {
         if (dur != null) sb.append(" of ").append(clock(((Number) dur).longValue()));
         List<Object> actions = (List<Object>) p.get("actions");
         sb.append(" · actions ").append(actions.isEmpty() ? "none" : String.join(", ", (List<String>) (List<?>) actions));
+        if ("audio".equals(p.get("source"))) sb.append(" · from the app's audio player (no media session; lower confidence)");
         return sb.toString();
     }
 

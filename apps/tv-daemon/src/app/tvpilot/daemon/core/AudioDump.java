@@ -82,6 +82,47 @@ public final class AudioDump {
         return m;
     }
 
+    /**
+     * The state of a uid's media players in the "players:" list (AudioPlaybackConfiguration): "playing" when one
+     * is started, else "paused" when one is paused, else null (idle, stopped, released or none). UI sound players
+     * (SoundPool, sonification and notification usages) do not count. For players without a MediaSession.
+     */
+    public static String playerState(String dump, int uid) {
+        if (dump == null || uid < 0) return null;
+        boolean inPlayers = false;
+        boolean paused = false;
+        String prefix = "u/pid:" + uid + "/";
+        for (String raw : dump.split("\n")) {
+            String t = raw.replace("\r", "").trim();
+            if (t.equals("players:")) {
+                inPlayers = true;
+                continue;
+            }
+            if (!inPlayers) continue;
+            if (!t.startsWith("ID:")) {
+                if (!t.isEmpty()) break; // the next section
+                continue;
+            }
+            String[] parts = t.split(" -- ");
+            String type = "";
+            String who = "";
+            String state = "";
+            String attr = "";
+            for (String part : parts) {
+                if (part.startsWith("type:")) type = part.substring(5);
+                else if (part.startsWith("u/pid:")) who = part + "/";
+                else if (part.startsWith("state:")) state = part.substring(6).trim();
+                else if (part.startsWith("attr:")) attr = part;
+            }
+            if (!who.startsWith(prefix) || type.endsWith("SoundPool")) continue;
+            if (attr.contains("SONIFICATION") || attr.contains("USAGE_NOTIFICATION") || attr.contains("USAGE_ALARM")
+                    || attr.contains("USAGE_VOICE_COMMUNICATION") || attr.contains("USAGE_ASSISTANT")) continue;
+            if ("started".equals(state)) return "playing";
+            if ("paused".equals(state)) paused = true;
+        }
+        return paused ? "paused" : null;
+    }
+
     private static String value(String t) {
         int c = t.indexOf(':');
         return t.substring(c + 1).trim();

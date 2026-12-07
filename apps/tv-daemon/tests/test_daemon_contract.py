@@ -31,7 +31,7 @@ SCENARIOS = {
     "tv_open_link.youtube-search": None, "tv_open_link.needs-confirmation": "needs-confirmation",
     "tv_open_link.confirmed": None, "tv_snapshot.settings": None, "tv_launch.tvplus": None,
     "tv_wait_for.app": None, "tv_wait_for.text": None, "tv_wait_for.timeout": "timeout",
-    "tv_wait_for.playing": None, "tv_open_link.no-handler": "app-not-installed",
+    "tv_wait_for.playing": None, "tv_wait_for.playing-audio": None, "tv_open_link.no-handler": "app-not-installed",
     "tv_snapshot.accessibility-off": "permission-missing", "tv_info.accessibility-off": None,
     "tv_back.accessibility-off": "permission-missing", "tv_list_apps.accessibility-off": None,
     "tv_home.before-keys": None, "tv_key.down": None, "tv_key.right-x2": None, "tv_key.long-press": None,

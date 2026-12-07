@@ -1,0 +1,26 @@
+PlaybackActivityMonitor dump time: 2:37:18 AM
+
+  playback listeners:
+ (S)com.android.server.audio.PlaybackActivityMonitor$PlayMonitorClient@270cbea
+
+
+  players:
+  ID:15 -- type:android.media.SoundPool -- u/pid:1000/3472 -- state:idle -- attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+  ID:23 -- type:android.media.SoundPool -- u/pid:10028/3866 -- state:idle -- attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+  ID:1775 -- type:android.media.AudioTrack -- u/pid:10091/4504 -- state:started -- attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null
+
+  ducked players piids:
+
+  muted player piids:
+
+  banned uids:
+
+Audio event log: playback activity as reported through PlayerBase
+12-07 00:38:31:177 releasing player piid:1671
+12-07 00:47:49:200 player piid:15 state:started
+12-07 00:47:52:248 player piid:15 state:started
+12-07 00:47:55:073 player piid:15 state:started
+12-07 00:48:37:154 new player piid:1679 uid/pid:10062/20554 type:android.media.AudioTrack attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0xA00 tags= bundle=null
+12-07 00:48:37:187 player piid:1679 state:started
+12-07 00:48:40:899 player piid:1679 state:paused
+12-07 00:48:40:907 player piid:1679 state:stopped

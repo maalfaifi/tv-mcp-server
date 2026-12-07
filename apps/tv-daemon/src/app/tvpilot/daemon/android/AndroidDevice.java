@@ -60,6 +60,15 @@ final class AndroidDevice implements Device {
     }
 
     @Override
+    public int uidOf(String pkg) {
+        try {
+            return context.getPackageManager().getApplicationInfo(pkg, 0).uid;
+        } catch (PackageManager.NameNotFoundException e) {
+            return -1;
+        }
+    }
+
+    @Override
     public void sleep(long ms) throws InterruptedException {
         Thread.sleep(ms);
     }

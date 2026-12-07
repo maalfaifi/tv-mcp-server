@@ -330,13 +330,14 @@ public final class TvState {
     }
 
     /**
-     * Playing, with transport actions. YouTube on the MiTV leaves a session "playing" with no actions (and a
+     * Playing, with transport actions (or the foreground app's started audio player). YouTube on the MiTV leaves a session "playing" with no actions (and a
      * position of hours) after playback ended, over a still results page: that one does not count.
      */
     static boolean videoPlaying(Map<String, Object> p) {
+        if (!"playing".equals(p.get("state"))) return false;
+        if ("audio".equals(p.get("source"))) return true; // a started player of the foreground app
         Object actions = p.get("actions");
-        return "playing".equals(p.get("state")) && actions instanceof java.util.List
-                && !((java.util.List<?>) actions).isEmpty();
+        return actions instanceof java.util.List && !((java.util.List<?>) actions).isEmpty();
     }
 
     /** Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline) or BLIND. */

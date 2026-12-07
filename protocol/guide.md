@@ -12,6 +12,8 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
   whether the app or screen changed, what appeared. Call `tv_snapshot` again only when you need the full screen.
 - Unlabeled icons show a hint where the app gave one: `(unlabeled; id "search"; top left, 4th of 11 from left)`.
   The id is the app's internal name, a good guess but not a promise: confirm with a screenshot if it matters.
+- Playback with `source: "audio"` comes from an app without a media session: playing/paused only, no title or
+  position, and less certain (a started player can be silent). Confirm with a screenshot when it matters.
 - Refs are valid only within one screen (epoch). When the epoch changes, refs restart at 1 and the result
   includes the new snapshot: never reuse old refs. Pass the `epoch` you saw along with a ref. A `target-stale`
   error means the screen changed: use the latest snapshot.

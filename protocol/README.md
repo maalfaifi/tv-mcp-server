@@ -74,7 +74,8 @@ The daemon reconnects by itself in the background; `tv_info` also triggers a ret
 - Changes:
   - **0.2.0** (minor, so breaking under 0.x): `tv_key` takes `keys`, a sequence of keys pressed in one call
     (section 12); `key` is no longer required (exactly one of `key` and `keys`). Optional `Element.label_hint`
-    (section 6.2).
+    (section 6.2). Optional `Playback.source`, with an audio-player fallback for apps without a MediaSession
+    (section 6.5).
 
 ## 3. Transport: MCP Streamable HTTP
 
@@ -253,6 +254,15 @@ and `tv_info.capabilities.media_session` is false. `position_ms` and `duration_m
 does not print the duration, so this daemon always sends `duration_ms: null`. `tv_media` sends commands to the
 session's transport controls through the daemon's shell-side helper (`via: session`), else media keys
 (`via: key`).
+
+Players without a MediaSession (some sideloaded apps) still register their audio players with the audio
+service. When no session is playing and the foreground app (not the launcher) has a started or paused media
+player in `dumpsys audio`'s playback list (AudioPlaybackConfiguration; UI sounds excluded; about 70 ms, cached
+like the session reading), `playback` is `{"state": "playing" | "paused", "package": <foreground app>,
+"source": "audio"}` with `title`, `subtitle`, `position_ms` and `duration_ms` null and `actions` empty. It is
+lower confidence (a started player may be silent or between items). `source` is `media_session` otherwise
+(optional; absent means `media_session`). `tv_wait_for` `playing`/`paused` and `tv_media`'s media keys work
+with it.
 
 ### 6.6 Perception quality
 

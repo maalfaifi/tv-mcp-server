@@ -36,6 +36,11 @@ public interface Device {
     /** Foreground package from accessibility events, or null if unknown. */
     String foregroundPackage();
 
+    /** The package's Linux uid (its players appear under it in dumpsys audio), or -1 if unknown. */
+    default int uidOf(String pkg) {
+        return -1;
+    }
+
     void sleep(long ms) throws InterruptedException;
 
     /** Apps in the TV launcher (LEANBACK_LAUNCHER and LAUNCHER), preinstalled ones included, own app excluded. */

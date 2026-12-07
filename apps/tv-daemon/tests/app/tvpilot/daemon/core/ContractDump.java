@@ -77,6 +77,13 @@ public final class ContractDump {
             dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"" + c[1] + "\",\"arguments\":" + c[2] + "}}");
         }
+        // A player without a MediaSession (the real MovieBoxPro player list), read from the audio players.
+        tv.show("prime");
+        tv.uids.put("com.amazon.amazonvideo.livingroom", 10091);
+        tv.audioDump = MediaDumpTest.dump("audio.players");
+        dump(handler, out, "call.tv_wait_for.playing-audio", "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"tv_wait_for\",\"arguments\":{\"condition\":\"playing\"}}}");
+        tv.audioDump = "";
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         dump(handler, out, "call.tv_key.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"tv_key\",\"arguments\":{\"key\":\"UP\"}}}");

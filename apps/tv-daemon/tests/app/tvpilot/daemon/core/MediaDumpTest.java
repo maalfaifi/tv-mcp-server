@@ -108,6 +108,24 @@ public class MediaDumpTest {
         T.eq(null, MediaDump.playback("Can't find service: media_session\n", 0));
     }
 
+    public void testAudioPlayerStateForAUid() {
+        // Real: MovieBoxPro (uid 10091) playing a film without a MediaSession; system SoundPools idle.
+        String d = dump("audio.players");
+        T.eq("playing", AudioDump.playerState(d, 10091));
+        T.eq("paused", AudioDump.playerState(d.replace("state:started", "state:paused"), 10091));
+        T.eq(null, AudioDump.playerState(d.replace("state:started", "state:stopped"), 10091));
+        T.eq(null, AudioDump.playerState(d.replace("state:started", "state:released"), 10091));
+        T.eq(null, AudioDump.playerState(d, 1009)); // uid prefixes do not match
+        T.eq(null, AudioDump.playerState(d, 10062));
+        // UI sounds never count, even started.
+        T.eq(null, AudioDump.playerState(d.replace("u/pid:1000/3472 -- state:idle", "u/pid:1000/3472 -- state:started"), 1000));
+        // The event log after the list mentions players too; it is not the list.
+        T.eq(null, AudioDump.playerState(d, 10062));
+        T.eq(null, AudioDump.playerState(null, 10091));
+        T.eq(null, AudioDump.playerState(d, -1));
+        T.eq(null, AudioDump.playerState(dump("audio.speaker"), 10091));
+    }
+
     public void testAudioSpeaker() {
         AudioDump.Music m = AudioDump.parse(dump("audio.speaker"));
         T.eq(5, m.index);

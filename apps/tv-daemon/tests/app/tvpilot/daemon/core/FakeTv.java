@@ -101,6 +101,14 @@ final class FakeTv implements Device {
 
     @Override public String launcherPackage() { return LAUNCHER; }
 
+    /** Package uids (dumpsys audio lists players by uid); -1 for others. */
+    final Map<String, Integer> uids = new HashMap<>();
+
+    @Override
+    public int uidOf(String pkg) {
+        return uids.getOrDefault(pkg, -1);
+    }
+
     @Override
     public boolean launch(String pkg) {
         String s = SCREEN_OF.get(pkg);

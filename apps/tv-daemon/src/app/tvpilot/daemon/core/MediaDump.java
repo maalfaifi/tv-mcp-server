@@ -212,6 +212,7 @@ public final class MediaDump {
                 "subtitle", s.subtitle == null ? null : InfoTool.clip(s.subtitle, 200),
                 "position_ms", position(s, elapsedNowMs),
                 "duration_ms", null,
-                "actions", actions(s.actions));
+                "actions", actions(s.actions),
+                "source", "media_session");
     }
 }

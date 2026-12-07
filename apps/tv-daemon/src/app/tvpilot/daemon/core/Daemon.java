@@ -65,7 +65,7 @@ public final class Daemon {
         registry.implement("tv_select", new FocusTools.Select(tv));
         if (adb != null) {
             tv.playback = new PlaybackSource(adb, local.elapsedRealtime != null ? local.elapsedRealtime
-                    : device::uptimeMs, device::uptimeMs);
+                    : device::uptimeMs, device::uptimeMs, device);
             tv.keys = true;
             KeyTool.Sender input = new KeyTool.InputCommand(adb);
             KeyServerClient helper = local.keyServerApk == null ? null
