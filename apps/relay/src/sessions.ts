@@ -51,5 +51,7 @@ export async function destroySession(db: D1Database, request: Request): Promise<
 /** CSRF guard for state-changing requests from the relay's pages: Origin must be the relay itself. */
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
-  return !!origin && origin === new URL(request.url).origin;
+  if (origin && origin !== "null") return origin === new URL(request.url).origin;
+  // Origin missing or "null" (privacy settings, older pages): trust the browser's Sec-Fetch-Site, never assume.
+  return request.headers.get("Sec-Fetch-Site") === "same-origin";
 }

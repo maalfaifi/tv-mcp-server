@@ -110,6 +110,9 @@ describe("sign-up policy and passkeys", () => {
 
   it("refuses cross-site calls to the auth endpoints (CSRF)", async () => {
     expect((await postJson("/auth/login/options", {}, { Origin: "https://evil.example" })).status).toBe(403);
+    expect((await postJson("/auth/login/options", {}, { Origin: "null" })).status).toBe(403);
+    expect((await postJson("/auth/login/options", {}, { Origin: "null", "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await postJson("/auth/login/options", {}, { Origin: "null", "Sec-Fetch-Site": "same-origin" })).status).toBe(200);
     expect((await postJson("/auth/login/options", {})).status).toBe(403);
     expect((await fetchRelay("/auth/login/options")).status).toBe(405);
   });
