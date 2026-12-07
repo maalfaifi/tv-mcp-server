@@ -156,7 +156,9 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
 6. Remote relay (A25, docs/remote-relay.md, protocol/relay.md): `apps/relay/` (Cloudflare Worker + TvLink Durable
    Object + D1 + KV, OAuth 2.1 for Claude connectors, passkey sign-in) deployed 2026-12-07 at
    `https://tvmcp-relay.mohda1415.workers.dev`; TV relay client in `core/relay/` (build with
-   `TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev`). Not yet installed on the TV or paired.
+   `TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev`). Installed 2026-12-07; TV paired as "Living Room";
+   Claude iPhone custom connector (Sign in now + Claude's published identity/CIMD) works end to end (YouTube
+   deep link, wait_for, screenshot, key). First account exists; `ALLOW_SIGNUP` stays false.
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).

@@ -1,6 +1,6 @@
 # Remote relay: Claude on the phone drives the TV from anywhere (A25, proposed)
 
-Status: **accepted 2026-12-07, being built** (`apps/relay/`, TV relay client). Decision A25 in [architecture-decisions.md](architecture-decisions.md).
+Status: **built and working 2026-12-07**: `apps/relay/` deployed, MiTV paired, Claude on the iPhone drives it. Decision A25 in [architecture-decisions.md](architecture-decisions.md).
 
 ## Goal
 
