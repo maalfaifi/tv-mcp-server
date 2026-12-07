@@ -1,6 +1,0 @@
-{
-  "tool": "tv_snapshot",
-  "kind": "input",
-  "description": "Read the Google TV home screen (defaults: region all, no screenshot, 60 elements).",
-  "payload": {}
-}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bundle protocol/tools/*.json into the self-contained tool list the daemon serves for tools/list.
+"""Bundle protocol/tools/*.json into the self-contained tool list the server serves for tools/list.
 
 Every $ref (to schemas/common.json or within it) is inlined, and $schema/$id/$defs are dropped, so the
 result needs no reference resolution in Java, Swift or an LLM function-calling API.

@@ -1,4 +1,4 @@
-# Operating this TV (TVPilot)
+# Operating this TV (tv-mcp-server)
 
 You control an Android TV (Google TV launcher, 1920x1080) through `tv_*` tools. There is no touch: one element
 has focus at a time and the remote's D-pad moves it. Work in small steps and look before you act.

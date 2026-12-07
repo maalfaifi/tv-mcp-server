@@ -1,9 +1,9 @@
 #!/bin/bash
-# Run the live task suite (docs/live-task-suite.md) through Claude Code and the daemon's MCP tools.
+# Run the live task suite (docs/live-task-suite.md) through Claude Code and the server's MCP tools.
 # Usage: scripts/live-suite.sh [T1 T2 ...]   (default: all). Needs the `tv` MCP server registered.
 set -u
 cd "$(dirname "$0")/.."
-TV=${TVPILOT_ADB_SERIAL:-192.168.8.102:5555}
+TV=${TVMCP_ADB_SERIAL:-192.168.8.102:5555}
 OUT=build/live-suite/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$OUT"
 

@@ -1,0 +1,10 @@
+{
+  "tool": "wait_for",
+  "kind": "input",
+  "description": "Wait for YouTube to come to the foreground after a launch.",
+  "payload": {
+    "condition": "app",
+    "value": "com.google.android.youtube.tv",
+    "timeout_s": 10
+  }
+}

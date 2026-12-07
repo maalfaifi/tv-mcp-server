@@ -1,0 +1,10 @@
+{
+  "tool": "key",
+  "kind": "input",
+  "description": "Two DOWN presses in an opaque app.",
+  "payload": {
+    "key": "DOWN",
+    "times": 2,
+    "screenshot": true
+  }
+}

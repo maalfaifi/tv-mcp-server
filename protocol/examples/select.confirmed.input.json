@@ -1,0 +1,10 @@
+{
+  "tool": "select",
+  "kind": "input",
+  "description": "The same call repeated after the user explicitly said yes. The server re-checks epoch 12 and that [4] still has the same label.",
+  "payload": {
+    "ref": 4,
+    "epoch": 12,
+    "confirmed": true
+  }
+}

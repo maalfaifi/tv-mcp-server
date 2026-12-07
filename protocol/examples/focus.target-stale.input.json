@@ -1,0 +1,9 @@
+{
+  "tool": "focus",
+  "kind": "input",
+  "description": "The model reuses [15] ('Dune: Part Two' in Continue watching) from the home snapshot after switching to the Movies tab.",
+  "payload": {
+    "ref": 15,
+    "epoch": 7
+  }
+}

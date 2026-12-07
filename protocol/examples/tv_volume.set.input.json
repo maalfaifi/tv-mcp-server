@@ -1,9 +1,0 @@
-{
-  "tool": "tv_volume",
-  "kind": "input",
-  "description": "Set the volume to 20%.",
-  "payload": {
-    "cmd": "set",
-    "level": 20
-  }
-}

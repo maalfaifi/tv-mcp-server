@@ -1,0 +1,8 @@
+{
+  "tool": "snapshot",
+  "kind": "input",
+  "description": "In an opaque app ask for a screenshot with the snapshot.",
+  "payload": {
+    "screenshot": true
+  }
+}

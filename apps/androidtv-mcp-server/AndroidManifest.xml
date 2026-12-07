@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android TV MCP server. minSdk 26 / targetSdk 34 (Play Protect on the target TV blocks low targetSdk APKs);
+  compiled against platform 29 (Android 10). versionCode/versionName are set by build.sh from protocol/VERSION.
+  debuggable="true" is deliberate for development: `adb shell run-as app.androidtv.mcpserver cat files/auth_token`.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.androidtv.mcpserver">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+ (targetSdk 34): the service's type needs its own permission, and connectedDevice also one
+         of a set of prerequisites; CHANGE_NETWORK_STATE is the normal (install-time) one that fits a LAN server. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- Discovery watches the default network to redo its mDNS registration. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 11+ (targetSdk 30+) hides other packages. The server needs every one, not just those a <queries>
+         intent matches: tv_list_apps/tv_launch, link handlers, the label of whatever app is in front, and the
+         activity check behind epochs. A normal permission, granted at install; the APK is sideloaded. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="TV MCP Server"
+        android:banner="@drawable/banner"
+        android:icon="@drawable/banner"
+        android:allowBackup="false"
+        android:debuggable="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity android:name=".android.MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- connectedDevice (API 29): serves the agent host over the LAN. Not dataSync (time-limited on 15+,
+             and not startable from BOOT_COMPLETED there); not specialUse (API 34, needs a subtype property). -->
+        <service
+            android:name=".android.McpServerService"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false" />
+
+        <service
+            android:name=".android.TvAccessibilityService"
+            android:label="@string/a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+
+        <!-- The server IME: active only while tv_type types (Unicode/Arabic into fields that refuse set-text). -->
+        <service
+            android:name=".android.TvmcpIme"
+            android:label="@string/ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/input_method" />
+        </service>
+
+        <!-- Debug node dumps for test fixtures. DUMP is held by adb's shell, not by ordinary apps. -->
+        <receiver
+            android:name=".android.DumpReceiver"
+            android:permission="android.permission.DUMP"
+            android:exported="true" />
+
+        <receiver android:name=".android.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

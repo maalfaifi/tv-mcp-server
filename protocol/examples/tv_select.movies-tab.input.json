@@ -1,9 +1,0 @@
-{
-  "tool": "tv_select",
-  "kind": "input",
-  "description": "Open the Movies tab ([3] in the home snapshot), passing the epoch the ref came from.",
-  "payload": {
-    "ref": 3,
-    "epoch": 7
-  }
-}

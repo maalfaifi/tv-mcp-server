@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_label">TV MCP Server</string>
+    <string name="a11y_description">Lets the TV MCP server read the screen and press Back and Home for the MCP client you paired with it.</string>
+    <string name="ime_label">TV MCP server keyboard</string>
+</resources>

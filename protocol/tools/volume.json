@@ -1,0 +1,37 @@
+{
+  "name": "volume",
+  "title": "Change volume",
+  "description": "Change the TV volume: up or down one step, mute, unmute, or set to a level 0-100 (level required for set). Returns the volume afterwards; level is null when the TV cannot report it (e.g. sound goes to a soundbar over HDMI).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "cmd": {"type": "string", "enum": ["up", "down", "mute", "unmute", "set"]},
+      "level": {"description": "Target level for set, 0-100.", "type": "integer", "minimum": 0, "maximum": 100}
+    },
+    "required": ["cmd"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "change": {"$ref": "../schemas/common.json#/$defs/ChangeSummary"},
+          "snapshot": {"description": "Present if and only if change.epoch_changed.", "$ref": "../schemas/common.json#/$defs/Snapshot"},
+          "volume": {"$ref": "../schemas/common.json#/$defs/Volume"}
+        },
+        "required": ["change", "volume"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Change volume",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "launch",
+  "title": "Open an app",
+  "description": "Open an app by package name (e.g. com.google.android.youtube.tv) or by its exact launcher label (e.g. YouTube). Faster and more reliable than navigating the home screen. If you are not sure of the package, call tv_list_apps first; never guess. Fails with app-not-installed if nothing matches. The result includes the new app's snapshot; some apps start on a profile or account picker, and choosing one is the user's decision.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "app": {"description": "Package name or exact launcher label (case-insensitive).", "type": "string", "minLength": 1, "maxLength": 200},
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "required": ["app"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "change": {"$ref": "../schemas/common.json#/$defs/ChangeSummary"},
+          "snapshot": {"description": "Full new screen; present if and only if change.epoch_changed.", "$ref": "../schemas/common.json#/$defs/Snapshot"},
+          "capture": {"description": "Present if and only if screenshot was requested.", "$ref": "../schemas/common.json#/$defs/Capture"},
+          "package": {"description": "The package that was launched.", "type": "string", "maxLength": 200}
+        },
+        "required": ["change", "package"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Open an app",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

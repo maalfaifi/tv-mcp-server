@@ -1,9 +1,0 @@
-{
-  "tool": "tv_key",
-  "kind": "input",
-  "description": "A video player hides its control overlay about 3 s after the last key: bring it up, move to a control and press it in one call.",
-  "payload": {
-    "keys": ["DOWN", "RIGHT", "RIGHT", "CENTER"],
-    "screenshot": true
-  }
-}

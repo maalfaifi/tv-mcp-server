@@ -1,4 +1,4 @@
-"""Offline checks for the TVPilot tool contract (protocol/).
+"""Offline checks for the tv-mcp-server tool contract (protocol/).
 
 Run from the repo root:  python3 -m unittest discover -s protocol/tests -v
 Standard library only; Python 3.9+. Contains a deliberately small JSON Schema validator that covers exactly the
@@ -22,10 +22,10 @@ COMMON = os.path.join(bundle.SCHEMAS_DIR, "common.json")
 EXAMPLES_DIR = os.path.join(PROTOCOL, "examples")
 
 EXPECTED_TOOLS = {
-    "tv_guide", "tv_info", "tv_snapshot", "tv_focus", "tv_select", "tv_key", "tv_type", "tv_launch", "tv_list_apps",
-    "tv_open_link", "tv_media", "tv_volume", "tv_back", "tv_home", "tv_wait_for", "tv_screenshot",
+    "guide", "info", "snapshot", "focus", "select", "key", "type", "launch", "list_apps",
+    "open_link", "media", "volume", "back", "home", "wait_for", "screenshot",
 }
-READ_ONLY_TOOLS = {"tv_guide", "tv_info", "tv_snapshot", "tv_list_apps", "tv_screenshot", "tv_wait_for"}
+READ_ONLY_TOOLS = {"guide", "info", "snapshot", "list_apps", "screenshot", "wait_for"}
 ACTION_TOOLS = EXPECTED_TOOLS - READ_ONLY_TOOLS
 KEYS = ("UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD REWIND "
         "VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL").split()
@@ -33,11 +33,11 @@ ERROR_CODES = ("bad-args target-stale target-not-found focus-failed action-unsup
                "cancelled app-not-installed capture-blocked permission-missing device-busy internal policy-blocked "
                "needs-confirmation").split()
 REQUIRED_EXAMPLES = {
-    "tv_snapshot.launcher-home.output.json",
-    "tv_select.movies-tab.output.json",
-    "tv_focus.target-stale.output.json",
-    "tv_snapshot.youtube-opaque.output.json",
-    "tv_snapshot.netflix-blocked.output.json",
+    "snapshot.launcher-home.output.json",
+    "select.movies-tab.output.json",
+    "focus.target-stale.output.json",
+    "snapshot.youtube-opaque.output.json",
+    "snapshot.netflix-blocked.output.json",
 }
 
 ASSERTION_KEYWORDS = {"type", "properties", "required", "additionalProperties", "items", "minItems", "maxItems",
@@ -47,7 +47,7 @@ TOOL_FIELDS = {"name", "title", "description", "inputSchema", "outputSchema", "a
 ANNOTATION_FIELDS = {"title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"}
 MASK = "\u2022\u2022\u2022\u2022"
 BASE64_BLOB = re.compile(r"^[A-Za-z0-9+/=\s]{200,}$")
-COMMIT_TOOLS = {"tv_select", "tv_key", "tv_type", "tv_open_link"}
+COMMIT_TOOLS = {"select", "key", "type", "open_link"}
 WRAPPER = re.compile(r'<screen_content nonce="([0-9a-f]{16})">\n.*\n</screen_content nonce="\1">', re.S)
 
 
@@ -235,7 +235,7 @@ class TestSchemas(unittest.TestCase):
             with self.subTest(tool=stem):
                 self.assertEqual(set(tool), TOOL_FIELDS)
                 self.assertEqual(tool["name"], stem)
-                self.assertRegex(tool["name"], r"^tv_[a-z_]+$")
+                self.assertRegex(tool["name"], r"^[a-z][a-z_]*$")
                 self.assertTrue(tool["title"] and tool["description"])
                 self.assertLessEqual(len(tool["description"]), 1024)
                 for key in ("inputSchema", "outputSchema"):
@@ -273,7 +273,7 @@ class TestSchemas(unittest.TestCase):
         self.assertEqual(keys, KEYS)
         for banned in ("POWER", "SLEEP", "WAKEUP"):
             self.assertNotIn(banned, keys)
-        bundled = bundle.bundle_tool(os.path.join(TOOLS_DIR, "tv_key.json"))
+        bundled = bundle.bundle_tool(os.path.join(TOOLS_DIR, "key.json"))
         self.assertEqual(bundled["inputSchema"]["properties"]["key"]["enum"], KEYS)
 
     def test_error_codes(self):
@@ -303,11 +303,11 @@ class TestSchemas(unittest.TestCase):
                 else:
                     self.assertIsInstance(a.get("destructiveHint"), bool)
                     self.assertIsInstance(a.get("idempotentHint"), bool)
-        for stem in ("tv_select", "tv_key", "tv_type"):
+        for stem in ("select", "key", "type"):
             self.assertTrue(tools()[stem][1]["annotations"]["destructiveHint"], stem)
 
     def test_ref_taking_tools_accept_epoch(self):
-        for stem in ("tv_focus", "tv_select", "tv_type"):
+        for stem in ("focus", "select", "type"):
             props = tools()[stem][1]["inputSchema"]["properties"]
             self.assertIn("ref", props)
             self.assertIn("epoch", props)
@@ -322,10 +322,10 @@ class TestSchemas(unittest.TestCase):
                     self.assertIn("needs-confirmation", tool["description"])
 
     def test_descriptions_are_self_sufficient(self):
-        # Tool descriptions are the model's only manual (no TVPilot prompt in milestone 1).
-        for stem in ("tv_focus", "tv_select", "tv_type"):
+        # Tool descriptions are the model's only manual (no prompt of our own in milestone 1).
+        for stem in ("focus", "select", "type"):
             self.assertIn("[ref]", tools()[stem][1]["description"], stem)
-        self.assertIn("never guess", tools()["tv_launch"][1]["description"])
+        self.assertIn("never guess", tools()["launch"][1]["description"])
 
     def test_bundle_is_self_contained(self):
         b = bundle.bundle()
@@ -438,7 +438,7 @@ class TestGuide(unittest.TestCase):
         self.assertLessEqual(len(g), 12000)
 
     def test_guide_example_is_verbatim(self):
-        ex = examples()["tv_guide.output.json"]["payload"]
+        ex = examples()["guide.output.json"]["payload"]
         guide = read_text(os.path.join(PROTOCOL, "guide.md"))
         self.assertEqual(ex["structuredContent"]["guide"], guide)
         self.assertEqual(ex["content"][0]["text"], guide)
@@ -455,9 +455,9 @@ class TestVersion(unittest.TestCase):
         self.assertRegex(v, r"^\d+\.\d+\.\d+$")
         readme = read_text(os.path.join(PROTOCOL, "README.md"))
         self.assertIn("contract %s" % v, readme.splitlines()[0])
-        self.assertIn('"tvpilot/contract_version": "%s"' % v, readme)
+        self.assertIn('"tvmcp/contract_version": "%s"' % v, readme)
         for name, ex in examples().items():
-            if ex["tool"] == "tv_info" and ex["kind"] == "output":
+            if ex["tool"] == "info" and ex["kind"] == "output":
                 self.assertEqual(ex["payload"]["structuredContent"]["contract_version"], v)
 
 

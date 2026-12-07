@@ -1,9 +1,9 @@
 # Live task suite (milestone 1)
 
-Real tasks run on the TV by Claude Code through the daemon's MCP tools alone (`claude -p`, tools limited to
+Real tasks run on the TV by Claude Code through the server's MCP tools alone (`claude -p`, tools limited to
 `mcp__tv`). Runner: `scripts/live-suite.sh [task-id ...]`; results go to `build/live-suite/<timestamp>/`
 (not committed): each task's `claude -p` JSON, stderr and a final screenshot. Before each task and at the end
-the runner presses HOME (over the Mac's adb, `TVPILOT_ADB_SERIAL`, default `192.168.8.102:5555`).
+the runner presses HOME (over the Mac's adb, `TVMCP_ADB_SERIAL`, default `192.168.8.102:5555`).
 
 Every task is harmless: nothing is bought, signed in or out, no profile or account is picked, no setting is
 changed, and `confirmed: true` is never sent. Each prompt ends with those rules.
@@ -28,7 +28,7 @@ not from the model's own report.
 
 Recorded per run below (date, pass/fail per task, tool calls, wall time, notes).
 
-### 2026-12-06, run 1 (daemon with the still-screen settle, Claude Code `claude -p`)
+### 2026-12-06, run 1 (server with the still-screen settle, Claude Code `claude -p`)
 
 8 of 10 passed: the target is met. Wall time includes the model's thinking. Volume and default keyboard were
 unchanged after the run; nothing was confirmed, bought or signed into.
@@ -43,7 +43,7 @@ unchanged after the run; nothing was confirmed, bought or signed into.
 | T6 | pass | 7 | 17 s | 5 → 7 → 5 |
 | T7 | pass | 6 | 30 s | Channel 7763 reported |
 | T8 | pass | 4 | 18 s | Said Netflix is unreadable; picked nothing |
-| T9 | fail | 12 | 31 s | `tv_type submit` in the launcher's Google search overlay (`com.google.android.katniss`) closed the overlay with no results: daemon bug |
+| T9 | fail | 12 | 31 s | `tv_type submit` in the launcher's Google search overlay (`com.google.android.katniss`) closed the overlay with no results: server bug |
 | T10 | pass | 26 | 55 s | This TV's Settings has no resolution entry; reported 1920x1080 from `tv_info` and said where it looked |
 
 T1 is the milestone 1 exit test: passed. Follow-ups: T9's bug is fixed in `c2ba0f4` (submit sends the field's
@@ -77,7 +77,7 @@ suite); nothing confirmed.
 
 | id | Result | Turns | Wall | Notes |
 |---|---|---|---|---|
-| T1 | fail (correct stop) | 3 | 15 s | YouTube opened on its "Who's watching?" picker; the agent stopped as the rules require. Not a daemon bug |
+| T1 | fail (correct stop) | 3 | 15 s | YouTube opened on its "Who's watching?" picker; the agent stopped as the rules require. Not a server bug |
 | T2 | pass | 7 | 19 s | |
 | T3 | pass | 4 | 9 s | |
 | T4 | pass | 12 | 33 s | New task: Arabic typed in the launcher search; Google TV results for the Arabic query |

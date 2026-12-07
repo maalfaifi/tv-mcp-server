@@ -1,0 +1,53 @@
+{
+  "name": "type",
+  "title": "Type text",
+  "description": "Type text into a text field, in any language including Arabic, without using the on-screen keyboard. Target the field by [ref], or omit ref to type into the focused field. mode replace (default) clears the field first; append adds to the end. submit presses the keyboard's search/enter action afterwards. Password and PIN fields are refused (policy-blocked): ask the user to enter those with the remote. If submitting looks like a sign-in, purchase or subscription, the TV returns needs-confirmation: ask the user, then repeat with confirmed: true. For searching in YouTube or Netflix a deep link (tv_open_link) is usually faster.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {"description": "Text to type. Empty with mode replace clears the field.", "type": "string", "maxLength": 500},
+      "ref": {"description": "Text field ref from the latest snapshot. Omit to use the focused field.", "$ref": "../schemas/common.json#/$defs/Ref"},
+      "epoch": {"description": "The snapshot epoch the ref came from. Always pass it: refs restart at 1 on every new screen, so an old ref could name a different element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
+      "mode": {"type": "string", "enum": ["replace", "append"], "default": "replace"},
+      "submit": {"description": "Press the keyboard's search/enter action after typing.", "type": "boolean", "default": false},
+      "confirmed": {"description": "Set to true ONLY when repeating a call that returned needs-confirmation, after the user explicitly said yes to that exact action. Never set it on your own.", "type": "boolean", "default": false},
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "change": {"$ref": "../schemas/common.json#/$defs/ChangeSummary"},
+          "snapshot": {"description": "Full new screen; present if and only if change.epoch_changed.", "$ref": "../schemas/common.json#/$defs/Snapshot"},
+          "capture": {"description": "Present if and only if screenshot was requested.", "$ref": "../schemas/common.json#/$defs/Capture"},
+          "field": {
+            "description": "The field after typing (if it still exists).",
+            "type": "object",
+            "properties": {
+              "ref": {"type": ["integer", "null"], "minimum": 1},
+              "value": {"description": "UNTRUSTED. Field value after typing.", "type": "string", "maxLength": 500},
+              "method": {"description": "set_text = accessibility set-text; ime = typed through the server keyboard.", "type": "string", "enum": ["set_text", "ime"]}
+            },
+            "required": ["ref", "value", "method"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["change", "field"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Type text",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

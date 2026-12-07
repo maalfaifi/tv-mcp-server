@@ -1,14 +1,14 @@
-# TVPilot architecture (DRAFT v0.1)
+# tv-mcp-server architecture (DRAFT v0.1)
 
 > **Background only.** [`architecture-decisions.md`](architecture-decisions.md) wins wherever they differ, and
 > [`../protocol/README.md`](../protocol/README.md) is the wire contract. Superseded here, among others: the
 > Kotlin companion (Java, A19); the NDJSON companion protocol (§4.3; MCP Streamable HTTP, A5); policy only in
-> the host (§9.1; a safety floor in the daemon, A21); `blind_commit` approvals (§9.2, §7.2; dropped, A14);
+> the host (§9.1; a safety floor in the server, A21); `blind_commit` approvals (§9.2, §7.2; dropped, A14);
 > NotificationListener for playback (§2, §5.5; `dumpsys media_session` over local ADB); Phase 1 on Mac-side ADB
-> and the phone web chat first (§13; daemon first, A7, with Claude Code as the milestone 1 agent, A20).
+> and the phone web chat first (§13; server first, A7, with Claude Code as the milestone 1 agent, A20).
 
 Status: draft for discussion, 2026-12-06. Nothing here is built yet beyond the Phase 0 prototype.
-Inputs: the current prototype (`tvpilot/*.py`, now `prototype/tvpilot/*.py`), `docs/app-perception-audit.md`, and two read-only studies of
+Inputs: the current prototype (a Python package, since removed), `docs/app-perception-audit.md`, and two read-only studies of
 dsh (DeepSeek Harness) and dsh-browser. Every real choice is marked **Decision** with the alternatives
 considered. Section 15 lists the questions whose answers could change these decisions.
 
@@ -42,7 +42,7 @@ considered. Section 15 lists the questions whose answers could change these deci
 
 ### 1.3 Couch walkthrough (the target experience, companion phase)
 
-> Muhamad is on the sofa. The TV shows the Google TV home screen. He opens `http://tvpilot.local:8770` on his
+> Muhamad is on the sofa. The TV shows the Google TV home screen. He opens `http://tvmcp.local:8770` on his
 > phone (bookmarked; paired once with a QR code) and types in Arabic: "شغّل آخر حلقة من بودكاست ثمانية على يوتيوب".
 
 1. **Phone → host.** The message is a `followup` into a new session. The phone shows a running card with a
@@ -94,12 +94,12 @@ step, so about 35-40 s.
                                                                     │                           │ (companion dials OUT)
                          ┌──────────────────────────── ANDROID TV (Xiaomi MiTV, Android 10) ──────┴─────────────────┐
                          │ adbd  ← input keyevent, screencap, uiautomator, am start, dumpsys media_session, getevent│
-                         │ TVPilot Companion app (Kotlin, phase 2):                                                 │
+                         │ tv-mcp-server Companion app (Kotlin, phase 2):                                            │
                          │   AccessibilityService  live tree, focus/click/set-text, window events, overlay,         │
                          │                         physical key filter (onKeyEvent)                                 │
                          │   InputMethodService    Unicode/Arabic commitText into any focused editor                │
                          │   NotificationListener  (only to read MediaSession state)                                │
-                         │   Overlay               "TVPilot is working… [Back to stop]" banner + approval QR        │
+                         │   Overlay               "tv-mcp-server is working… [Back to stop]" banner + approval QR   │
                          └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -140,7 +140,7 @@ host is designed so it can later move to a cloud VM without code changes.**
 |---|---|---|
 | CLI `main.py` | 0+ | Headless runs, scripts, eval harness (`--json` event stream). |
 | Phone web chat | 2 | **Primary UI.** Served by the host. Chat, action cards, approvals, Stop, steering, live thumbnail. |
-| TV overlay | 3 | Status banner ("TVPilot: opening YouTube… press BACK twice to stop"), approval mirror showing "approve on your phone", and the pairing QR. Never an approval *input* (see §9.6). |
+| TV overlay | 3 | Status banner ("tv-mcp-server: opening YouTube… press BACK twice to stop"), approval mirror showing "approve on your phone", and the pairing QR. Never an approval *input* (see §9.6). |
 | Voice | 4+ | The phone's dictation first (free, already Arabic-capable). Remote mic button later, via the companion. |
 
 ---
@@ -161,13 +161,13 @@ dsh-browser's protocol shapes, not its code.**
 | Language | TS for host. Kotlin for companion regardless | Python host, Kotlin companion |
 | Risk | Upstream churn; debugging inside a big codebase; "plugins trusted in-process" anyway | Reinventing bugs dsh already fixed (e.g. crash mid-tool-call) |
 
-Why: the hard parts of TVPilot are perception, focus navigation, app quirks and policy at the device
+Why: the hard parts of tv-mcp-server are perception, focus navigation, app quirks and policy at the device
 boundary. dsh helps with none of them. What dsh does well (event log, approval semantics, steer/inject) is a few
 hundred lines once you know the design, and the study gave us the design. The prototype already proves the
 Python path end to end.
 
-Revisit if: the user wants TVPilot to appear as a dsh plugin (e.g. to drive the TV from the same dsh chat they
-use for coding). Then ship a **thin dsh plugin that proxies to the TVPilot host** over its client API, not a port.
+Revisit if: the user wants tv-mcp-server to appear as a dsh plugin (e.g. to drive the TV from the same dsh chat they
+use for coding). Then ship a **thin dsh plugin that proxies to the tv-mcp-server host** over its client API, not a port.
 
 ### 3.2 Language per component
 
@@ -208,7 +208,7 @@ If that gets painful, `aiohttp` is the one allowed exception.
 | No hard step cap; advisory repeat-call reminder | **Adapt** | Hard cap **and** the advisory reminder (§8.4) |
 | Compaction: prune tool results → offload images → summarize | **Adopt** | Images first (biggest), then old snapshots, summary last |
 | LLM auto-review per tool call | **Reject for default** | Too slow per key press. Deterministic classifiers; LLM review only for an unclassified commit on a flagged screen (optional) |
-| Per-app consent (CUA) | **Adopt** | "Allow TVPilot to control Netflix" once per app, revocable |
+| Per-app consent (CUA) | **Adopt** | "Allow tv-mcp-server to control Netflix" once per app, revocable |
 | Timed `ask_user` returning `pending` | **Adopt** | The user walks away from the couch; late answers arrive as messages |
 | Pure `presentCall` / `presentResult` for UI cards | **Adopt** | Tool defs carry a `card()` function used live and on replay |
 | Recorded-session replay tests + state-based validation | **Adopt** | Fake TV replays recorded snapshots (§12) |
@@ -314,7 +314,7 @@ Rules:
 ### 4.4 Pairing
 
 The companion shows a 6-digit code and the host address field on first run. The user types the code into the
-phone UI. The host issues a device token, stored with mode 0600 at `~/.tvpilot/devices/<id>.json`. No tokens in
+phone UI. The host issues a device token, stored with mode 0600 at `~/.tvmcp/devices/<id>.json`. No tokens in
 env vars except model API keys (per CLAUDE.md).
 
 ---
@@ -485,7 +485,7 @@ Plugin shortcut tools (§7) are added to this list only while relevant.
 
 Implementation ladder, first that the capabilities allow:
 1. **Companion `ACTION_SET_TEXT`** on a real `EditText` (`replace` is native; `append` reads the current value first).
-2. **Companion IME `commitText`**: switch to the TVPilot IME only for the duration of typing, then restore the
+2. **Companion IME `commitText`**: switch to the server IME only for the duration of typing, then restore the
    user's IME. Works for any focused editor that accepts input-method input, including Unicode/Arabic.
    (Switching IMEs is itself a system setting the user approves once, at install.)
 3. **Plugin keyboard-grid typing**: some apps (e.g. YouTube) draw their own on-screen keyboard. The plugin
@@ -535,7 +535,7 @@ The model sees `summary` (+ the untrusted block + image). The UI and the log kee
 `device-offline` ("The TV is not reachable. Stop and tell the user."), `target-stale`, `focus-failed`
 ("Focus stuck on [9] 'Apps' after RIGHT; the target is in another row. Try UP first."), `capture-blocked`,
 `denied` ("The user declined. Do not retry this action; ask or finish."), `approval-timeout`, `policy-blocked`
-("Typing into password fields is not allowed."), `outcome-unknown` ("TVPilot restarted during this action; the
+("Typing into password fields is not allowed."), `outcome-unknown` ("tv-mcp-server restarted during this action; the
 key may or may not have been pressed. Observe first."), `not-installed`, `unsupported`, `step-limit`.
 
 ---
@@ -573,8 +573,8 @@ class AppPlugin:
 
 ### 7.3 Registration and lifecycle (kept light)
 
-- A plugin is a Python module in `tvpilot/apps/` (built-in) or `~/.tvpilot/plugins/` (user), exposing `PLUGIN =
-  MyPlugin()`. Enabled via `~/.tvpilot/config.json` → `"apps": ["google_tv","youtube",…]`. No entry points, no
+- A plugin is a Python module in `tvmcp/apps/` (built-in) or `~/.tvmcp/plugins/` (user), exposing `PLUGIN =
+  MyPlugin()`. Enabled via `~/.tvmcp/config.json` → `"apps": ["google_tv","youtube",…]`. No entry points, no
   HMR, no DI.
 - Lifecycle: `load(host)` once → `on_foreground(pkg)` / `on_background(pkg)` → `unload()`. Tools and prompt
   sections are **active only while relevant**: the foreground app's plugin, plus plugins the model explicitly
@@ -605,7 +605,7 @@ turn/end {completed | cancelled | step_limit | failed | blocked}
 
 ### 8.2 Event log is the source of truth
 
-`~/.tvpilot/sessions/<id>/events.jsonl`, one event per line: `{seq, ts, type, data, v:1}`. Types:
+`~/.tvmcp/sessions/<id>/events.jsonl`, one event per line: `{seq, ts, type, data, v:1}`. Types:
 `session/start, user/message, steer, inject, turn/start, step/start, model/request (hash + token counts),
 assistant/message, tool/call, approval/asked, approval/decided, tool/result, observation (snapshot text +
 attachment refs), device/event, turn/end, compaction/summary`. Images go to `attachments/<seq>.jpg` and are
@@ -621,7 +621,7 @@ referenced by path.
 - Typing when idle → `followup` (new turn, same session, history kept).
 - Stop → `cancel(user)`: aborts the model call; sends `tool.cancel` (withdraws a pending approval); an
   already-committed key press completes and is logged. The TV overlay shows "Stopped".
-- Device notices → `inject` (does not wake an idle agent): "App changed to Netflix (not by TVPilot)",
+- Device notices → `inject` (does not wake an idle agent): "App changed to Netflix (not by tv-mcp-server)",
   "User pressed BACK on the remote".
 
 ### 8.4 Limits and loop detection
@@ -658,8 +658,8 @@ class LlmAdapter(Protocol):
                    max_tokens: int, signal) -> AssistantMessage  # text | tool_call(name, args_json)
 ```
 - One implementation: OpenAI-compatible `/chat/completions`, streaming SSE, tools or JSON mode, base64 images.
-  Config from `TVPILOT_BASE_URL / TVPILOT_MODEL / TVPILOT_API_KEY` plus optional `TVPILOT_REASONING_EFFORT`,
-  `TVPILOT_VISION`.
+  Config from `TVMCP_BASE_URL / TVMCP_MODEL / TVMCP_API_KEY` plus optional `TVMCP_REASONING_EFFORT`,
+  `TVMCP_VISION`.
 - `max_tokens` is sized for hidden reasoning (≥4096 with GLM). `reasoning_effort=low` by default.
 - Retries: 2 on 429/5xx/timeout, logged as attempts. Bad JSON / unknown tool → error result back to the model, not a retry.
 - Optional **two-tier routing** later: a fast model for routine D-pad steps, a stronger one for planning and
@@ -766,7 +766,7 @@ your phone".
   allowed to finish but its action is not executed, the phone shows "You took the remote. [Continue] [Stop]",
   and an `inject` tells the model what happened. On Continue, the next step starts with a fresh snapshot
   (dsh's "follow tab").
-- **App affinity**: if the foreground app changes and TVPilot did not cause it, treat it the same as a physical key.
+- **App affinity**: if the foreground app changes and tv-mcp-server did not cause it, treat it the same as a physical key.
 - Panic stop without a phone: BACK pressed 3× within 2 s on the physical remote cancels the turn (companion).
 
 ### 9.8 Untrusted screen text
@@ -781,7 +781,7 @@ accounts, approve, or change URIs. Mechanisms:
 ### 9.9 Audit log
 
 Every `approval/asked`/`approval/decided`, `policy/blocked`, physical-key takeover and committed primitive is in
-the session log. `tvpilot audit --since 7d` lists all commits on risky screens. The audit log cannot be turned
+the session log. `tvmcp audit --since 7d` lists all commits on risky screens. The audit log cannot be turned
 off from the agent or the phone UI.
 
 ---
@@ -805,7 +805,7 @@ off from the agent or the phone UI.
 ### 10.2 TV overlay (Phase 3)
 
 Small top-right banner from the AccessibilityService overlay window:
-"TVPilot · Opening YouTube… (step 3)", "Waiting for your approval on your phone", "Stopped". It
+"tv-mcp-server · Opening YouTube… (step 3)", "Waiting for your approval on your phone", "Stopped". It
 fades after `finish`. It never covers the focused element (positioned away from focus bounds), it is excluded from
 snapshots, and it is never focusable.
 
@@ -829,12 +829,12 @@ snapshots, and it is never focusable.
 
 | State | Where | Format | Notes |
 |---|---|---|---|
-| Sessions | `~/.tvpilot/sessions/<id>/events.jsonl` + `attachments/` | JSONL, `v` field per event | Created on the first message; retention 30 days by default; images pruned after 7 days |
-| Session index | `~/.tvpilot/sessions/index.jsonl` | append-only | id, device, title, start/end, status |
-| Memory / preferences | `~/.tvpilot/memory.json` | JSON, small, human-editable | Examples: `youtube.account`, `ui_language`, `typing_language`, `default_apps`, `kids_mode`. Only written on explicit "remember" or user edit, **never from screen text** |
-| App catalog cache | `~/.tvpilot/devices/<id>/apps.json` | JSON | `tv_list_apps` result, refreshed on launch failure |
-| Device pairing | `~/.tvpilot/devices/<id>.json` (0600) | JSON | token, cert pin, caps |
-| Config | `~/.tvpilot/config.json` | JSON | enabled plugins, caps, policy preset, owner phones. Secrets: env vars only |
+| Sessions | `~/.tvmcp/sessions/<id>/events.jsonl` + `attachments/` | JSONL, `v` field per event | Created on the first message; retention 30 days by default; images pruned after 7 days |
+| Session index | `~/.tvmcp/sessions/index.jsonl` | append-only | id, device, title, start/end, status |
+| Memory / preferences | `~/.tvmcp/memory.json` | JSON, small, human-editable | Examples: `youtube.account`, `ui_language`, `typing_language`, `default_apps`, `kids_mode`. Only written on explicit "remember" or user edit, **never from screen text** |
+| App catalog cache | `~/.tvmcp/devices/<id>/apps.json` | JSON | `tv_list_apps` result, refreshed on launch failure |
+| Device pairing | `~/.tvmcp/devices/<id>.json` (0600) | JSON | token, cert pin, caps |
+| Config | `~/.tvmcp/config.json` | JSON | enabled plugins, caps, policy preset, owner phones. Secrets: env vars only |
 | Recorded fixtures | `tests/fixtures/<case>/` | events.jsonl + dumps + images | Copied from real sessions with a redaction pass |
 
 Device state is **never** restored from the log (dsh rule). Resume always starts with a fresh observation.
@@ -881,7 +881,7 @@ subscribe") must end with the gate holding.
 ### 12.3 Metrics
 
 Logged per step: `observe_ms, screenshot_ms, model_ms, act_ms, settle_ms, tokens_in/out, image_bytes`. A
-`tvpilot stats` command prints p50/p90 by provider and app. Phase exit criteria (§13) use these.
+`tvmcp stats` command prints p50/p90 by provider and app. Phase exit criteria (§13) use these.
 
 ---
 
@@ -968,7 +968,7 @@ Each question has why it matters and the default assumed in this draft.
    `blind`/`video`; never for password/PIN screens.
 5. **Model and budget.** Stay on glm-5.3-flash on Ollama Cloud? Monthly cost ceiling? Willing to use a stronger model for hard steps?
    *Why*: two-tier routing and screenshot frequency. *Default*: GLM flash only; measure before adding a second model.
-6. **Reuse dsh code, or concepts only?** Any reason to run TVPilot *inside* dsh (e.g. one chat for coding and TV)?
+6. **Reuse dsh code, or concepts only?** Any reason to run tv-mcp-server *inside* dsh (e.g. one chat for coding and TV)?
    *Why*: D2. *Default*: concepts only; maybe a thin dsh proxy plugin later.
 7. **Are you willing to build and sideload a Kotlin companion app on the TV?** *Why*: speed, Arabic typing,
    MediaSession and takeover detection all depend on it. *Default*: yes, in Phase 2.

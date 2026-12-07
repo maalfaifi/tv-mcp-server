@@ -1,0 +1,26 @@
+{
+  "name": "back",
+  "title": "Go back",
+  "description": "Press BACK: close a dialog, the keyboard or a menu, or leave the current screen. Works in every app, blind ones included. Read the change summary: if the screen changed, the result includes the new snapshot.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+    },
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {"$ref": "../schemas/common.json#/$defs/ActionResult"},
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "Go back",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

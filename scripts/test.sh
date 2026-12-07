@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run every test suite in the TVPilot monorepo from the repo root.
+# Run every test suite in the tv-mcp-server monorepo from the repo root.
 # Exits non-zero as soon as any suite fails.
 set -eu
 
@@ -9,7 +9,7 @@ cd "$ROOT"
 echo "==> protocol (tool contract)"
 python3 -m unittest discover -s protocol/tests -v
 
-echo "==> apps/tv-daemon (Java core on the Mac JVM)"
-apps/tv-daemon/test.sh
+echo "==> apps/androidtv-mcp-server (Java core on the Mac JVM)"
+apps/androidtv-mcp-server/test.sh
 
 echo "==> all test suites passed"

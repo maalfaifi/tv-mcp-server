@@ -1,9 +1,0 @@
-{
-  "tool": "tv_type",
-  "kind": "input",
-  "description": "Arabic text into the focused search field, then submit (typed through the TVPilot IME when the app ignores set_text).",
-  "payload": {
-    "text": "ثمانية بودكاست",
-    "submit": true
-  }
-}

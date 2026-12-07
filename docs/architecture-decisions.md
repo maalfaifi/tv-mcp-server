@@ -1,4 +1,4 @@
-# TVPilot architecture decisions (agreed 2026-12-06)
+# tv-mcp-server architecture decisions (agreed 2026-12-06)
 
 These are the decisions the owner made after reviewing `architecture-draft.md`. Where they differ from the
 draft, **this file wins**. The draft stays as background reasoning.
@@ -8,7 +8,7 @@ draft, **this file wins**. The draft stays as background reasoning.
 ```
  Clients (chat)                 Agent host = the brain                  TV = executor only
  ───────────────                ─────────────────────                   ──────────────────
- CLI on the Mac        ──►      Python agent on the Mac          ──MCP──►  TVPilot daemon (Java,
+ CLI on the Mac        ──►      Python agent on the Mac          ──MCP──►  Android TV MCP server (Java,
  LAN web chat page     ──►      (later: Swift port in the                  sideloaded on the TV)
  (later: iOS app)               iOS app)                                   tv_* tools run here
                                 BYO OpenAI-compatible LLM
@@ -16,20 +16,20 @@ draft, **this file wins**. The draft stays as background reasoning.
 ```
 
 Same split as dsh / dsh-browser: the harness runs the loop and the LLM; the browser extension never runs the
-loop, it only executes tools. Users bring their own OpenAI-compatible model; TVPilot hosts no model.
+loop, it only executes tools. Users bring their own OpenAI-compatible model; tv-mcp-server hosts no model.
 
-## Milestone 1 (revised 2026-12-06): TV daemon + Claude Code as the agent
+## Milestone 1 (revised 2026-12-06): Android TV MCP server + Claude Code as the agent
 
 Our own agent host (`apps/host`) is **postponed** until Claude Code as the agent falls short somewhere, or the
 bring-your-own-model product is wanted. For milestone 1 the brain is **Claude Code on the Mac**, connected straight
-to the daemon over MCP. **Exit test:** from Claude Code on the Mac, "open YouTube and search for lofi" works through
-the daemon alone.
+to the server over MCP. **Exit test:** from Claude Code on the Mac, "open YouTube and search for lofi" works through
+the server alone.
 
-Order of work: protocol, then the daemon, then **connect Claude Code and run the live task suite** (this replaces
-"build apps/host" as the step after the daemon). The phone (claude.ai through a tunnel) is a later, separate step.
+Order of work: protocol, then the server, then **connect Claude Code and run the live task suite** (this replaces
+"build apps/host" as the step after the server). The phone (claude.ai through a tunnel) is a later, separate step.
 Decisions A20-A23 below record the changes; A10 and A17 are superseded.
 
-**Status (2026-12-07):** the daemon is complete (all 16 tools, `apps/tv-daemon/README.md`). The exit test passed
+**Status (2026-12-07):** the server is complete (all 16 tools, `apps/androidtv-mcp-server/README.md`). The exit test passed
 on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live suite run 1 passed 8 of 10
 (`docs/live-task-suite.md`). `apps/host` stays postponed.
 
@@ -41,11 +41,11 @@ on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live su
 | A2 | **Python core inspired by dsh, not built on dsh.** Copy the ideas (event log, steer/followup/cancel, fail-closed approvals, stable refs, change summaries), not the code. | |
 | A3 | **The brain is the agent host.** Mac now. In the iOS product, the iPhone app becomes the host via a Swift port of the core, accepted. Keep tool and protocol contracts language-neutral (JSON Schema) so the port is mechanical. | iOS backgrounding accepted: tasks are short and the phone is in hand. |
 | A4 | **Monorepo now**, laid out so `apps/ios` can be added later. Don't build anything for iOS yet. | |
-| A5 | **The TV daemon is the product's core protocol: an MCP server on the TV.** It exposes `tv_*` tools over MCP Streamable HTTP on the LAN and is found via mDNS. Any MCP client can drive the TV. | No existing Android TV control protocol fits. |
-| A6 | **The daemon executes every tool itself, including D-pad keys** (via its own local ADB on `localhost:5555` on this TV, plus AccessibilityService for tree, focus, click and text, and an IME for Arabic). The host needs no adb. | Design for this from day one. |
-| A7 | **Build the daemon first.** No Mac-side ADB stand-in. The Python prototype is **frozen** as a working reference and test bed. | |
-| A8 | **Restructure into the monorepo before daemon work starts**, to have solid ground. | Done. |
-| A9 | **Tool level: semantic tools plus raw keys**, a small closed set in Open-AutoGLM's style. The daemon does focus navigation on the device. | See the tool list below. |
+| A5 | **The server on the TV is the product's core protocol: an MCP server on the TV.** It exposes `tv_*` tools over MCP Streamable HTTP on the LAN and is found via mDNS. Any MCP client can drive the TV. | No existing Android TV control protocol fits. |
+| A6 | **The server executes every tool itself, including D-pad keys** (via its own local ADB on `localhost:5555` on this TV, plus AccessibilityService for tree, focus, click and text, and an IME for Arabic). The host needs no adb. | Design for this from day one. |
+| A7 | **Build the server first.** No Mac-side ADB stand-in. The Python prototype was the working reference and test bed until it was removed (A24). | |
+| A8 | **Restructure into the monorepo before server work starts**, to have solid ground. | Done. |
+| A9 | **Tool level: semantic tools plus raw keys**, a small closed set in Open-AutoGLM's style. The server does focus navigation on the device. | See the tool list below. |
 | A10 | ~~Safety policy lives only in the agent host.~~ **Superseded by A21.** | With no host of our own in milestone 1, nothing else would enforce it. |
 | A11 | **App plugins are Python code** (prompt section, shortcut tools, screen classifiers, risk detectors, quirks). | Accepted: they'll need porting with the core (A3). |
 | A12 | **Profiles / "Who's watching?"**: ask once, then remember. | |
@@ -55,11 +55,12 @@ on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live su
 | A16 | **Screenshots go to the user's LLM only when needed** (visual apps, weak tree), never on password/PIN screens, with a setting to turn vision off. | |
 | A17 | ~~Mac phase UI: CLI plus a LAN web chat page.~~ **Superseded by A20:** Claude Code is the UI in milestone 1. | The LAN web chat returns with `apps/host`. |
 | A18 | **Speed target**: under 15 s for "open YouTube and search for X". | |
-| A19 | **The daemon is written in Java and built without Gradle** (aapt2 + javac + d8 + apksigner via `build.sh`), like the user's TV Helper app. | Reuses the existing toolchain (Homebrew openjdk@17, `~/Android/sdk-min`); Kotlin would need extra installs. No third-party libraries: Android's own `org.json` plus a small HTTP server on `ServerSocket`. Supersedes "Kotlin" in the draft. |
+| A19 | **The server is written in Java and built without Gradle** (aapt2 + javac + d8 + apksigner via `build.sh`), like the user's TV Helper app. | Reuses the existing toolchain (Homebrew openjdk@17, `~/Android/sdk-min`); Kotlin would need extra installs. No third-party libraries: Android's own `org.json` plus a small HTTP server on `ServerSocket`. Supersedes "Kotlin" in the draft. |
 | A20 | **Milestone 1 agent = Claude Code.** `apps/host` postponed (see Milestone 1 above). | Claude Code also asks before each tool call by default: a second safety layer. |
-| A21 | **A safety floor lives in the daemon** (reverses A10). It refuses typing into password/PIN fields and refuses POWER/SLEEP. For presses that look like a purchase, subscription/trial, sign-in/out, account switch or settings change, it returns a `needs-confirmation` error. The agent asks the user, then calls the same tool again with `confirmed: true`. Before acting on that, the daemon re-checks the screen. | A floor, not a full policy engine. Kids/guest rules (A15) wait for the host. |
-| A22 | **Pairing token, simple to set.** The daemon shows a token; the user registers it once: `claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"`. | The token lives in an env var or Claude's config, never in the repo. |
-| A23 | **Tool descriptions are the system prompt.** Without a prompt of our own, everything the model knows comes from tool descriptions, results and the MCP `instructions` string. A `tv_guide` tool and the `initialize` instructions serve the same text (`protocol/guide.md`): refs, Google TV quirks (row first; fixed-focus carousels), screenshot-only apps, Netflix is blind, read the change summary after every action, and the confirmation flow. | Screenshots: MCP image content, small JPEGs. |
+| A21 | **A safety floor lives in the server** (reverses A10). It refuses typing into password/PIN fields and refuses POWER/SLEEP. For presses that look like a purchase, subscription/trial, sign-in/out, account switch or settings change, it returns a `needs-confirmation` error. The agent asks the user, then calls the same tool again with `confirmed: true`. Before acting on that, the server re-checks the screen. | A floor, not a full policy engine. Kids/guest rules (A15) wait for the host. |
+| A22 | **Pairing token, simple to set.** The server shows a token; the user registers it once: `claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"`. | The token lives in an env var or Claude's config, never in the repo. |
+ | A23 | **Tool descriptions are the system prompt.** Without a prompt of our own, everything the model knows comes from tool descriptions, results and the MCP `instructions` string. A `tv_guide` tool and the `initialize` instructions serve the same text (`protocol/guide.md`): refs, Google TV quirks (row first; fixed-focus carousels), screenshot-only apps, Netflix is blind, read the change summary after every action, and the confirmation flow. | Screenshots: MCP image content, small JPEGs. |
+| A24 | **Names (2026-12-07).** Contract 0.3.0 gives tools bare wire names because MCP clients add the registered server name (`tv`): the model sees `tv_snapshot`, not `tv_tv_snapshot`. The guide, the tool descriptions and the docs keep the `tv_` spelling; the server never adds a client's prefix itself. The server on the TV is no longer called by its old name. The application id is `app.androidtv.mcpserver`. The old product name is dropped from the repo (repository `tv-mcp-server`), and the Python prototype is removed. The monorepo layout stays: `apps/androidtv-mcp-server` and `protocol/`. | The 0.3.0 build is installed on the TV (2026-12-07, with the owner's OK); the previous app was uninstalled. |
 
 ## Tool contract v0 (to be specified as JSON Schema)
 
@@ -69,7 +70,7 @@ adapted to a D-pad TV. Element refs replace tap coordinates.
 | Tool | Purpose |
 |---|---|
 | `tv_snapshot(region?, screenshot?)` | Foreground app, windows, focused element, focusable elements with stable refs, text fields, playback state; optional screenshot |
-| `tv_focus(ref)` | Daemon moves focus to the element (accessibility focus, else on-device D-pad navigation) |
+| `tv_focus(ref)` | Server moves focus to the element (accessibility focus, else on-device D-pad navigation) |
 | `tv_select(ref?)` | Focus, then click or CENTER |
 | `tv_key(key, times)` | Raw remote keys, for opaque apps (YouTube, Prime, Netflix) |
 | `tv_type(text, ref?, mode, submit?)` | Unicode text, including Arabic, through the IME |
@@ -86,7 +87,7 @@ tries accessibility set-text before the IME.
 
 Every action result carries a change summary. Also `tv_guide()` (A23), and an optional `confirmed` input on
 commit-capable tools (A21). The host-only tools (`ask_user`, `finish`, `say`) belong to the agent, not the
-daemon; in milestone 1, Claude Code provides them.
+server; in milestone 1, Claude Code provides them.
 
 ## Still open
 
@@ -97,8 +98,8 @@ daemon; in milestone 1, Claude Code provides them.
 
 Resolved:
 - Auth/pairing token: a bearer token shown on the TV, **New token** to replace it (protocol/README.md section 5).
-- mDNS service name: `_tvpilot._tcp` (protocol/README.md section 4; `android/Discovery`).
-- The daemon reaching its own adbd on `127.0.0.1:5555`: verified on the TV, owner allowed the key on 2026-12-06
-  (stage 3a, apps/tv-daemon/README.md "Local ADB and the one-time prompt").
+- mDNS service name: `_tvmcp._tcp` (protocol/README.md section 4; `android/Discovery`).
+- The server reaching its own adbd on `127.0.0.1:5555`: verified on the TV, owner allowed the key on 2026-12-06
+  (stage 3a, apps/androidtv-mcp-server/README.md "Local ADB and the one-time prompt").
 - YouTube/Prime with an AccessibilityService enabled: no richer tree (docs/app-perception-audit.md, 2026-12-06
   section).

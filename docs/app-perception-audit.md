@@ -41,14 +41,14 @@ and the tree dumped again. Nothing was selected.
 - Do YouTube / Prime / Netflix expose a richer tree when a real accessibility service is enabled?
   **Answered 2026-12-06: no** (next section).
 - Netflix: deep links (`nflx://` / `https://www.netflix.com/title/<id>`) may be the only reliable way in.
-  The daemon allows both schemes; opening a title on this TV is not yet recorded here.
+  The server allows both schemes; opening a title on this TV is not yet recorded here.
 
-## 2026-12-06: with the TVPilot AccessibilityService enabled
+## 2026-12-06: with the server's AccessibilityService enabled
 
-Stage 2 of the daemon adds its own AccessibilityService (`typeAllMask` events, `flagReportViewIds`,
+Stage 2 of the server adds its own AccessibilityService (`typeAllMask` events, `flagReportViewIds`,
 `flagRetrieveInteractiveWindows`, `flagIncludeNotImportantViews`, `canRetrieveWindowContent`). Some
 web-rendered TV apps only build an accessibility tree while a service is active, so each app was read again
-through the service itself (the daemon's debug node dump and `tv_snapshot`), not through `uiautomator`.
+through the service itself (the server's debug node dump and `tv_snapshot`), not through `uiautomator`.
 Nothing was selected; YouTube's account choice and Netflix's profiles were not touched.
 
 | App | Nodes (visible) | Focusable | Labeled focusable | Focus in the tree | `perception.tree` |

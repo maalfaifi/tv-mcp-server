@@ -1,0 +1,77 @@
+{
+  "name": "info",
+  "title": "TV info",
+  "description": "Describe the TV and the server: device model, screen size, contract version, which capabilities are available (accessibility tree, key injection, Unicode typing, playback state, screenshots) and the limits. Call once at the start of a session, or after a permission-missing error.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "contract_version": {"description": "Semver of this contract, e.g. \"0.3.0\".", "type": "string", "maxLength": 32},
+          "mcp_protocol_versions": {"type": "array", "items": {"type": "string", "enum": ["2025-06-18", "2025-03-26"]}, "minItems": 1, "maxItems": 2},
+          "device": {
+            "type": "object",
+            "properties": {
+              "id": {"description": "Install-time UUID, same as the mDNS TXT id.", "type": "string", "maxLength": 64},
+              "name": {"description": "UNTRUSTED. User-set device name.", "type": "string", "maxLength": 120},
+              "manufacturer": {"type": "string", "maxLength": 80},
+              "model": {"type": "string", "maxLength": 80},
+              "android_release": {"type": "string", "maxLength": 16},
+              "sdk": {"type": "integer", "minimum": 1},
+              "screen": {"$ref": "../schemas/common.json#/$defs/Size"},
+              "launcher": {"description": "Home launcher package.", "type": ["string", "null"], "maxLength": 200},
+              "server_package": {"type": "string", "maxLength": 200},
+              "server_version": {"type": "string", "maxLength": 32}
+            },
+            "required": ["id", "name", "manufacturer", "model", "android_release", "sdk", "screen", "launcher", "server_package", "server_version"],
+            "additionalProperties": false
+          },
+          "capabilities": {
+            "description": "What works right now. A false entry makes the tools that need it fail with permission-missing.",
+            "type": "object",
+            "properties": {
+              "accessibility": {"description": "AccessibilityService enabled: tree, focus, click, set_text. Needed by tv_snapshot, tv_focus, tv_select, tv_type, tv_wait_for.", "type": "boolean"},
+              "local_adb": {"description": "Server's own ADB link to localhost:5555: key injection (tv_key, D-pad fallback of tv_focus/tv_select), screenshots, playback, volume and the IME.", "type": "boolean"},
+              "ime": {"description": "Unicode (e.g. Arabic) typing through the server IME in fields without set_text. The server enables and switches to its IME itself over the local ADB link, so this is true when that link is up.", "type": "boolean"},
+              "media_session": {"description": "Playback state (dumpsys media_session over the local ADB link) and tv_media transport controls; true when that link is up.", "type": "boolean"},
+              "screenshot": {"description": "A screen capture path is available.", "type": "boolean"},
+              "events": {"description": "Server-pushed events (contract 0.2+). Always false in 0.1.", "type": "boolean"}
+            },
+            "required": ["accessibility", "local_adb", "ime", "media_session", "screenshot", "events"],
+            "additionalProperties": false
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_elements_default": {"type": "integer", "minimum": 1},
+              "max_elements_max": {"type": "integer", "minimum": 1},
+              "key_times_max": {"type": "integer", "minimum": 1},
+              "wait_timeout_max_s": {"type": "integer", "minimum": 1},
+              "type_text_max_chars": {"type": "integer", "minimum": 1},
+              "screenshot_max_side": {"type": "integer", "minimum": 1}
+            },
+            "required": ["max_elements_default", "max_elements_max", "key_times_max", "wait_timeout_max_s", "type_text_max_chars", "screenshot_max_side"],
+            "additionalProperties": false
+          },
+          "epoch": {"description": "Current epoch id.", "$ref": "../schemas/common.json#/$defs/EpochId"},
+          "app": {"$ref": "../schemas/common.json#/$defs/AppRef"}
+        },
+        "required": ["contract_version", "mcp_protocol_versions", "device", "capabilities", "limits", "epoch", "app"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "TV info",
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

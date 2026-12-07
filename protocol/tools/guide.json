@@ -1,0 +1,31 @@
+{
+  "name": "guide",
+  "title": "How to operate this TV",
+  "description": "Return the operating guide for this TV: how refs and snapshots work, when to use refs versus arrow keys, Google TV launcher quirks, which apps are screenshot-only or blind, deep links, and the needs-confirmation safety flow. Call it once before your first action if you have not read the server instructions.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "guide": {"description": "Markdown, identical to the MCP initialize instructions (protocol/guide.md).", "type": "string", "minLength": 1, "maxLength": 12000},
+          "contract_version": {"type": "string", "maxLength": 32}
+        },
+        "required": ["guide", "contract_version"],
+        "additionalProperties": false
+      },
+      {"$ref": "../schemas/common.json#/$defs/ErrorResult"}
+    ]
+  },
+  "annotations": {
+    "title": "How to operate this TV",
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

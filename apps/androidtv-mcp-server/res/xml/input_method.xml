@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The server keyboard: no visible keys. The server makes it the active input method only while tv_type commits
+  text into a field that refuses accessibility set-text, then switches back to the user's keyboard.
+-->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:isDefault="false"
+    android:supportsSwitchingToNextInputMethod="false" />
