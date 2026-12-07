@@ -69,3 +69,21 @@ editor action through the IME, ENTER only as fallback); T4 is a limit of YouTube
 
 T4 and T10 should be replaced by tasks this TV can do (e.g. Arabic via the launcher search field; read a value
 Settings does show, such as the picture mode).
+
+### 2026-12-07, run 3 (contract 0.2.0: key sequences, focus re-check, audio playback; new T4 and T10)
+
+8 pass, 2 fail. Default keyboard unchanged; volume 6 before and after (it was 5 in run 2; changed outside the
+suite); nothing confirmed.
+
+| id | Result | Turns | Wall | Notes |
+|---|---|---|---|---|
+| T1 | fail (correct stop) | 3 | 15 s | YouTube opened on its "Who's watching?" picker; the agent stopped as the rules require. Not a daemon bug |
+| T2 | pass | 7 | 19 s | |
+| T3 | pass | 4 | 9 s | |
+| T4 | pass | 12 | 33 s | New task: Arabic typed in the launcher search; Google TV results for the Arabic query |
+| T5 | pass | 7 | 25 s | |
+| T6 | pass | 8 | 21 s | 6 restored |
+| T7 | pass | 5 | 29 s | |
+| T8 | pass | 4 | 19 s | |
+| T9 | fail (timing) | 10 | 28 s | `tv_type` submit returned (settled 1.8 s, overlay gone) before Google's results activity opened (~3 s); the agent saw home and concluded failure. Reproduced by hand: results do open. Follow-up: after a submit, wait for the next window |
+| T10 | pass | 7 | 20 s | New task: Picture mode "Movie" |
