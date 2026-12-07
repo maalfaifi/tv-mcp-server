@@ -1,6 +1,19 @@
 # TVPilot: context for Claude Code
 
+# Agents Guidelines
+
+## Basic behavior
+
+In all intereactions and messages, including commits, be extremely concise and sacrifice grammar for the sake of concision.
+
+## Subagents
+
+Use sub agents for the coding tasks by default.
+
+---
+
 This project was started in a Claude chat and moved here so it can run on the Mac,
+
 which can reach the TV on the local Wi-Fi.
 
 ## What this is
