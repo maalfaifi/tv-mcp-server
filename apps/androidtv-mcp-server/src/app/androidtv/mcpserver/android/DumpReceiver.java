@@ -3,6 +3,7 @@ package app.androidtv.mcpserver.android;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.UiJson;
 import app.androidtv.mcpserver.core.UiScreen;
+import app.androidtv.mcpserver.core.relay.RelayLink;
 
 /**
  * Debug only: writes the plain node model of the current screen as JSON to files/dumps/&lt;name&gt;.json, for
@@ -27,8 +29,16 @@ import app.androidtv.mcpserver.core.UiScreen;
  * Likewise {@code --es type_skip set_text} makes tv_type go straight to the server IME, and {@code ime_submit}
  * makes a set_text submit press ENTER instead of the IME's editor action (both: comma-separated; {@code none}
  * resets).
+ *
+ * <p>Relay knobs (debuggable builds only): {@code --es relay_url https://…} sets the relay URL override ({@code none}
+ * removes it) and restarts the server; {@code --ez relay_on true}, {@code relay_off}, {@code relay_unpair} act like
+ * the screen's buttons. The result is the relay status line.
  */
 public final class DumpReceiver extends BroadcastReceiver {
+    private static final String[] RELAY_KNOBS = {"relay_url", "relay_on", "relay_off", "relay_unpair"};
+    /** Between stopping and starting the server again, as the screen's New token does. */
+    private static final long RESTART_DELAY_MS = 500;
+
     @Override
     public void onReceive(Context context, Intent intent) {
         String skip = intent.getStringExtra("nav_skip");
@@ -42,6 +52,12 @@ public final class DumpReceiver extends BroadcastReceiver {
             app.androidtv.mcpserver.core.TypeTool.debugSkip = "none".equals(typeSkip) ? "" : typeSkip;
             setResultData("tv_type skips: " + (typeSkip.isEmpty() || "none".equals(typeSkip) ? "nothing" : typeSkip));
             return;
+        }
+        for (String knob : RELAY_KNOBS) {
+            if (intent.hasExtra(knob)) {
+                relay(context, intent);
+                return;
+            }
         }
         String raw = intent.getStringExtra("name");
         final String name = raw == null ? "dump" : raw.replaceAll("[^A-Za-z0-9_-]", "_");
@@ -70,5 +86,40 @@ public final class DumpReceiver extends BroadcastReceiver {
                 pending.finish();
             }
         }, "tvmcp-dump").start();
+    }
+
+    private void relay(Context context, Intent intent) {
+        if ((context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            setResultData("relay knobs need a debuggable build");
+            return;
+        }
+        final PendingResult pending = goAsync();
+        new Thread(() -> {
+            try {
+                String url = intent.getStringExtra("relay_url");
+                if (url != null) {
+                    McpServerService.relayStore(context).setUrlOverride("none".equals(url) ? null : url);
+                    McpServerService.stop(context);
+                    Thread.sleep(RESTART_DELAY_MS);
+                    McpServerService.start(context);
+                    pending.setResultData("relay URL: " + McpServerService.relayUrl(context) + "; server restarting");
+                    return;
+                }
+                RelayLink link = McpServerService.relay();
+                if (link == null) {
+                    pending.setResultData("no relay link: server stopped or no relay URL");
+                    return;
+                }
+                if (intent.hasExtra("relay_on")) link.enable();
+                else if (intent.hasExtra("relay_off")) link.disable();
+                else link.unpair();
+                pending.setResultData("relay: " + link.status().text());
+            } catch (Exception e) {
+                android.util.Log.w(AndroidLog.TAG, "relay knob failed", e);
+                pending.setResultData("relay knob failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            } finally {
+                pending.finish();
+            }
+        }, "tvmcp-relay-knob").start();
     }
 }

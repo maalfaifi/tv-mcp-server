@@ -7,6 +7,8 @@
 #                                                 (default ~/Android/sdk-min)
 #   TVMCP_KEYSTORE     signing keystore, created once if missing, password "android"
 #                                                 (default ~/.android-keys/tvmcp-debug.keystore, outside the repo)
+#   TVMCP_RELAY_URL    relay base URL baked in (https://...; decision A25). Empty (default): remote control stays
+#                      hidden until files/relay/url is set on the TV
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -44,6 +46,14 @@ rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/gen" "$OUT/assets"
 
 echo "==> bundle protocol $VERSION"
 python3 "$ROOT/protocol/bundle.py" > "$OUT/assets/tools.json"
+
+RELAY_URL=${TVMCP_RELAY_URL:-}
+case "$RELAY_URL" in
+    "" | https://*) ;;
+    *) fail "TVMCP_RELAY_URL must start with https://: $RELAY_URL" ;;
+esac
+echo "==> relay URL: ${RELAY_URL:-none}"
+printf '%s' "$RELAY_URL" > "$OUT/assets/relay_url"
 
 echo "==> aapt2"
 "$BT/aapt2" compile --dir "$HERE/res" -o "$OUT/res.zip"

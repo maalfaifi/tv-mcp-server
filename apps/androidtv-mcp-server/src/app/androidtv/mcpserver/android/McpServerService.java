@@ -15,12 +15,16 @@ import android.os.IBinder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+import javax.net.ssl.HttpsURLConnection;
 
 import app.androidtv.mcpserver.R;
 import app.androidtv.mcpserver.core.BearerAuth;
 import app.androidtv.mcpserver.core.ServerFactory;
 import app.androidtv.mcpserver.core.Bundle;
 import app.androidtv.mcpserver.core.HttpServer;
+import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.McpHttpHandler;
 import app.androidtv.mcpserver.core.McpServer;
@@ -29,14 +33,20 @@ import app.androidtv.mcpserver.core.Secrets;
 import app.androidtv.mcpserver.core.adb.AdbKeyStore;
 import app.androidtv.mcpserver.core.adb.AdbKeys;
 import app.androidtv.mcpserver.core.adb.LocalAdbLink;
+import app.androidtv.mcpserver.core.relay.RelayHttp;
+import app.androidtv.mcpserver.core.relay.RelayLink;
+import app.androidtv.mcpserver.core.relay.RelayStore;
+import app.androidtv.mcpserver.core.relay.WebSocketClient;
 
 /**
- * Foreground service hosting the MCP server on 0.0.0.0:{@link #PORT}. Started by the launcher activity and on
- * boot; sticky so Android restarts it if the process is killed.
+ * Foreground service hosting the MCP server on 0.0.0.0:{@link #PORT}, and the relay link (A25) when a relay URL is
+ * configured. Started by the launcher activity and on boot; sticky so Android restarts it if the process is killed.
  */
 public final class McpServerService extends Service {
     static final int PORT = 8765;
     static final String BUNDLE_ASSET = "tools.json";
+    /** The relay URL baked in by build.sh (TVMCP_RELAY_URL); empty = none. */
+    static final String RELAY_URL_ASSET = "relay_url";
     private static final String CHANNEL = "server";
     private static final int NOTIFICATION_ID = 1;
 
@@ -54,6 +64,8 @@ public final class McpServerService extends Service {
     private static volatile Status status = new Status(false, null);
     /** The server's ADB link to this TV's adbd; created with the server, connected lazily by the tools. */
     private static volatile LocalAdbLink localAdb;
+    /** The relay link; null without a relay URL or while the server is not running. */
+    private static volatile RelayLink relay;
 
     private final Log log = new AndroidLog();
     private HttpServer server;
@@ -70,6 +82,19 @@ public final class McpServerService extends Service {
 
     static Status status() {
         return status;
+    }
+
+    static RelayLink relay() {
+        return relay;
+    }
+
+    static RelayStore relayStore(Context context) {
+        return new RelayStore(context.getFilesDir(), new KeystoreCipher());
+    }
+
+    /** The relay base URL: files/relay/url, else the build's; null hides remote control. */
+    static String relayUrl(Context context) throws IOException {
+        return relayStore(context).url(new String(readAsset(context, RELAY_URL_ASSET), StandardCharsets.UTF_8));
     }
 
     /** The local ADB link's state for the status screen, or null when the server is not running. */
@@ -108,6 +133,9 @@ public final class McpServerService extends Service {
             LocalAdbLink l = localAdb;
             localAdb = null;
             if (l != null) l.close();
+            RelayLink r = relay;
+            relay = null;
+            if (r != null) r.stop();
         }
         status = new Status(false, null);
         super.onDestroy();
@@ -121,7 +149,7 @@ public final class McpServerService extends Service {
     private synchronized void startServer() {
         if (server != null || destroyed) return;
         try {
-            Bundle bundle = Bundle.parse(readAsset(BUNDLE_ASSET));
+            Bundle bundle = Bundle.parse(readAsset(this, BUNDLE_ASSET));
             final String token = Secrets.token(getFilesDir()); // created on first start, reused after
             BearerAuth auth = new BearerAuth(() -> token);
             final String version = versionName();
@@ -144,10 +172,28 @@ public final class McpServerService extends Service {
             app.androidtv.mcpserver.core.DeviceInfo facts = device.get();
             discovery = new Discovery(this, log);
             discovery.register(facts.name, PORT, bundle.contractVersion, facts.model, facts.id);
+            relay = startRelay(mcp, bundle.contractVersion, version);
             status = new Status(true, null);
         } catch (Exception e) {
             log.warn("server failed to start", e);
             status = new Status(false, e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /** The relay link if a relay URL is set; it connects now if remote control was left on. Never fails the server. */
+    private RelayLink startRelay(McpServer mcp, String contract, String version) {
+        try {
+            String url = relayUrl(this);
+            if (url == null) return null;
+            RelayLink.Options options = new RelayLink.Options();
+            options.dialer = WebSocketClient.dialer(HttpsURLConnection.getDefaultHostnameVerifier());
+            RelayLink link = new RelayLink(url, relayStore(this), new RelayHttp.Client(url), rpc -> mcp.handle(rpc).body,
+                    Json.obj("model", Build.MODEL, "contract", contract, "server", version), options, log);
+            link.startIfEnabled();
+            return link;
+        } catch (IOException | RuntimeException e) {
+            log.warn("relay link not started", e);
+            return null;
         }
     }
 
@@ -159,8 +205,8 @@ public final class McpServerService extends Service {
         }
     }
 
-    private byte[] readAsset(String name) throws IOException {
-        try (InputStream in = getAssets().open(name)) {
+    private static byte[] readAsset(Context context, String name) throws IOException {
+        try (InputStream in = context.getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             int n;
