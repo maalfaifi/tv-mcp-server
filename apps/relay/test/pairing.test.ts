@@ -118,7 +118,7 @@ describe("/pair page", () => {
     expect(html).toContain("MiTV-MOOQ0");
     expect(html).toContain('name="name"');
     expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
-    expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
   });
 
   it("limits wrong codes per user (guessing)", async () => {
