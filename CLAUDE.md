@@ -12,7 +12,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `prototype/`: the original Python ADB prototype. **FROZEN**: a working reference and test bed, not developed
   further. Python standard library only (written for 3.10+; the Mac's python3 is 3.9.6 and the offline tests
   pass on it). See prototype/README.md.
-- `protocol/`: language-neutral `tv_*` tool contract, contract 0.1.0 (MCP tools as JSON Schema, `guide.md`
+- `protocol/`: language-neutral `tv_*` tool contract, contract 0.2.0 (MCP tools as JSON Schema, `guide.md`
   served as MCP instructions, examples). Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the daemon serves.
 - `apps/tv-daemon/`: the TV daemon, `app.tvpilot.daemon` (milestone 1 daemon complete: stages 1-4, installed and verified on the TV). Java, `core/` (pure Java, tested on
@@ -59,6 +59,14 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
     a bare Continue/OK outside Settings when the page shows a price/plan/sign-in; split PIN boxes are sensitive;
     CENTER confirmations are bound to the press kind, link confirmations to the handling app.
     Known gap: LEFT/RIGHT on Settings sliders is never classified.
+  - Contract 0.2.0 (2026-12-07, installed and checked on the TV): `tv_key` `keys` (1-10 keys in one call, at most
+    one CENTER, last, classified by the floor on a fresh look right before it; for player overlays that hide
+    after ~3 s); `tv_select` re-checks input focus right before CENTER; unlabeled elements get `label_hint`
+    (view id words) and a position in the text; the navigator closes an open keyboard with BACK first and
+    approaches targets straight below/beside only vertically/horizontally; KeyServer injects D-pad keys with
+    the D-pad source (keyboard-source DOWN was swallowed in MovieBoxPro's search field); `Playback.source`
+    `audio`: without a MediaSession (MovieBoxPro), the foreground app's players from `dumpsys audio`.
+    MovieBoxPro ignores media keys (`tv_media pause` does nothing there): use its overlay play button.
   - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
     `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.tvpilot.daemon/.android.DumpReceiver --es name X`,
@@ -72,7 +80,7 @@ Swift port in an iOS app) talks MCP to a sideloaded Android daemon on the TV tha
 - `apps/host/` (planned): new agent host + CLI + LAN web chat. `apps/ios/` (later).
 
 Tests: `scripts/test.sh` from the repo root runs every suite (11 prototype tests + 21 protocol contract tests +
-299 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
+324 daemon Java tests + 6 daemon contract checks, all passing). The daemon's alone: `apps/tv-daemon/test.sh`.
 The prototype's suite alone: `cd prototype && python3 -m unittest discover -s tests -v`.
 Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-suite.md.
 
