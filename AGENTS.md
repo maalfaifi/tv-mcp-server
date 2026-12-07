@@ -152,6 +152,8 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
    build): 8/10. External review fixes merged.
 5. Next: a call log/history of tool calls (proposed), the LEFT/RIGHT Settings slider gap. `apps/host` stays
    postponed (A20).
+6. Proposed: remote relay for Claude on the iPhone (A25, docs/remote-relay.md): Cloudflare Worker + one Durable
+   Object per TV, RFC 8628 pairing. Not built.
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).

@@ -26,7 +26,7 @@ to the server over MCP. **Exit test:** from Claude Code on the Mac, "open YouTub
 the server alone.
 
 Order of work: protocol, then the server, then **connect Claude Code and run the live task suite** (this replaces
-"build apps/host" as the step after the server). The phone (claude.ai through a tunnel) is a later, separate step.
+"build apps/host" as the step after the server). The phone (Claude on the iPhone through a relay, A25) is a later, separate step.
 Decisions A20-A23 below record the changes; A10 and A17 are superseded.
 
 **Status (2026-12-07):** the server is complete (all 16 tools, `apps/androidtv-mcp-server/README.md`). The exit test passed
@@ -61,6 +61,7 @@ on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live su
 | A22 | **Pairing token, simple to set.** The server shows a token; the user registers it once: `claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"`. | The token lives in an env var or Claude's config, never in the repo. |
  | A23 | **Tool descriptions are the system prompt.** Without a prompt of our own, everything the model knows comes from tool descriptions, results and the MCP `instructions` string. A `tv_guide` tool and the `initialize` instructions serve the same text (`protocol/guide.md`): refs, Google TV quirks (row first; fixed-focus carousels), screenshot-only apps, Netflix is blind, read the change summary after every action, and the confirmation flow. | Screenshots: MCP image content, small JPEGs. |
 | A24 | **Names (2026-12-07).** Contract 0.3.0 gives tools bare wire names because MCP clients add the registered server name (`tv`): the model sees `tv_snapshot`, not `tv_tv_snapshot`. The guide, the tool descriptions and the docs keep the `tv_` spelling; the server never adds a client's prefix itself. The server on the TV is no longer called by its old name. The application id is `app.androidtv.mcpserver`. The old product name is dropped from the repo (repository `tv-mcp-server`), and the Python prototype is removed. The monorepo layout stays: `apps/androidtv-mcp-server` and `protocol/`. | The 0.3.0 build is installed on the TV (2026-12-07, with the owner's OK); the previous app was uninstalled. |
+| A25 | **Remote relay (proposed 2026-12-07, not built).** Claude on the phone reaches the TV from anywhere through a Cloudflare Worker (OAuth 2.1 for Claude connectors) and one Durable Object per TV holding a WebSocket the TV opens outward. TVs pair to an account with an RFC 8628 device grant (QR + code on the TV), separate from Claude's sign-in. The relay forwards the TV contract unchanged plus a `tv` argument and `list_tvs`. LAN mode (A22) stays. Design: [remote-relay.md](remote-relay.md). | Replaces "claude.ai through a tunnel" (Milestone 1). Upstash Pub/Sub rejected (lost commands while reconnecting). |
 
 ## Tool contract v0 (to be specified as JSON Schema)
 
