@@ -22,6 +22,8 @@ final class SearchTv implements Device {
     boolean imeShown;
     /** The field swallows DOWN even with the keyboard closed (an app or IME quirk). */
     boolean fieldEatsDown;
+    /** The keyboard stays open on BACK. */
+    boolean imeIgnoresBack;
     final List<String> keys = new ArrayList<>();
     final FakeLocalAdb adb = new FakeLocalAdb();
     long now = 9_000_000;
@@ -49,7 +51,7 @@ final class SearchTv implements Device {
         keys.add(k);
         lastChange = now;
         if (imeShown) {
-            if ("BACK".equals(k)) imeShown = false; // the keyboard takes BACK and every D-pad key
+            if ("BACK".equals(k) && !imeIgnoresBack) imeShown = false; // the keyboard takes BACK and every D-pad key
             return;
         }
         if ("CENTER".equals(k)) {

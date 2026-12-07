@@ -13,11 +13,11 @@ import java.util.Set;
  * Moves focus to an element (tv_focus, and tv_select before it presses). A ladder of three rungs, cheapest first,
  * each verified by reading the screen:
  * <ol>
+ * <li>First, when keys work: an open on-screen keyboard takes the D-pad and CENTER, so BACK closes it (verified:
+ *     the keyboard is gone, same screen).</li>
  * <li><b>accessibility</b>: ACTION_FOCUS (input focus, not accessibility focus) on the node, verified about 150 ms
  *     later on a fresh read: the node must have input focus in the window that has input focus (Google TV often
  *     ignores the action; then the D-pad rungs take over).</li>
- * <li>Before any key: an on-screen keyboard open over a focused text field takes the D-pad, so BACK closes it
- *     first (verified: the keyboard is gone, same screen).</li>
  * <li><b>predicted</b>: a D-pad path computed from the row structure, row first (vertical moves to the target's
  *     row, then sideways along it), each leg sent as one batch of keys and verified with one look. A leg that
  *     ends anywhere unexpected hands over to the next rung from where focus is.</li>
@@ -105,7 +105,21 @@ public final class Navigator {
         res.last = start;
         res.focus = start.focused();
         Snapshot.Item t = target;
-        if (onTarget(start, t)) return ok("already");
+        if (start.imeVisible && tv.keys()) {
+            // An open on-screen keyboard takes the D-pad and CENTER (it moves between its own keys), even after
+            // ACTION_FOCUS moved input focus out of its text field (seen on the MiTV with Gboard): close it
+            // first. BACK closes only the keyboard and leaves focus where it is.
+            send("BACK");
+            res.closedIme = true;
+            tv.settle(IME_QUIET_MS, IME_MAX_MS);
+            Snapshot s = look();
+            if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
+            if (s.imeVisible) return fail("stepped", "keyboard", relocate(s, target, t));
+            t = relocate(s, target, t);
+            if (t == null) return fail("stepped", "target-gone", null);
+            start = s;
+        }
+        if (onTarget(start, t)) return ok(res.closedIme ? "stepped" : "already");
 
         String skip = debugSkip;
         // Rung 1: accessibility focus.
@@ -129,20 +143,6 @@ public final class Navigator {
         if (!tv.keys()) return fail("accessibility", "no-keys", t);
 
         Snapshot s = res.last;
-        Snapshot.Item f0 = s.focused();
-        if (s.imeVisible && f0 != null && f0.editable) {
-            // An on-screen keyboard over a focused text field takes the D-pad (it moves between its keys): close
-            // it first. BACK closes only the keyboard and leaves focus in the field.
-            send("BACK");
-            res.closedIme = true;
-            tv.settle(IME_QUIET_MS, IME_MAX_MS);
-            s = look();
-            if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
-            t = relocate(s, target, t);
-            if (t == null) return fail("stepped", "target-gone", null);
-            if (onTarget(s, t)) return ok("stepped");
-            if (s.imeVisible) return fail("stepped", "keyboard", t);
-        }
         if (s.focused() == null) {
             // Wake focus on screens that start unfocused.
             send("DOWN");
@@ -279,7 +279,7 @@ public final class Navigator {
                         + target + "." + hint;
                 break;
             case "keyboard":
-                res.message = "The on-screen keyboard stayed open after BACK, so the D-pad cannot leave the text field; "
+                res.message = "The on-screen keyboard stayed open after BACK and takes the D-pad, so focus was not moved; "
                         + at + ". Call tv_snapshot and close the keyboard (its Done key, or BACK) before moving.";
                 break;
             case "lost-focus":

@@ -46,6 +46,29 @@ public class SearchNavigationTest {
         T.check(!tv.imeShown, "keyboard closed");
     }
 
+    public void testKeyboardLeftOpenAfterFocusMovedIsClosedToo() throws Exception {
+        // Live: ACTION_FOCUS moved input focus to a suggestion and Gboard stayed open, taking the next CENTER.
+        tv.key("CENTER");
+        tv.focus = "Hokum";
+        tv.keys.clear();
+        Navigator.Result r = go("Hokum");
+        T.check(r.ok, r.message);
+        T.check(r.closedIme, "closed the keyboard");
+        T.eq(Arrays.asList("BACK"), tv.keys);
+        T.check(!tv.imeShown, "keyboard closed");
+    }
+
+    public void testKeyboardThatStaysOpenFails() throws Exception {
+        tv.key("CENTER");
+        tv.keys.clear();
+        tv.imeIgnoresBack = true;
+        Navigator.Result r = go("Hokum");
+        T.check(!r.ok, "keyboard stayed");
+        T.eq("keyboard", r.failure);
+        T.contains(r.message, "keyboard stayed open");
+        T.eq(Arrays.asList("BACK"), tv.keys);
+    }
+
     public void testAFieldThatSwallowsDownFailsWithoutEnteringTheTabBar() throws Exception {
         tv.fieldEatsDown = true;
         Navigator.Result r = go("Hokum");
