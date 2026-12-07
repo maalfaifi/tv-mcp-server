@@ -1,4 +1,4 @@
-# tv-mcp-server: context for Claude Code
+# tv-mcp-server: context for coding agents
 
 # Agents Guidelines
 
@@ -12,7 +12,7 @@ Use sub agents for the coding tasks by default.
 
 ---
 
-This project was started in a Claude chat and moved here so it can run on the Mac,
+This project was started in a chat with an AI assistant and moved here so it can run on the Mac,
 
 which can reach the TV on the local Wi-Fi.
 
@@ -28,8 +28,8 @@ prototype was removed): in milestone 1 Claude Code on the Mac is the agent, `app
   served as MCP instructions, examples). Wire names are bare (`snapshot`); text for models and humans keeps
   `tv_snapshot`. Spec: protocol/README.md. `python3 protocol/bundle.py` emits the
   self-contained tools/list the server serves.
-- `apps/androidtv-mcp-server/`: the Android TV MCP server, `app.androidtv.mcpserver`, contract 0.3.0: built, NOT installed on the TV
-  (the TV runs the previous build, see Current state). Java, `core/` (pure Java, tested on
+- `apps/androidtv-mcp-server/`: the Android TV MCP server, `app.androidtv.mcpserver`, contract 0.3.0: installed on the TV
+  2026-12-07 (see Current state). Java, `core/` (pure Java, tested on
   the Mac JVM: snapshot pipeline, refs/epochs, change summaries, tools, `core/adb/` ADB client) + `android/`
   (service, activity, boot receiver, AccessibilityService, node capture, Bitmap codec) + `shell/` (KeyServer, a
   key injector the server runs in the shell user's context). Working: `tv_guide`, `tv_info`, `tv_snapshot`,
@@ -39,8 +39,7 @@ prototype was removed): in milestone 1 Claude Code on the Mac is the agent, `app
   with the previous build (0.2.0).
   - Local ADB (stage 3a): the server connects to the TV's own adbd at 127.0.0.1:5555 with its own RSA key
     (`files/adb/` in its private storage). The first connect shows "Allow USB debugging?" on the TV; the owner
-    must accept it with "Always allow" ticked (done on 2026-12-06 for the previous build; the new build asks
-    again, with a new key). Reinstalls reconnect silently. Prompts open under the screensaver: wake the TV to see them.
+    must accept it with "Always allow" ticked (done for this build's key on 2026-12-07). Reinstalls reconnect silently. Prompts open under the screensaver: wake the TV to see them.
     This adbd never sent CNXN on the connection that waited for the prompt; the server notices with silent
     signature-only probes every 5 s.
   - Measured on the TV: `tv_key` 0.5-0.6 s per call over HTTP (arrow settle ~0.37 s; keys go through the
@@ -82,8 +81,9 @@ prototype was removed): in milestone 1 Claude Code on the Mac is the agent, `app
     the D-pad source (keyboard-source DOWN was swallowed in MovieBoxPro's search field); `Playback.source`
     `audio`: without a MediaSession (MovieBoxPro), the foreground app's players from `dumpsys audio`.
     MovieBoxPro ignores media keys (`tv_media pause` does nothing there): use its overlay play button.
-  - Its AccessibilityService is enabled on the TV over adb (2026-12-06). Values before that, to restore:
-    `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`.
+  - Its AccessibilityService is enabled on the TV over adb (re-enabled 2026-12-07 for the new app id). Values to
+    restore: `enabled_accessibility_services` = `null`, `accessibility_enabled` = `0`. `am force-stop` on the server
+    app clears both: enable it again afterwards.
   - Debug node dumps (fixture format): `adb shell am broadcast -n app.androidtv.mcpserver/.android.DumpReceiver --es name X`,
     then `run-as app.androidtv.mcpserver cat files/dumps/X.json`. Redact names/accounts/Wi-Fi before committing.
   - Build: `apps/androidtv-mcp-server/build.sh` → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`. Signing key outside the repo:
@@ -103,15 +103,18 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
 - TV: Xiaomi MiTV (model `MiTV-MOOQ0` per `Build.MODEL`, Android 10 / API 29, Google TV launcher `com.google.android.tvlauncher`,
   1920x1080) at **192.168.8.102:5555**. ADB is connected and authorized ("Always allow" from this Mac).
   If `adb connect` says "No route to host", the TV is likely asleep; wake it and retry.
-- The TV runs the previous build (application id `app.<old product name>.<old server name>`), contract 0.2.0 with the old
-  `tv_*` wire names. The new build (contract 0.3.0, `app.androidtv.mcpserver`) is built but NOT installed.
-- Rollout, only once the owner agrees:
-  1. Stop and uninstall the old app, so port 8765 is free and only one accessibility service and one keyboard remain.
-  2. Install the new APK, then start `app.androidtv.mcpserver/.android.MainActivity` (commands above).
-  3. Enable its accessibility service over adb, with the owner's OK (apps/androidtv-mcp-server/README.md, "Accessibility service").
-  4. Accept the "Allow USB debugging?" prompt on the TV (new build, new key).
-  5. Read the new token with `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`
-     and update the MCP client's configuration outside the repo.
+- The TV runs this build (`app.androidtv.mcpserver`, contract 0.3.0), installed 2026-12-07 after uninstalling the
+  previous one; the uninstall also cleared its accessibility and keyboard entries. Its local ADB key `tvmcp@MiTV-MOOQ0`
+  is authorized ("Always allow").
+- The install changed the token. The opencode MCP config (`~/.config/opencode/opencode.json`, outside the repo) holds
+  the new one; Claude Code's own `tv` registration still holds the old one (re-register before the live suite). A
+  running MCP client keeps its old connection: restart it.
+- Checked on this build 2026-12-07, smoke test over MCP: initialize, tools/list, guide, info (all capabilities on),
+  snapshot, key (single and `keys`), focus, select, back, home, launch, list_apps, screenshot, type, volume, media key,
+  wait_for, open_link (YouTube). Not yet re-run on it: the live task suite (`scripts/live-suite.sh`) and playback
+  transport (`tv_media` seek and skip). All other TV measurements above come from the previous build (0.2.0).
+- The "Allow USB debugging?" prompt did not show in screenshots even with window focus; the key was accepted with
+  "Always allow" seconds after the prompt opened.
 - Already sideloaded by the user: `local.tvhelper` (Bluetooth remote fix, built with the same no-Gradle approach).
   Play Protect blocks low targetSdk APKs on this TV: use targetSdk 34.
 - Verified on the real TV (first with the Python prototype, since removed): perception on the launcher, the D-pad
@@ -135,7 +138,8 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
 
 ## Next steps
 1. Done: tool contract in `protocol/` (0.3.0; decisions A9, A24).
-2. Install the 0.3.0 build on the TV with the owner's OK (rollout in Current state), then re-run the live suite.
+2. Done 2026-12-07: the 0.3.0 build is installed on the TV and smoke-tested. Next: re-register it in Claude Code
+   with the new token, then re-run the live suite.
 3. Done: the server in `apps/androidtv-mcp-server/` (Java Android app, MCP over Streamable HTTP on the LAN,
    `build.sh`; decisions A5-A7, A19). Stages 1-4 are done and were verified on the TV with the previous build:
    transport, auth, `tv_guide`, `tv_info`; AccessibilityService perception, snapshot/launch/deep

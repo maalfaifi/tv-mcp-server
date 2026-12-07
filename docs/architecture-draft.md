@@ -315,7 +315,7 @@ Rules:
 
 The companion shows a 6-digit code and the host address field on first run. The user types the code into the
 phone UI. The host issues a device token, stored with mode 0600 at `~/.tvmcp/devices/<id>.json`. No tokens in
-env vars except model API keys (per CLAUDE.md).
+env vars except model API keys (per AGENTS.md).
 
 ---
 

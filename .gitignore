@@ -9,5 +9,5 @@ build/
 local.properties
 # Local env / secrets
 .env
-# Claude Code local state (worktrees, settings)
+# Coding agent local state (for example Claude Code worktrees and settings)
 .claude/
