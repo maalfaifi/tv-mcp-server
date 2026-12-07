@@ -1,0 +1,207 @@
+// TvLink Durable Object, one per tv_id: holds the TV's WebSocket (hibernation API) and forwards JSON-RPC
+// messages to it, matching answers by request id. Wire format: protocol/relay.md section 2.
+import { DurableObject } from "cloudflare:workers";
+import type { Env } from "./env";
+import { now, randomToken } from "./util";
+
+export const MAX_FRAME = 8 * 1024 * 1024;
+
+export interface Hello {
+  relay_version: number;
+  contract: string;
+  server: string | null;
+  model: string | null;
+}
+
+interface Attachment {
+  tvId: string;
+  conn: string;
+  connectedAt: number;
+  hello: Hello | null;
+}
+
+export type CallOutcome =
+  | { ok: true; rpc: unknown }
+  | { ok: false; code: "tv-offline" | "timeout" | "contract-mismatch"; message: string; hello?: Hello | null };
+
+export interface LinkStatus {
+  online: boolean;
+  hello: Hello | null;
+}
+
+interface Pending {
+  conn: string;
+  timer: ReturnType<typeof setTimeout>;
+  resolve: (o: CallOutcome) => void;
+}
+
+/** "0.3.1" → "0.3" (major 0: the minor is the compatibility line); "1.2.0" → "1". */
+export function compatLine(version: string): string {
+  const [major = "", minor = ""] = version.split(".");
+  return major === "0" ? `0.${minor}` : major;
+}
+
+export class TvLink extends DurableObject<Env> {
+  /** In memory only: lost on hibernation, but a pending call keeps the object awake. */
+  private pending = new Map<string, Pending>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  /** The Worker forwards an authenticated `GET /tv/connect` upgrade here, with `X-Tv-Id` set. */
+  override async fetch(request: Request): Promise<Response> {
+    const tvId = request.headers.get("X-Tv-Id");
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket" || !tvId) {
+      return new Response("expected a WebSocket upgrade", { status: 426 });
+    }
+    for (const old of this.ctx.getWebSockets()) {
+      this.failPending(this.attachment(old)?.conn, "tv-offline", "The TV reconnected while this call ran; its outcome is unknown. Call snapshot before anything else.");
+      try {
+        old.close(4000, "replaced");
+      } catch {
+        // already closed
+      }
+    }
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    const att: Attachment = { tvId, conn: randomToken(9), connectedAt: now(), hello: null };
+    server.serializeAttachment(att);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (typeof message !== "string") {
+      ws.close(1003, "text frames only");
+      return;
+    }
+    if (message.length > MAX_FRAME) {
+      ws.close(1009, "frame too large");
+      return;
+    }
+    let msg: Record<string, unknown>;
+    try {
+      const v: unknown = JSON.parse(message);
+      if (!v || typeof v !== "object" || Array.isArray(v)) return;
+      msg = v as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    const att = this.attachment(ws);
+    if (!att) return;
+    if (msg.type === "hello") {
+      if (typeof msg.contract !== "string") {
+        ws.close(1008, "hello needs contract");
+        return;
+      }
+      att.hello = {
+        relay_version: typeof msg.relay_version === "number" ? msg.relay_version : 0,
+        contract: msg.contract.slice(0, 20),
+        server: typeof msg.server === "string" ? msg.server.slice(0, 40) : null,
+        model: typeof msg.model === "string" ? msg.model.slice(0, 60) : null,
+      };
+      ws.serializeAttachment(att);
+      await this.env.DB.prepare("UPDATE tvs SET last_seen = ?, contract = ?, server = ?, model = COALESCE(?, model) WHERE tv_id = ?")
+        .bind(now(), att.hello.contract, att.hello.server, att.hello.model, att.tvId)
+        .run();
+      return;
+    }
+    if (msg.type === "rpc_result" && typeof msg.id === "string") {
+      const p = this.pending.get(msg.id);
+      if (!p || p.conn !== att.conn) return;
+      this.pending.delete(msg.id);
+      clearTimeout(p.timer);
+      p.resolve({ ok: true, rpc: msg.rpc ?? null });
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    this.failPending(this.attachment(ws)?.conn, "tv-offline", "The connection to the TV dropped while this call ran; its outcome is unknown. Call snapshot before anything else.");
+    try {
+      ws.close(code === 1005 ? 1000 : code, reason);
+    } catch {
+      // already closed
+    }
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.webSocketClose(ws, 1011, "error");
+  }
+
+  /** The open socket that has said hello, if any. */
+  private current(): { ws: WebSocket; att: Attachment } | null {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = this.attachment(ws);
+      if (att && ws.readyState === WebSocket.OPEN) return { ws, att };
+    }
+    return null;
+  }
+
+  private attachment(ws: WebSocket): Attachment | null {
+    return (ws.deserializeAttachment() as Attachment | null) ?? null;
+  }
+
+  private failPending(conn: string | undefined, code: "tv-offline", message: string): void {
+    for (const [id, p] of this.pending) {
+      if (conn && p.conn !== conn) continue;
+      this.pending.delete(id);
+      clearTimeout(p.timer);
+      p.resolve({ ok: false, code, message });
+    }
+  }
+
+  async status(): Promise<LinkStatus> {
+    const cur = this.current();
+    return { online: !!cur?.att.hello, hello: cur?.att.hello ?? null };
+  }
+
+  /**
+   * Sends one JSON-RPC message to the TV and waits for its answer (`rpc: null` for a notification).
+   * `contract`: the relay's bundled contract version; a TV on another compatibility line is refused.
+   */
+  async call(rpc: unknown, timeoutMs: number, contract: string): Promise<CallOutcome> {
+    const cur = this.current();
+    if (!cur) return { ok: false, code: "tv-offline", message: "The TV is off, asleep or not connected to the relay." };
+    const hello = cur.att.hello;
+    if (!hello) return { ok: false, code: "tv-offline", message: "The TV is still connecting to the relay. Try again in a few seconds." };
+    if (compatLine(hello.contract) !== compatLine(contract)) {
+      return {
+        ok: false,
+        code: "contract-mismatch",
+        message: `The TV speaks contract ${hello.contract}; this relay speaks ${contract}. Update the TV app or the relay.`,
+        hello,
+      };
+    }
+    const id = "req_" + randomToken(12);
+    return new Promise<CallOutcome>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        resolve({ ok: false, code: "timeout", message: "The TV did not answer in time; the outcome is unknown. Call snapshot before anything else." });
+      }, timeoutMs);
+      this.pending.set(id, { conn: cur.att.conn, timer, resolve });
+      try {
+        cur.ws.send(JSON.stringify({ type: "rpc", id, rpc }));
+      } catch {
+        this.pending.delete(id);
+        clearTimeout(timer);
+        resolve({ ok: false, code: "tv-offline", message: "The TV is off, asleep or not connected to the relay." });
+      }
+    });
+  }
+
+  /** The TV was unpaired: tell it, then close with 4401. */
+  async unpair(): Promise<void> {
+    this.failPending(undefined, "tv-offline", "The TV was unpaired.");
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(JSON.stringify({ type: "unpaired" }));
+        ws.close(4401, "unpaired");
+      } catch {
+        // already closed
+      }
+    }
+  }
+}

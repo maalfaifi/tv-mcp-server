@@ -1,0 +1,194 @@
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it } from "vitest";
+import { signupAllowed, webauthn } from "../src/passkeys";
+import { createUser, fetchRelay, getAccessToken, ORIGIN, pairTv, postForm, postJson, REDIRECT_URI } from "./helpers";
+
+const real = { ...webauthn };
+afterEach(() => Object.assign(webauthn, real));
+
+/** Replaces the cryptographic checks: any response "verifies" as credential `credId`. */
+function fakeVerification(credId: string): void {
+  webauthn.verifyRegistrationResponse = (async () => ({
+    verified: true,
+    registrationInfo: {
+      credential: { id: credId, publicKey: new Uint8Array([1, 2, 3]), counter: 0, transports: ["internal"] },
+      credentialDeviceType: "multiDevice",
+      credentialBackedUp: true,
+    },
+  })) as unknown as typeof webauthn.verifyRegistrationResponse;
+  webauthn.verifyAuthenticationResponse = (async () => ({
+    verified: true,
+    authenticationInfo: { credentialID: credId, newCounter: 5, userVerified: true },
+  })) as unknown as typeof webauthn.verifyAuthenticationResponse;
+}
+
+const SAME_ORIGIN = { Origin: ORIGIN };
+
+function cookieFrom(res: Response, name: string): string {
+  const c = res.headers.getSetCookie().find((v) => v.startsWith(`${name}=`));
+  if (!c) throw new Error(`no ${name} cookie`);
+  return c.split(";")[0]!;
+}
+
+async function signUp(name: string, credId: string): Promise<Response> {
+  fakeVerification(credId);
+  const opts = await postJson("/auth/signup/options", { name }, SAME_ORIGIN);
+  if (opts.status !== 200) return opts;
+  const options = await opts.json<{ challenge: string; rp: { id: string }; authenticatorSelection: Record<string, string> }>();
+  expect(options.rp.id).toBe("relay.example");
+  expect(options.authenticatorSelection).toMatchObject({ residentKey: "required", userVerification: "required" });
+  return postJson("/auth/signup/verify", { response: { id: credId } }, { ...SAME_ORIGIN, Cookie: cookieFrom(opts, "__Host-webauthn") });
+}
+
+describe("sign-up policy and passkeys", () => {
+  it("the first account may register, the second may not (ALLOW_SIGNUP false)", async () => {
+    await env.DB.prepare("DELETE FROM users").run();
+    const first = await signUp("Sam", "cred-first");
+    expect(first.status).toBe(200);
+    const session = cookieFrom(first, "__Host-session");
+    expect(first.headers.getSetCookie().find((c) => c.startsWith("__Host-session="))).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    const home = await (await fetchRelay("/", { headers: { Cookie: session } })).text();
+    expect(home).toContain("Hi, Sam");
+    expect(home).toContain(`${ORIGIN}/mcp`);
+    // Session ids are stored hashed.
+    const raw = session.split("=")[1]!;
+    expect(await env.DB.prepare("SELECT 1 FROM sessions WHERE id_hash = ?").bind(raw).first()).toBeNull();
+
+    const second = await signUp("Eve", "cred-second");
+    expect(second.status).toBe(403);
+    expect(await second.json()).toMatchObject({ error: "signup_closed" });
+    // The sign-in page no longer offers sign-up.
+    expect(await (await fetchRelay("/")).text()).not.toContain("Create account");
+  });
+
+  it("ALLOW_SIGNUP=true opens registration", async () => {
+    await createUser();
+    expect(await signupAllowed({ ...env, ALLOW_SIGNUP: "false" })).toBe(false);
+    expect(await signupAllowed({ ...env, ALLOW_SIGNUP: "true" })).toBe(true);
+  });
+
+  it("signs in with a passkey and updates its counter", async () => {
+    await env.DB.prepare("DELETE FROM users").run();
+    expect((await signUp("Sam", "cred-login")).status).toBe(200);
+    fakeVerification("cred-login");
+    const opts = await postJson("/auth/login/options", {}, SAME_ORIGIN);
+    const options = await opts.json<{ userVerification: string; rpId: string }>();
+    expect(options).toMatchObject({ userVerification: "required", rpId: "relay.example" });
+    const res = await postJson("/auth/login/verify", { response: { id: "cred-login" } }, { ...SAME_ORIGIN, Cookie: cookieFrom(opts, "__Host-webauthn") });
+    expect(res.status).toBe(200);
+    expect(cookieFrom(res, "__Host-session")).toMatch(/^__Host-session=.{43}$/);
+    expect(await env.DB.prepare("SELECT counter FROM passkeys WHERE id = 'cred-login'").first("counter")).toBe(5);
+    // A challenge works once.
+    const replay = await postJson("/auth/login/verify", { response: { id: "cred-login" } }, { ...SAME_ORIGIN, Cookie: cookieFrom(opts, "__Host-webauthn") });
+    expect(replay.status).toBe(400);
+  });
+
+  it("refuses unknown passkeys and failed verification", async () => {
+    const opts = await postJson("/auth/login/options", {}, SAME_ORIGIN);
+    fakeVerification("x");
+    const unknown = await postJson("/auth/login/verify", { response: { id: "nope" } }, { ...SAME_ORIGIN, Cookie: cookieFrom(opts, "__Host-webauthn") });
+    expect(unknown.status).toBe(400);
+    // Real verification of garbage fails.
+    Object.assign(webauthn, real);
+    await env.DB.prepare("DELETE FROM users").run();
+    const so = await postJson("/auth/signup/options", { name: "Sam" }, SAME_ORIGIN);
+    const bad = await postJson("/auth/signup/verify", { response: { id: "AAAA", rawId: "AAAA", type: "public-key", response: {} } }, { ...SAME_ORIGIN, Cookie: cookieFrom(so, "__Host-webauthn") });
+    expect(bad.status).toBe(400);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first("n")).toBe(0);
+  });
+
+  it("a signed-in user can add a passkey", async () => {
+    const user = await createUser();
+    fakeVerification("cred-added");
+    const opts = await postJson("/auth/passkeys/options", {}, { ...SAME_ORIGIN, Cookie: user.cookie });
+    expect(opts.status).toBe(200);
+    const res = await postJson("/auth/passkeys/verify", { response: { id: "cred-added" } }, { ...SAME_ORIGIN, Cookie: `${user.cookie}; ${cookieFrom(opts, "__Host-webauthn")}` });
+    expect(res.status).toBe(200);
+    expect(await env.DB.prepare("SELECT user_id FROM passkeys WHERE id = 'cred-added'").first("user_id")).toBe(user.id);
+    expect((await postJson("/auth/passkeys/options", {}, SAME_ORIGIN)).status).toBe(401);
+  });
+
+  it("refuses cross-site calls to the auth endpoints (CSRF)", async () => {
+    expect((await postJson("/auth/login/options", {}, { Origin: "https://evil.example" })).status).toBe(403);
+    expect((await postJson("/auth/login/options", {})).status).toBe(403);
+    expect((await fetchRelay("/auth/login/options")).status).toBe(405);
+  });
+});
+
+describe("account actions", () => {
+  it("renames a TV (slug follows) and refuses cross-site rename", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user, "Living Room");
+    const evil = await postForm("/tvs/rename", { tv_id: tv.tvId, name: "Hacked" }, { Cookie: user.cookie, Origin: "https://evil.example" });
+    expect(evil.status).toBe(403);
+    const ok = await postForm("/tvs/rename", { tv_id: tv.tvId, name: "Den TV" }, { Cookie: user.cookie });
+    expect(ok.status).toBe(303);
+    const row = await env.DB.prepare("SELECT t.name, u.slug FROM tvs t JOIN user_tvs u USING (tv_id) WHERE tv_id = ?").bind(tv.tvId).first();
+    expect(row).toEqual({ name: "Den TV", slug: "den_tv" });
+  });
+
+  it("signs out", async () => {
+    const user = await createUser("Sam");
+    const res = await postForm("/signout", {}, { Cookie: user.cookie });
+    expect(res.status).toBe(303);
+    expect(res.headers.getSetCookie()[0]).toMatch(/^__Host-session=; .*Max-Age=0/);
+    expect(await (await fetchRelay("/", { headers: { Cookie: user.cookie } })).text()).not.toContain("Hi, Sam");
+  });
+
+  it("serves the script and stylesheet", async () => {
+    const js = await fetchRelay("/app.js");
+    expect(js.headers.get("Content-Type")).toContain("javascript");
+    expect(await js.text()).toContain("navigator.credentials");
+    expect((await fetchRelay("/app.css")).status).toBe(200);
+    expect((await fetchRelay("/nope")).status).toBe(404);
+  });
+});
+
+describe("/authorize", () => {
+  async function register(): Promise<string> {
+    const reg = await postJson("/register", { client_name: "<b>Claude</b>", redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: "none" });
+    return (await reg.json<{ client_id: string }>()).client_id;
+  }
+  const query = (clientId: string) =>
+    new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT_URI, code_challenge: "x".repeat(43), code_challenge_method: "S256", state: "s1" });
+
+  it("asks to sign in first, then shows the escaped client name and redirect host", async () => {
+    const clientId = await register();
+    const signedOut = await (await fetchRelay(`/authorize?${query(clientId)}`)).text();
+    expect(signedOut).toContain("Sign in with a passkey");
+    const user = await createUser();
+    const res = await fetchRelay(`/authorize?${query(clientId)}`, { headers: { Cookie: user.cookie } });
+    const html = await res.text();
+    expect(html).toContain("&#60;b&#62;Claude&#60;/b&#62;");
+    expect(html).not.toContain("<b>Claude</b>");
+    expect(html).toContain("claude.example");
+    expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+  });
+
+  it("deny redirects with access_denied; an unknown client is shown an error, not redirected", async () => {
+    const clientId = await register();
+    const user = await createUser();
+    const page = await fetchRelay(`/authorize?${query(clientId)}`, { headers: { Cookie: user.cookie } });
+    const handle = /name="handle" value="([^"]+)"/.exec(await page.text())![1]!;
+    const cookies = [user.cookie, ...page.headers.getSetCookie().map((c) => c.split(";")[0])].join("; ");
+    const deny = await postForm("/authorize", { handle, decision: "deny" }, { Cookie: cookies });
+    expect(deny.status).toBe(302);
+    const loc = new URL(deny.headers.get("Location")!);
+    expect(loc.origin + loc.pathname).toBe(REDIRECT_URI);
+    expect(loc.searchParams.get("error")).toBe("access_denied");
+    const bad = await fetchRelay(`/authorize?${query("nope")}`, { headers: { Cookie: user.cookie } });
+    expect(bad.status).toBe(400);
+  });
+
+  it("refuses a cross-site consent POST", async () => {
+    const user = await createUser();
+    const res = await postForm("/authorize", { handle: "x", decision: "approve" }, { Cookie: user.cookie, Origin: "https://evil.example" });
+    expect(res.status).toBe(403);
+  });
+
+  it("issues tokens bound to the user (full flow)", async () => {
+    const t = await getAccessToken(await createUser());
+    expect(t.access_token).toBeTruthy();
+    expect(t.refresh_token).toBeTruthy();
+  });
+});

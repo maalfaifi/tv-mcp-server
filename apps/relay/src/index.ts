@@ -1,0 +1,64 @@
+// tvmcp relay Worker (A25): routes the TV endpoints (protocol/relay.md), the account/pairing/consent pages and,
+// through the OAuth provider, `/mcp`.
+import type { Env } from "./env";
+import { oauthProvider } from "./oauth";
+import { accountPage, renameAction, signOutAction, unpairAction } from "./pages/account";
+import { authorizeAction, authorizePage } from "./pages/authorize";
+import { asset, messagePage } from "./pages/layout";
+import { pairAction, pairPage } from "./pages/pair";
+import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
+import { addPasskeyOptions, addPasskeyVerify, loginOptions, loginVerify, signupOptions, signupVerify } from "./passkeys";
+import { sameOrigin } from "./sessions";
+import { jsonError } from "./util";
+
+export { TvLink } from "./tvlink";
+
+type Handler = (request: Request, env: Env) => Promise<Response> | Response;
+
+const routes: Record<string, Partial<Record<"GET" | "POST", Handler>>> = {
+  "/": { GET: accountPage },
+  "/app.js": { GET: () => asset("js") },
+  "/app.css": { GET: () => asset("css") },
+  "/pair": { GET: pairPage, POST: pairAction },
+  "/authorize": { GET: authorizePage, POST: authorizeAction },
+  "/tvs/rename": { POST: renameAction },
+  "/tvs/unpair": { POST: unpairAction },
+  "/signout": { POST: signOutAction },
+  "/tv/init": { POST: tvInit },
+  "/tv/token": { POST: tvToken },
+  "/tv/unpair": { POST: tvUnpair },
+  "/tv/connect": { GET: tvConnect },
+};
+
+// JSON endpoints called by the pages' script: same-origin only (CSRF).
+const authRoutes: Record<string, Handler> = {
+  "/auth/signup/options": signupOptions,
+  "/auth/signup/verify": signupVerify,
+  "/auth/login/options": loginOptions,
+  "/auth/login/verify": loginVerify,
+  "/auth/passkeys/options": addPasskeyOptions,
+  "/auth/passkeys/verify": addPasskeyVerify,
+};
+
+export const app: ExportedHandler<Env> = {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    const auth = authRoutes[pathname];
+    if (auth) {
+      if (request.method !== "POST") return jsonError(405, "method_not_allowed");
+      if (!sameOrigin(request)) return jsonError(403, "bad_origin", "Cross-site request refused.");
+      return auth(request, env);
+    }
+    const route = routes[pathname];
+    if (!route) return messagePage("Not found", "There is nothing here.", 404);
+    const handler = route[request.method as "GET" | "POST"];
+    if (!handler) return new Response("Method not allowed", { status: 405, headers: { Allow: Object.keys(route).join(", ") } });
+    return handler(request, env);
+  },
+};
+
+export default {
+  fetch(request, env, ctx) {
+    return oauthProvider(new URL(request.url).origin, app).fetch(request, env, ctx);
+  },
+} satisfies ExportedHandler<Env>;

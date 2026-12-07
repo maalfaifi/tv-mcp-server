@@ -1,0 +1,24 @@
+{
+  "name": "tvmcp-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node scripts/gen-tools.mjs",
+    "check-gen": "node scripts/gen-tools.mjs --check",
+    "dev": "npm run gen && wrangler dev",
+    "deploy": "npm run gen && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run check-gen && tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.0",
+    "@simplewebauthn/server": "^14.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

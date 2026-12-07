@@ -1,0 +1,33 @@
+// tvmcp relay: Cloudflare Worker between Claude (MCP + OAuth 2.1) and paired Android TVs (A25).
+// Setup: README.md. Replace the two PLACEHOLDER ids before `wrangler deploy`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tvmcp-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: @simplewebauthn/server; global_fetch_strictly_public: OAuth Client ID Metadata Documents.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "vars": {
+    // "true" lets anyone register an account. The first account ever can always register.
+    "ALLOW_SIGNUP": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tvmcp-relay",
+      "database_id": "PLACEHOLDER_D1_DATABASE_ID", // from `wrangler d1 create tvmcp-relay`
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "PLACEHOLDER_KV_NAMESPACE_ID" // from `wrangler kv namespace create OAUTH_KV`
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "TV_LINK", "class_name": "TvLink" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TvLink"] }]
+}
