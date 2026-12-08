@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.core.Backends;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.UiJson;
 import app.androidtv.mcpserver.core.UiScreen;
@@ -28,7 +29,9 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  * tv_select skip those rungs of the navigator until set back with {@code --es nav_skip none}. Nothing is dumped.
  * Likewise {@code --es type_skip set_text} makes tv_type go straight to the server IME, and {@code ime_submit}
  * makes a set_text submit press ENTER instead of the IME's editor action (both: comma-separated; {@code none}
- * resets).
+ * resets). {@code --es input_backend accessibility} makes every call take the accessibility path (as on a TV
+ * without USB debugging), {@code adb} always the ADB path, {@code auto} (default) ADB when connected
+ * ({@link Backends}).
  *
  * <p>Relay knobs (debuggable builds only): {@code --es relay_url https://…} sets the relay URL override ({@code none}
  * removes it) and restarts the server; {@code --ez relay_on true}, {@code relay_off}, {@code relay_unpair} act like
@@ -45,6 +48,12 @@ public final class DumpReceiver extends BroadcastReceiver {
         if (skip != null) {
             app.androidtv.mcpserver.core.Navigator.debugSkip = "none".equals(skip) ? "" : skip;
             setResultData("navigator skips: " + (skip.isEmpty() || "none".equals(skip) ? "nothing" : skip));
+            return;
+        }
+        String backend = intent.getStringExtra("input_backend");
+        if (backend != null) {
+            setResultData(Backends.override(backend) ? "input backend: " + backend
+                    : "input_backend must be auto, adb or accessibility");
             return;
         }
         String typeSkip = intent.getStringExtra("type_skip");

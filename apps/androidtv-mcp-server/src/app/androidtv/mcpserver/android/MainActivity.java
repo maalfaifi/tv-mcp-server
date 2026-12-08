@@ -33,6 +33,10 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * pairing token (protocol/README.md section 5) after a second press, then restarts a running server so the old
  * token stops working at once and every client must register again.
  *
+ * <p>"Allow full access" (shown while the local ADB link is not connected): after a confirmation, the server turns on
+ * Developer options and USB debugging and accepts the prompt for its own key ({@link FullAccessRunner}). Only this
+ * button starts it.
+ *
  * <p>With a relay URL configured, a "Remote control" section (A25): Turn on pairs the TV (the code in large text, the
  * address and a QR code to scan) and keeps it connected; Unpair (second press within 5 s) deletes the pairing.
  */
@@ -61,6 +65,19 @@ public final class MainActivity extends Activity {
     /** Uptime until which a press of "New token" replaces it; 0 when not armed. */
     private long tokenArmedUntil;
     private String tokenNote;
+
+    static final String FULL_ACCESS_CONFIRM = "Turns on Developer options and USB debugging so the server can use the "
+            + "TV's own ADB: all keys, screenshots, playback. Turn off any time in Settings → Device Preferences → "
+            + "Developer options.";
+
+    private View fullAccessSection;
+    private TextView fullAccessView;
+    private Button fullAccessButton;
+    private View fullAccessConfirm;
+    private Button fullAccessCancel;
+    private Button fullAccessStop;
+    /** Text shown under the button when it cannot start (accessibility off, server stopped). */
+    private String fullAccessNote;
 
     private ScrollView scroll;
     /** The relay base URL; null hides the remote control section. */
@@ -144,6 +161,8 @@ public final class MainActivity extends Activity {
         buttons.addView(tokenButton);
         col.addView(buttons);
         refresh.requestFocus();
+        fullAccessSection = buildFullAccessSection();
+        col.addView(fullAccessSection);
         remoteSection = buildRemoteSection();
         remoteSection.setVisibility(relayUrl == null ? View.GONE : View.VISIBLE);
         col.addView(remoteSection);
@@ -152,6 +171,102 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(col);
         return scroll;
+    }
+
+    private View buildFullAccessSection() {
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setPadding(0, dp(16), 0, 0);
+        section.addView(label("Full access: keys, screenshots and playback through the TV's own ADB"));
+        fullAccessView = text("", 20, Typeface.DEFAULT, Color.WHITE);
+        section.addView(fullAccessView);
+
+        fullAccessButton = new Button(this);
+        fullAccessButton.setText("Allow full access");
+        fullAccessButton.setOnClickListener(v -> askFullAccess());
+        fullAccessStop = new Button(this);
+        fullAccessStop.setText("Cancel setup");
+        fullAccessStop.setOnClickListener(v -> FullAccessRunner.cancel());
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(0, dp(8), 0, 0);
+        buttons.addView(fullAccessButton);
+        buttons.addView(fullAccessStop);
+        section.addView(buttons);
+
+        LinearLayout confirm = new LinearLayout(this);
+        confirm.setOrientation(LinearLayout.VERTICAL);
+        confirm.setPadding(0, dp(8), 0, 0);
+        confirm.addView(text(FULL_ACCESS_CONFIRM, 20, Typeface.DEFAULT, Color.WHITE));
+        LinearLayout choices = new LinearLayout(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        Button go = new Button(this);
+        go.setText("Continue");
+        go.setOnClickListener(v -> startFullAccess());
+        fullAccessCancel = new Button(this);
+        fullAccessCancel.setText("Cancel");
+        fullAccessCancel.setOnClickListener(v -> closeFullAccessConfirm());
+        choices.addView(go);
+        choices.addView(fullAccessCancel);
+        confirm.addView(choices);
+        confirm.setVisibility(View.GONE);
+        fullAccessConfirm = confirm;
+        section.addView(confirm);
+        return section;
+    }
+
+    /** The button: explains what is missing, else asks for confirmation (Cancel focused). */
+    private void askFullAccess() {
+        fullAccessNote = null;
+        if (TvAccessibilityService.get() == null) {
+            fullAccessNote = app.androidtv.mcpserver.core.FullAccessSetup.BY_HAND_ACCESSIBILITY;
+        } else if (!McpServerService.status().running) {
+            fullAccessNote = "Start the server first.";
+        } else {
+            fullAccessConfirm.setVisibility(View.VISIBLE);
+            fullAccessCancel.requestFocus();
+        }
+        refresh();
+    }
+
+    private void closeFullAccessConfirm() {
+        fullAccessConfirm.setVisibility(View.GONE);
+        fullAccessButton.requestFocus();
+        refresh();
+    }
+
+    private void startFullAccess() {
+        fullAccessConfirm.setVisibility(View.GONE);
+        fullAccessNote = null;
+        FullAccessRunner.start(this);
+        refresh();
+        fullAccessStop.requestFocus();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (fullAccessConfirm.getVisibility() == View.VISIBLE) {
+            closeFullAccessConfirm();
+        } else if (FullAccessRunner.running()) {
+            FullAccessRunner.cancel();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void refreshFullAccess(LocalAdb.Status adb) {
+        FullAccessRunner.State st = FullAccessRunner.state();
+        boolean running = FullAccessRunner.running();
+        boolean connected = adb != null && adb.connected();
+        boolean confirming = fullAccessConfirm.getVisibility() == View.VISIBLE;
+        String text = fullAccessNote != null ? fullAccessNote : st.text;
+        fullAccessSection.setVisibility(running || st.result != null || !connected ? View.VISIBLE : View.GONE);
+        fullAccessView.setText(text == null ? "Lets the server turn on USB debugging and allow its own key for you."
+                : text);
+        boolean showButton = !running && !connected && !confirming;
+        if (!showButton && fullAccessButton.hasFocus()) fullAccessStop.requestFocus();
+        fullAccessButton.setVisibility(showButton ? View.VISIBLE : View.GONE);
+        fullAccessStop.setVisibility(running ? View.VISIBLE : View.GONE);
     }
 
     private View buildRemoteSection() {
@@ -322,6 +437,7 @@ public final class MainActivity extends Activity {
         boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
         tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
         if (tokenNote != null) statusView.append("\n" + tokenNote);
+        refreshFullAccess(adb);
         refreshRemote();
     }
 

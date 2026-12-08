@@ -1,6 +1,8 @@
-# Remote relay: Claude on the phone drives the TV from anywhere (A25, proposed)
+# Remote relay
 
-Status: **built and working 2026-12-07**: `apps/relay/` deployed, MiTV paired, Claude on the iPhone drives it. Decision A25 in [architecture-decisions.md](architecture-decisions.md).
+Design of the relay that lets chat apps (Claude, ChatGPT, Gemini; web and phone) drive the TV from anywhere.
+
+Status: **built and working 2026-12-07**: `apps/relay/` deployed, MiTV paired, Claude on the iPhone drives it. Decision A25 in [decisions](decisions.md). Setup: [connect chat apps](../getting-started/connect-chat-apps.md), [deploy the relay](../guides/deploy-relay.md).
 
 ## Goal
 
@@ -17,7 +19,7 @@ LAN mode (A22) stays as it is. The relay is a second way in, off until the TV is
  Claude (iPhone / claude.ai)                 Cloudflare                              TV (LAN)
  ───────────────────────────                 ──────────                              ────────
  MCP client  ──HTTPS, OAuth 2.1──►  Worker  /mcp, /authorize, /token,  ◄──wss (outbound)──  Android TV MCP server
-                                    /pair, /tv/init, /tv/status                       relay client → same
+                                    /pair, /tv/init, /tv/token                        relay client → same
                                       │                                               tool dispatcher as /mcp
                                       ├─ TvLink Durable Object (one per TV):
                                       │    holds the TV's WebSocket (hibernation),
@@ -55,7 +57,7 @@ to that account and sees its TVs.
 1. The owner turns on "Remote control" on the server's own screen. The TV calls `POST /tv/init` → the Worker
    stores a pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires in 10 min, single use) and returns
    them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
-2. The TV shows the QR code and the typed code, and polls `GET /tv/status?device_code=…` every 3 s
+2. The TV shows the QR code and the typed code, and polls `POST /tv/token` (see [relay.md](../../protocol/relay.md))
    (`authorization_pending` / `slow_down` / `expired_token` as in RFC 8628).
 3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), check the code, name the
    TV ("Living Room"), Approve.
@@ -74,7 +76,7 @@ Relay pages (account, `/pair`, `/authorize`) sign in with WebAuthn passkeys (Fac
 2026-12-07: no passwords to leak or phish, no third-party identity provider to register. The first account may
 register freely; later sign-ups need `ALLOW_SIGNUP=true`. Sessions: random id (hashed in D1), `__Host-` cookie,
 HttpOnly, Secure, SameSite=Lax; state-changing POSTs check `Origin`. Wire contract with the TV:
-[protocol/relay.md](../protocol/relay.md).
+[protocol/relay.md](../../protocol/relay.md).
 
 ## Flow 2: connect Claude (OAuth 2.1)
 

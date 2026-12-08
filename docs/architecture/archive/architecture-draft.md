@@ -1,14 +1,16 @@
-# tv-mcp-server architecture (DRAFT v0.1)
+# Architecture draft v0.1 (archived)
 
-> **Background only.** [`architecture-decisions.md`](architecture-decisions.md) wins wherever they differ, and
-> [`../protocol/README.md`](../protocol/README.md) is the wire contract. Superseded here, among others: the
+Superseded first draft, kept as background reasoning. Not maintained.
+
+> **Background only.** [decisions](../decisions.md) wins wherever they differ, and
+> [`protocol/README.md`](../../../protocol/README.md) is the wire contract. Superseded here, among others: the
 > Kotlin companion (Java, A19); the NDJSON companion protocol (§4.3; MCP Streamable HTTP, A5); policy only in
 > the host (§9.1; a safety floor in the server, A21); `blind_commit` approvals (§9.2, §7.2; dropped, A14);
 > NotificationListener for playback (§2, §5.5; `dumpsys media_session` over local ADB); Phase 1 on Mac-side ADB
 > and the phone web chat first (§13; server first, A7, with Claude Code as the milestone 1 agent, A20).
 
 Status: draft for discussion, 2026-12-06. Nothing here is built yet beyond the Phase 0 prototype.
-Inputs: the current prototype (a Python package, since removed), `docs/app-perception-audit.md`, and two read-only studies of
+Inputs: the current prototype (a Python package, since removed), `docs/reports/app-perception-audit.md`, and two read-only studies of
 dsh (DeepSeek Harness) and dsh-browser. Every real choice is marked **Decision** with the alternatives
 considered. Section 15 lists the questions whose answers could change these decisions.
 

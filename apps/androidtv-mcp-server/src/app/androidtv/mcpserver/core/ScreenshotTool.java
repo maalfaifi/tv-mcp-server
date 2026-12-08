@@ -27,15 +27,11 @@ public final class ScreenshotTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        if (tv.capture == null) return TvState.localAdbMissing(tv.adbStatus());
         ScreenCapture.Shot shot;
         try {
-            shot = tv.capture.take(maxSide, png);
-        } catch (LocalAdb.NotConnected e) {
-            return TvState.localAdbMissing(e.status);
+            shot = tv.paths.screenshots().take(maxSide, png);
         } catch (IOException e) {
-            return ToolResult.error(ErrorCode.INTERNAL, "The screen capture over the local ADB link failed. Retry "
-                    + "once; if it fails again, call tv_info.");
+            return tv.paths.readFailure(e, "the screen capture");
         }
         // Record the status for the current epoch (a snapshot finds the epoch; without the service, the last one).
         long epoch;

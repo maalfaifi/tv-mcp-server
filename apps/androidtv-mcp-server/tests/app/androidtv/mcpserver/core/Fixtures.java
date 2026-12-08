@@ -11,7 +11,7 @@ final class Fixtures {
     private Fixtures() {}
 
     static Bundle bundle() throws Exception {
-        String json = "{\"contract_version\":\"0.3.0\",\"instructions\":" + Json.write(GUIDE) + ",\"tools\":["
+        String json = "{\"contract_version\":\"0.3.1\",\"instructions\":" + Json.write(GUIDE) + ",\"tools\":["
                 + "{\"name\":\"tv_echo\",\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"tv_boom\",\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"tv_later\",\"inputSchema\":{\"type\":\"object\"}}]}";

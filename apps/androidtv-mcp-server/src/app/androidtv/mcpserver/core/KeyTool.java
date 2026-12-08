@@ -10,9 +10,9 @@ import java.util.Map;
 import app.androidtv.mcpserver.core.adb.AdbException;
 
 /**
- * tv_key: remote keys injected through the server's local ADB link. POWER and SLEEP are not in the contract's
- * Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies the focused
- * element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element). CENTER is
+ * tv_key: remote keys through {@link Keys} (local ADB or accessibility, {@link Backends}). POWER and SLEEP are
+ * not in the contract's Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies
+ * the focused element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element). CENTER is
  * one press per call (times 1): a later press would land on a screen nobody classified.
  */
 public final class KeyTool implements Tool {
@@ -51,7 +51,7 @@ public final class KeyTool implements Tool {
         KEYCODES = Collections.unmodifiableMap(k);
     }
 
-    /** Sends key presses to the TV. */
+    /** Injects key presses over the local ADB link (the ADB path of {@link Keys}). */
     public interface Sender {
         /** Sends times presses of keycode (or one long press). Throws as {@link LocalAdb#run} does. */
         void send(int keycode, int times, boolean longPress) throws IOException;
@@ -84,11 +84,9 @@ public final class KeyTool implements Tool {
     }
 
     private final TvState tv;
-    private final Sender sender;
 
-    public KeyTool(TvState tv, Sender sender) {
+    public KeyTool(TvState tv) {
         this.tv = tv;
-        this.sender = sender;
     }
 
     static TvState.Settle settle(String key, String launcher) {
@@ -161,8 +159,8 @@ public final class KeyTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        if (tv.adb == null) return TvState.localAdbMissing(tv.adbStatus());
-        if (sequence != null) return sequence(sequence, confirmed, screenshot);
+        Keys keys = tv.paths.keys();
+        if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
         final int code = KEYCODES.get(key);
         String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
         TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
@@ -177,7 +175,7 @@ public final class KeyTool implements Tool {
                             + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
         };
         return tv.action(new TvState.Run(action), floor, run -> {
-            send(code, times, longPress, false);
+            send(keys, code, times, longPress, false);
             return true;
         }, settle(key, tv.device.launcherPackage()), screenshot, null, null);
     }
@@ -210,7 +208,8 @@ public final class KeyTool implements Tool {
      * summary for all of them. A final CENTER is classified by the safety floor against a fresh look at the
      * screen right before it; needs-confirmation stops the sequence there (the earlier keys were pressed).
      */
-    private ToolResult sequence(List<String> keys, boolean confirmed, boolean screenshot) throws Exception {
+    private ToolResult sequence(Keys sender, List<String> keys, boolean confirmed, boolean screenshot)
+            throws Exception {
         String last = keys.get(keys.size() - 1);
         return tv.action(new TvState.Run("Pressed " + Navigator.runs(keys)), null, run -> {
             List<String> done = new ArrayList<>();
@@ -230,37 +229,20 @@ public final class KeyTool implements Tool {
                         throw new TvState.Failure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
                     }
                 }
-                send(KEYCODES.get(k), 1, false, !done.isEmpty());
+                send(sender, KEYCODES.get(k), 1, false, !done.isEmpty());
                 done.add(k);
             }
             return true;
         }, settle(last, tv.device.launcherPackage()), screenshot, null, null);
     }
 
-    /** Sends one key command, mapping link failures; committedBefore: earlier keys of this call were sent. */
-    private void send(int code, int times, boolean longPress, boolean committedBefore) throws TvState.Failure {
-        String before = committedBefore ? " Earlier keys of this call were pressed." : "";
+    /** Sends one key command, mapping path failures; committedBefore: earlier keys of this call were sent. */
+    private void send(Keys keys, int code, int times, boolean longPress, boolean committedBefore)
+            throws TvState.Failure {
         try {
-            sender.send(code, times, longPress);
-        } catch (LocalAdb.NotConnected e) {
-            throw new TvState.Failure(TvState.localAdbMissing(e.status), committedBefore);
-        } catch (AdbException e) {
-            if (e.timedOut) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.TIMEOUT, "The key command did not finish in "
-                        + "time; the key may have been pressed." + before + " Call tv_snapshot before anything else.",
-                        false, true), committedBefore);
-            }
-            boolean committed = e.started || committedBefore;
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, e.started
-                    ? "Sending the key failed midway; it may have been pressed." + before + " Call tv_snapshot before "
-                            + "anything else."
-                    : "The key could not be sent (the TV's ADB refused the command)." + (committedBefore ? before
-                            + " Call tv_snapshot before anything else." : " Nothing was pressed. Call tv_info to check "
-                            + "local_adb."), false, committed), committedBefore);
+            keys.send(code, times, longPress);
         } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The local ADB link failed while sending "
-                    + "the key; it may have been pressed. Call tv_snapshot before anything else.", false, true),
-                    committedBefore);
+            throw tv.paths.failure(e, "the key", committedBefore);
         }
     }
 }

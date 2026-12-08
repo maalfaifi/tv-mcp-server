@@ -45,7 +45,7 @@ public class McpServerTest {
         T.eq("{\"tools\":{\"listChanged\":false}}", Json.write(r.get("capabilities")));
         T.eq("{\"name\":\"androidtv-mcp-server\",\"title\":\"Android TV MCP server\",\"version\":\"9.9.9\"}", Json.write(r.get("serverInfo")));
         T.eq(Fixtures.GUIDE, r.get("instructions"));
-        T.eq("0.3.0", map(r.get("_meta")).get("tvmcp/contract_version"));
+        T.eq("0.3.1", map(r.get("_meta")).get("tvmcp/contract_version"));
     }
 
     public void testInitializeNegotiation() {

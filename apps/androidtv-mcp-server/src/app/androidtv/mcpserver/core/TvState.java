@@ -75,10 +75,10 @@ public final class TvState {
             + "Accessibility > TV MCP Server. Then call tv_info to check.";
 
     public final Device device;
-    /** The server's own ADB link (keys, screenshots), or null in builds without one. */
+    /** The server's own ADB link (its status for tv_info), or null in builds without one. */
     public final LocalAdb adb;
-    /** Screenshots over that link, or null in builds without one. */
-    public final ScreenCapture capture;
+    /** The path resolver: every capability with an ADB and an accessibility way goes through it. */
+    public final Backends paths;
     public final RefRegistry registry = new RefRegistry();
     /** The one-action gate: who holds it (null, {@link #ACTION} or {@link #HOUSEKEEPING}), guarded by gate. */
     private final Object gate = new Object();
@@ -89,17 +89,9 @@ public final class TvState {
     static final long HOUSEKEEPING_WAIT_MS = 10_000;
     /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
     public final Confirmations confirmations = new Confirmations();
-    /** Key injection over the local ADB link (KeyServer helper, else input), or null without one. */
-    public KeyTool.Sender keySender;
-    /** The shell-side helper itself (media transport controls), or null in builds without it. */
-    public KeyServerClient helper;
     /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
     public volatile Navigator.Result lastNavigation;
 
-    /** Switches to the server IME and back over the local ADB link, or null in builds without IME or link. */
-    public ImeSwitch ime;
-    /** Playback state over the local ADB link, or null in builds without one. */
-    public PlaybackSource playback;
     /** How old a playback reading a snapshot may reuse (ms). */
     public static final long PLAYBACK_TTL_MS = 1000;
 
@@ -115,21 +107,27 @@ public final class TvState {
     }
 
     public TvState(Device device, LocalAdb adb) {
-        this(device, adb, null);
+        this(device, local(adb), null);
     }
 
-    public TvState(Device device, LocalAdb adb, ScreenCapture capture) {
+    /** ime: the server keyboard over the link, or null. */
+    TvState(Device device, ServerFactory.Local local, ImeSwitch ime) {
         this.device = device;
-        this.adb = adb;
-        this.capture = capture;
-        this.screenshots = capture != null;
+        this.adb = local.adb;
+        this.paths = new Backends(this, local, ime);
+        this.screenshots = paths.hasScreenshots();
     }
 
-    /** A screenshot now; unavailable (never an exception) when there is no capture path or it failed. */
+    private static ServerFactory.Local local(LocalAdb adb) {
+        ServerFactory.Local l = new ServerFactory.Local();
+        l.adb = adb;
+        return l;
+    }
+
+    /** A screenshot now; unavailable (never an exception) when the path has none or it failed. */
     public ScreenCapture.Shot shoot(int maxSide, boolean png) {
-        if (capture == null) return ScreenCapture.Shot.unavailable();
         try {
-            return capture.take(maxSide, png);
+            return paths.screenshots().take(maxSide, png);
         } catch (IOException e) {
             return ScreenCapture.Shot.unavailable();
         }
@@ -138,43 +136,6 @@ public final class TvState {
     /** Puts capture into structured content and the image (status ok) into the result. */
     static ToolResult attach(ToolResult r, ScreenCapture.Shot shot) {
         if (shot != null && "ok".equals(shot.status)) r.withImage(shot.mimeType, shot.data);
-        return r;
-    }
-
-    /** The local ADB status, or unavailable when this build has no link. Never blocks. */
-    public LocalAdb.Status adbStatus() {
-        return adb == null ? new LocalAdb.Status(LocalAdb.UNAVAILABLE, "this server build has no local ADB link")
-                : adb.status();
-    }
-
-    /** permission-missing for the local ADB link, telling the model what the user has to do. Nothing was sent. */
-    public static ToolResult localAdbMissing(LocalAdb.Status st) {
-        String msg;
-        boolean retryable = false;
-        switch (st.state) {
-            case LocalAdb.WAITING_FOR_USER:
-                msg = "The TV is showing an \"Allow USB debugging?\" prompt for the MCP server. Ask the user to "
-                        + "accept it on the TV with the remote, ticking \"Always allow from this computer\". Then call "
-                        + "tv_info until local_adb is true and retry. Nothing was sent.";
-                break;
-            case LocalAdb.CONNECTING:
-                msg = "The server is still connecting to the TV's own ADB. Wait a few seconds and retry. Nothing was sent.";
-                retryable = true;
-                break;
-            case LocalAdb.UNAUTHORIZED:
-                msg = "The TV did not allow the MCP server's debugging key (the prompt was denied or dismissed). "
-                        + "Ask the user whether to try again: a minute later, tv_info shows the prompt once more, and "
-                        + "they must accept it on the TV with the remote. Nothing was sent.";
-                break;
-            default:
-                msg = "The server cannot use the TV's own ADB (" + InfoTool.clip(st.reason, 120) + "). Ask the user to "
-                        + "check that network debugging is on in the TV's Developer options, then call tv_info. "
-                        + "Nothing was sent.";
-        }
-        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, msg, retryable, false);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
-        error.put("details", Json.obj("permission", "local_adb"));
         return r;
     }
 
@@ -214,7 +175,7 @@ public final class TvState {
         SnapshotBuilder.Options o = options(region, maxElements);
         o.captureStatus = captureStatus;
         Snapshot s = SnapshotBuilder.build(screen, registry, o);
-        if (playback != null && playbackMaxAgeMs >= 0) s.setPlayback(playback.get(playbackMaxAgeMs));
+        if (playbackMaxAgeMs >= 0) s.setPlayback(paths.media().playback(playbackMaxAgeMs));
         return s;
     }
 
@@ -322,10 +283,9 @@ public final class TvState {
      * possible now, and no media is playing (video never stops moving).
      */
     public boolean needsSight(Snapshot s) {
-        if (capture == null || adb == null || !adb.status().connected()) return false;
         if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
-        Map<String, Object> p = s.playback != null ? s.playback
-                : playback == null ? null : playback.get(PLAYBACK_TTL_MS);
+        if (!paths.screenshots().available()) return false;
+        Map<String, Object> p = s.playback != null ? s.playback : paths.media().playback(PLAYBACK_TTL_MS);
         return p == null || !videoPlaying(p);
     }
 
@@ -344,10 +304,11 @@ public final class TvState {
     public String stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
         int[] grabs = {0};
+        Screenshots screen = paths.screenshots();
         String r = ScreenStill.await(() -> {
             grabs[0]++;
             try {
-                return capture.signature();
+                return screen.signature();
             } catch (IOException e) {
                 return null;
             }

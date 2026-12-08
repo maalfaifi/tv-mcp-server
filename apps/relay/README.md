@@ -1,12 +1,18 @@
-# apps/relay: remote relay (A25)
+# Relay
 
-Cloudflare Worker that lets Claude (iPhone app, claude.ai custom connector) drive a paired Android TV from
-anywhere. Design: [docs/remote-relay.md](../../docs/remote-relay.md). Wire contract with the TV:
-[protocol/relay.md](../../protocol/relay.md).
+Developer README for `apps/relay`: what is where, how to develop and test it.
+
+## Purpose
+
+Cloudflare Worker (decision A25) that lets chat apps (Claude, ChatGPT, Gemini; web and phone) drive a paired Android
+TV from anywhere. Design: [remote relay](../../docs/architecture/remote-relay.md). Wire contract with the TV:
+[protocol/relay.md](../../protocol/relay.md). Deploying: [deploy the relay](../../docs/guides/deploy-relay.md). Using
+it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
 
 - `/mcp`: MCP Streamable HTTP (stateless, JSON), OAuth 2.1 bearer tokens. Tools = the TV contract
   (`protocol/bundle.py`) with an optional `tv` argument, plus `list_tvs`. Tool errors: `tv-offline`,
-  `contract-mismatch`, `unknown-tv`, `timeout`.
+  `contract-mismatch`, `unknown-tv`, `timeout`. `initialize` ignores the `MCP-Protocol-Version` header (Gemini sends
+  `2025-11-25`); ChatGPT's first request sends `2026-07-28`, gets 400, then falls back to `2025-06-18`.
 - OAuth (`@cloudflare/workers-oauth-provider`): `/register` (DCR), `/authorize` (our consent page), `/token`
   (PKCE, refresh), Client ID Metadata Documents, RFC 9728 metadata under `/.well-known/`.
 - Pages: `/` (account: TVs, rename, unpair, add passkey, connector URL, sign out), `/pair` (approve a TV's
@@ -48,25 +54,3 @@ npm run dev       # local: wrangler dev on http://localhost:8787 (local D1/KV; a
 ```
 
 `./test.sh` does the same and is run by the repo's `scripts/test.sh`.
-
-## Deployed
-
-`https://tvmcp-relay.mohda1415.workers.dev` (2026-12-07). D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
-`wrangler.jsonc`. Redeploy: `npm run deploy`; schema changes: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
-
-## Setup (one time, manual, for a new account)
-
-1. Log in: `npx wrangler login`.
-2. D1: `npx wrangler d1 create tvmcp-relay`; put the printed `database_id` in `wrangler.jsonc`
-   (`database_id`).
-3. KV: `npx wrangler kv namespace create OAUTH_KV`; put the printed `id` in `wrangler.jsonc`
-   (`OAUTH_KV` `id`).
-4. Schema: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
-5. Deploy: `npm run deploy`. Note the URL (`https://tvmcp-relay.<account>.workers.dev`) or add a custom
-   domain in `wrangler.jsonc` (`routes` with `custom_domain: true`). The passkey rpID is the host, so pick the
-   final host before creating the account.
-6. Secrets: none are required. Optional later: `CONSENT_SECRET` if remembered consent is added
-   (`npx wrangler secret put CONSENT_SECRET`).
-7. Open the relay URL, create the first account with a passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards.
-8. On the TV: set the relay URL in the server app, turn on Remote control, scan the QR code, approve on `/pair`.
-9. In Claude: Settings → Connectors → Add custom connector → `https://<relay>/mcp` → Connect → approve.

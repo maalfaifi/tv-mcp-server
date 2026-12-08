@@ -60,4 +60,9 @@ final class ManifestTest {
     public void testCanWatchTheNetwork() throws Exception {
         T.check(permissions(manifest()).contains("android.permission.ACCESS_NETWORK_STATE"), "ACCESS_NETWORK_STATE");
     }
+
+    /** "Allow full access" holds a screen wake lock; without the permission acquire() throws. */
+    public void testCanKeepTheScreenOn() throws Exception {
+        T.check(permissions(manifest()).contains("android.permission.WAKE_LOCK"), "WAKE_LOCK");
+    }
 }

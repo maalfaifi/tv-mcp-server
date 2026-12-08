@@ -1,0 +1,38 @@
+# Documentation
+
+Index of the project's docs, grouped by what you want to do.
+
+## Getting started
+
+- [Set up the TV](getting-started/tv-setup.md): install the app, accessibility, optional USB debugging
+- [Connect Claude, ChatGPT or Gemini](getting-started/connect-chat-apps.md): pair the TV with the relay, add the connector
+- [Connect Claude Code on the LAN](getting-started/connect-claude-code-lan.md): token, `claude mcp add`
+
+## Guides (developers)
+
+- [Build and install the server](guides/build-and-install.md)
+- [Debug the server on the TV](guides/debugging.md): logs, node dumps, debug knobs
+- [Deploy the relay](guides/deploy-relay.md)
+- [Run the live task suite](guides/live-task-suite.md)
+
+## Reference
+
+- [Tool contract](../protocol/README.md): the `tv_*` tools, snapshot model, safety floor, errors (normative)
+- [Relay wire contract](../protocol/relay.md): TV ↔ relay
+- [Model's operating guide](../protocol/guide.md): served to models as MCP instructions
+- [Capabilities by input path](reference/capabilities.md): each tool with and without USB debugging, per Android version
+- [Server internals](reference/server-internals.md): how the server implements each area
+- [Device notes: Xiaomi MiTV](reference/device-notes.md): measurements, quirks, values to restore
+
+## Architecture (explanation)
+
+- [Overview](architecture/overview.md)
+- [Decisions](architecture/decisions.md): A1-A25, the agreed architecture
+- [Input paths](architecture/input-paths.md): ADB vs accessibility, and the rejected TV remote route
+- [Remote relay](architecture/remote-relay.md): relay design
+- [Archive: architecture draft v0.1](architecture/archive/architecture-draft.md): superseded background
+
+## Reports
+
+- [App perception audit](reports/app-perception-audit.md): what real TV apps expose (2026-12-06)
+- [Live suite results](reports/live-suite-results.md): dated runs

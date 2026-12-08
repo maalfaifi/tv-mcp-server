@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the live task suite (docs/live-task-suite.md) through Claude Code and the server's MCP tools.
+# Run the live task suite (docs/guides/live-task-suite.md) through Claude Code and the server's MCP tools.
 # Usage: scripts/live-suite.sh [T1 T2 ...]   (default: all). Needs the `tv` MCP server registered.
 set -u
 cd "$(dirname "$0")/.."

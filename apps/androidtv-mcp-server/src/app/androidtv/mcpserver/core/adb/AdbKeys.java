@@ -64,6 +64,42 @@ public final class AdbKeys {
         return Base64.getEncoder().encodeToString(encodePublicKey(key)) + " " + name;
     }
 
+    /**
+     * The fingerprint the TV's "Allow USB debugging?" prompt shows for this key: as AOSP's
+     * {@code UsbDebuggingManager.getFingerprints} (Android 10; {@code AdbDebuggingManager} later) computes it,
+     * MD5 of the base64-decoded first field of the adbkey.pub line, as 16 colon-separated uppercase hex pairs.
+     */
+    public static String fingerprint(RSAPublicKey key) {
+        return fingerprintOf(encodePublicKey(key));
+    }
+
+    /** {@link #fingerprint} of an adbkey.pub line ("base64 name"); null when its first field is not base64. */
+    public static String fingerprintOfLine(String line) {
+        if (line == null) return null;
+        String[] parts = line.trim().split("\\s+");
+        try {
+            return fingerprintOf(Base64.getMimeDecoder().decode(parts[0]));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static String fingerprintOf(byte[] encodedKey) {
+        byte[] d;
+        try {
+            d = java.security.MessageDigest.getInstance("MD5").digest(encodedKey);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("MD5 is missing", e);
+        }
+        String hex = "0123456789ABCDEF";
+        StringBuilder sb = new StringBuilder(47);
+        for (int i = 0; i < d.length; i++) {
+            if (i > 0) sb.append(':');
+            sb.append(hex.charAt((d[i] >> 4) & 0xf)).append(hex.charAt(d[i] & 0xf));
+        }
+        return sb.toString();
+    }
+
     /** AUTH RSAPUBLICKEY payload: the adbkey.pub line, NUL-terminated. */
     public static byte[] publicKeyPayload(RSAPublicKey key, String name) {
         return AdbMessage.cstring(publicKeyLine(key, name));

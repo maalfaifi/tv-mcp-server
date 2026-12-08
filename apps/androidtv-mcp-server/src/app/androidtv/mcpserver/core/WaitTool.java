@@ -37,9 +37,9 @@ public final class WaitTool implements Tool {
             return f.result;
         }
         boolean media = condition.equals("playing") || condition.equals("paused");
-        if (media && (tv.playback == null || !tv.playback.available())) {
+        if (media && !tv.paths.media().readable()) {
             return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "Playback state is read over the server's local ADB "
-                    + "link, which is not connected (call tv_info). Use tv_wait_for settled or app, or a screenshot.");
+                    + "link, which is not in use (call tv_info). Use tv_wait_for settled or app, or a screenshot.");
         }
         long maxAge = media ? 0 : TvState.PLAYBACK_TTL_MS;
         Snapshot before;

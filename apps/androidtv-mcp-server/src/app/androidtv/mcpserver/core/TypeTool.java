@@ -12,7 +12,8 @@ import java.util.Map;
  * value plus the text). Kept when the field's value changed (to what was asked, or to the app's own reformatting
  * of it).</li>
  * <li>{@code ime}: the server IME commits the text into the field (replace selects everything first), for
- * fields that refuse set_text. It is the active input method only for this call ({@link ImeSwitch}).</li>
+ * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}: local ADB
+ * only, {@link Backends}).</li>
  * </ol>
  * There is no {@code input text} rung: the contract's {@code field.method} has no value for it, and it cannot
  * type Unicode anyway. Password and PIN fields are refused before anything happens (policy-blocked). submit is
@@ -31,12 +32,9 @@ public final class TypeTool implements Tool {
     public static volatile String debugSkip = "";
 
     private final TvState tv;
-    /** Over the local ADB link; null in builds without an IME or a link. */
-    private final ImeSwitch ime;
 
-    public TypeTool(TvState tv, ImeSwitch ime) {
+    public TypeTool(TvState tv) {
         this.tv = tv;
-        this.ime = ime;
     }
 
     /** Which rung the ladder takes first for a field, given what it advertises (pure; tested). */
@@ -80,6 +78,8 @@ public final class TypeTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
+        Keyboard kb = tv.paths.keyboard();
+        Keys keys = tv.paths.keys();
         final Snapshot.Item[] field = new Snapshot.Item[1];
         final String[] method = {null};
         final String[] typed = {""};
@@ -109,14 +109,9 @@ public final class TypeTool implements Tool {
                 return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] is disabled.");
             }
             field[0] = t;
-            List<String> rungs = ladder(t, ime != null);
-            if (rungs.isEmpty()) {
-                return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "Text field [" + t.ref + "] does not accept "
-                        + "text from accessibility, and this server build has no keyboard to type with. Use the "
-                        + "on-screen keyboard with tv_key, or a deep link.");
-            }
-            if (rungs.equals(Arrays.asList("ime")) && !tv.adb.status().connected()) {
-                return TvState.localAdbMissing(tv.adbStatus()); // the keyboard is switched over the local link
+            if (ladder(t, kb.available()).isEmpty()) {
+                return tv.paths.needsAdb("Typing into [" + t.ref + "]", "it does not accept text from accessibility, "
+                        + "and the server keyboard is switched over the local ADB link", false);
             }
             if (!submit) return null;
             String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
@@ -133,7 +128,7 @@ public final class TypeTool implements Tool {
         return tv.action(run0, check, run -> {
             Snapshot.Item t = field[0];
             String want = expected(t, text, append);
-            boolean imeAvailable = ime != null && tv.adb != null && tv.adb.status().connected();
+            boolean imeAvailable = kb.available();
             boolean sent = false;
             for (String rung : ladder(t, imeAvailable)) {
                 if (rung.equals("set_text") && imeAvailable && debugSkip.contains("set_text")) continue;
@@ -145,13 +140,13 @@ public final class TypeTool implements Tool {
                     if (now != null && (now.equals(want) || !now.equals(t.value))) {
                         method[0] = "set_text";
                         typed[0] = now;
-                        if (submit) submitAfterSetText(t, t.windowPackage != null ? t.windowPackage
+                        if (submit) submitAfterSetText(kb, keys, t, t.windowPackage != null ? t.windowPackage
                                 : run.before.packageName);
                         break;
                     }
                 } else {
                     String pkg = t.windowPackage != null ? t.windowPackage : run.before.packageName;
-                    String now = viaIme(t, pkg, text, append, submit);
+                    String now = viaIme(kb, t, pkg, text, append, submit);
                     method[0] = "ime";
                     typed[0] = now == null ? want : now;
                     sent = true;
@@ -200,35 +195,34 @@ public final class TypeTool implements Tool {
      * the launcher's (com.google.android.katniss) handle the editor action, while an injected ENTER can be taken
      * by the user's keyboard or close the overlay. Debug: type_skip "ime_submit" forces ENTER.
      */
-    private void submitAfterSetText(Snapshot.Item t, String pkg) throws Exception {
-        boolean imeAvailable = ime != null && tv.adb != null && tv.adb.status().connected();
-        if (imeAvailable && !debugSkip.contains("ime_submit")) {
+    private void submitAfterSetText(Keyboard kb, Keys keys, Snapshot.Item t, String pkg) throws Exception {
+        if (kb.available() && !debugSkip.contains("ime_submit")) {
             focusForSubmit(t);
-            if (submitViaIme(t, pkg)) return;
+            if (submitViaIme(kb, t, pkg)) return;
             // The keyboard never attached to the field, nothing was sent: fall back to ENTER.
         }
-        enter(t);
+        enter(keys, t);
     }
 
     /**
      * The editor action through the server IME (always switched back). False, with nothing sent, when the IME
      * did not attach to the target field.
      */
-    private boolean submitViaIme(Snapshot.Item t, String pkg) throws Exception {
+    private boolean submitViaIme(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
         boolean submitted;
         boolean restored;
         tv.device.imeArm(true);
         try {
             try {
-                submitted = imeSubmitSteps(t, pkg);
+                submitted = imeSubmitSteps(kb, t, pkg);
             } catch (TvState.Failure f) {
-                if (!ime.restore()) throw notRestored(f);
+                if (!kb.restore()) throw notRestored(f);
                 throw f;
             } catch (Exception | Error e) {
-                ime.restore();
+                kb.restore();
                 throw e;
             }
-            restored = ime.restore();
+            restored = kb.restore();
         } finally {
             tv.device.imeArm(false);
         }
@@ -240,10 +234,10 @@ public final class TypeTool implements Tool {
     }
 
     /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
-    private boolean imeSubmitSteps(Snapshot.Item t, String pkg) throws Exception {
+    private boolean imeSubmitSteps(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
         long since = tv.device.uptimeMs();
         try {
-            ime.activate();
+            kb.activate();
         } catch (IOException e) {
             return false;
         }
@@ -258,14 +252,13 @@ public final class TypeTool implements Tool {
     }
 
     /** ENTER on the field (focused first, and checked): submits single-line fields through their editor action. */
-    private void enter(Snapshot.Item t) throws Exception {
-        if (tv.keySender == null) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.PERMISSION_MISSING, "The text was typed, but submitting "
-                    + "needs the server's local ADB link, which is not connected. Call tv_info.", false, true), true);
-        }
+    private void enter(Keys keys, Snapshot.Item t) throws Exception {
         focusForSubmit(t);
         try {
-            tv.keySender.send(KEYCODE_ENTER, 1, false);
+            keys.send(KEYCODE_ENTER, 1, false);
+        } catch (Backends.Refusal e) {
+            throw new TvState.Failure(tv.paths.needsAdb("Submitting the typed text", "no ENTER key without it; use "
+                    + "the on-screen keyboard's search key, or select a suggestion", true), true);
         } catch (IOException e) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
                     + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
@@ -291,7 +284,8 @@ public final class TypeTool implements Tool {
      * The IME rung: switch to the server IME, attach it to the field, commit, (submit), and always switch back.
      * Returns the field's value read afterwards, or null if it could not be read.
      */
-    private String viaIme(Snapshot.Item t, String pkg, String text, boolean append, boolean submit) throws Exception {
+    private String viaIme(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
+            throws Exception {
         if (!t.focused && !tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
                     + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
@@ -302,15 +296,15 @@ public final class TypeTool implements Tool {
         tv.device.imeArm(true); // ours on purpose: the IME must not switch itself away now
         try {
             try {
-                now = imeSteps(t, pkg, text, append, submit);
+                now = imeSteps(kb, t, pkg, text, append, submit);
             } catch (TvState.Failure f) {
-                if (!ime.restore()) throw notRestored(f);
+                if (!kb.restore()) throw notRestored(f);
                 throw f;
             } catch (Exception | Error e) {
-                ime.restore(); // the user's keyboard comes back, whatever happened
+                kb.restore(); // the user's keyboard comes back, whatever happened
                 throw e;
             }
-            restored = ime.restore();
+            restored = kb.restore();
         } finally {
             tv.device.imeArm(false); // if ours is still the default, it switches itself away at the next field
         }
@@ -334,16 +328,13 @@ public final class TypeTool implements Tool {
     }
 
     /** Activate, attach, check the editor, commit, (submit): viaIme switches back afterwards. */
-    private String imeSteps(Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
+    private String imeSteps(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
             throws Exception {
         long since = tv.device.uptimeMs();
         try {
-            ime.activate();
-        } catch (LocalAdb.NotConnected e) {
-            throw new TvState.Failure(TvState.localAdbMissing(e.status));
+            kb.activate();
         } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The server could not switch to its "
-                    + "keyboard. Nothing was typed. Call tv_info, then retry.", false, false));
+            throw tv.paths.failure(e, "switching to the server keyboard", false);
         }
         if (!await(since)) {
             // A field that is focused but not yet an input target starts input when clicked.

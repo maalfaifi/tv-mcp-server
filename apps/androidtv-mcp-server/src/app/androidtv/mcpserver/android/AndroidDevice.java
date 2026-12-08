@@ -173,6 +173,7 @@ final class AndroidDevice implements Device {
         if (n == null) return false;
         try {
             return n.performAction(action == UiNode.ACT_CLICK ? AccessibilityNodeInfo.ACTION_CLICK
+                    : action == UiNode.ACT_SCROLL_FORWARD ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
                     : AccessibilityNodeInfo.ACTION_FOCUS);
         } finally {
             n.recycle();

@@ -38,18 +38,19 @@ public final class InfoTool implements Tool {
         // tv_info is where a session starts and where the model checks after permission-missing: connect lazily
         // here (rate-limited by the link; never re-asks while the TV's prompt is up).
         if (tv.adb != null) tv.adb.connectInBackground();
-        LocalAdb.Status adb = tv.adbStatus();
-        d.localAdb = adb.connected();
-        d.screenshot = tv.capture != null && adb.connected();
-        // Playback state and transport controls come from dumpsys / the shell helper over the local ADB link
-        // (the owner declined the notification-listener permission), so they work exactly when the link does.
-        d.mediaSession = tv.playback != null && adb.connected();
-        // The server enables its IME itself the first time it types (owner-approved) and makes it the active
-        // input method only while typing, so Unicode typing works whenever the link does.
-        d.ime = tv.ime != null && adb.connected();
+        // Capabilities say what calls can use now, as the resolver picks the path: screenshots, playback state and
+        // transport controls (dumpsys / the shell helper; the owner declined the notification-listener
+        // permission) and the server IME (enabled on first use, active only while typing) come with the ADB path.
+        Backends.Path path = tv.paths.resolve();
+        LocalAdb.Status adb = tv.paths.status();
+        d.localAdb = path.adb && adb.connected();
+        d.screenshot = path.screenshots.available();
+        d.mediaSession = path.media.readable();
+        Keyboard kb = path.keyboard;
+        d.ime = kb.available();
         // A crash mid-typing must not leave the user on the server keyboard; while tv_type runs it is ours on
         // purpose, so recover only when no action holds the gate.
-        if (d.ime) tv.whenIdle(tv.ime::recover);
+        if (d.ime) tv.whenIdle(kb::recover);
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
@@ -100,12 +101,12 @@ public final class InfoTool implements Tool {
                         "screenshot_max_side", SCREENSHOT_MAX_SIDE),
                 "epoch", epoch,
                 "app", app);
-        return ToolResult.ok(text(d, now, adb), structured);
+        return ToolResult.ok(text(d, now, adb, path), structured);
     }
 
     /** Server-authored only: the user-set device name (untrusted) is deliberately left out. */
     @SuppressWarnings("unchecked")
-    private String text(DeviceInfo d, Snapshot now, LocalAdb.Status adb) {
+    private String text(DeviceInfo d, Snapshot now, LocalAdb.Status adb, Backends.Path path) {
         StringBuilder sb = new StringBuilder();
         sb.append("Android TV MCP server ").append(d.serverVersion).append(", contract ").append(bundle.contractVersion)
                 .append(". ").append(d.manufacturer).append(' ').append(d.model).append(", Android ")
@@ -118,6 +119,7 @@ public final class InfoTool implements Tool {
                 .append(", screenshot ").append(yes(d.screenshot))
                 .append(", events no.\n");
         if (tv.adb != null) sb.append(adbLine(adb)).append('\n');
+        if (tv.keys) sb.append(tv.paths.describe(path)).append('\n');
         sb.append("Tools that work in this server build: ")
                 .append(String.join(", ", registry.implementedNames()))
                 .append(". Every other tool returns action-unsupported until the server on the TV is updated.\n");

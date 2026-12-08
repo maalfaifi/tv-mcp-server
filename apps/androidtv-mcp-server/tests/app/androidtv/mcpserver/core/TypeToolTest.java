@@ -118,6 +118,20 @@ public class TypeToolTest {
         T.eq("Appended 6 characters into [" + name + "] (ime)", map(sc(r).get("change")).get("action"));
     }
 
+    public void testTheAccessibilityPathTypesWithSetTextOnly() {
+        try {
+            Backends.override(Backends.ACCESSIBILITY);
+            tv.adb.ran.clear();
+            Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
+            T.eq("permission-missing", code(r));
+            T.eq("local_adb", map(map(sc(r).get("error")).get("details")).get("permission"));
+            T.eq("set_text", field(type("{\"text\":\"lofi\",\"ref\":" + ref("q") + "}")).get("method"));
+            T.eq(0, tv.adb.ran.size()); // the keyboard is never switched
+        } finally {
+            Backends.override(Backends.AUTO);
+        }
+    }
+
     public void testImeRefusedStillRestoresTheKeyboard() {
         tv.imeRefuses = true;
         Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
@@ -481,12 +495,12 @@ public class TypeToolTest {
         java.nio.file.Files.write(f.toPath(), FieldTv.LATIN.getBytes(StandardCharsets.UTF_8));
         tv.defaultIme = FieldTv.OURS;
         TvState state = new TvState(tv, tv.adb);
-        state.ime = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        ImeSwitch ime = new ImeSwitch(tv.adb, FieldTv.OURS, f);
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
-        ServerFactory.recoverImeAtStart(state, 5000); // never waits on the user
+        ServerFactory.recoverImeAtStart(state, ime, 5000); // never waits on the user
         T.eq(FieldTv.OURS, tv.defaultIme);
         tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "up");
-        ServerFactory.recoverImeAtStart(state, 5000);
+        ServerFactory.recoverImeAtStart(state, ime, 5000);
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq(false, f.exists());
         T.check(tv.adb.connectCalls >= 2, "connected the link itself");

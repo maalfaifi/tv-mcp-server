@@ -7,14 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
-
 /**
  * tv_focus and tv_select: resolve the ref against the fresh screen, then (select) the safety floor, then move
  * focus with the {@link Navigator}, then (select) press. Classification runs before any side effect, so a
  * flagged tv_select does not move focus before it asks (protocol/README.md section 9.2).
  *
- * <p>Pressing is CENTER through the key injector by default: Leanback and Compose views often ignore
+ * <p>Keys go through {@link Keys}, resolved once per call ({@link Backends}). Pressing is CENTER by default: Leanback and Compose views often ignore
  * ACTION_CLICK (decision recorded in apps/androidtv-mcp-server/README.md). {@link #CLICK_PACKAGES} lists apps where an
  * accessibility click works better (none so far); elements that cannot take focus are clicked.
  */
@@ -30,8 +28,8 @@ public final class FocusTools {
     static final String OPAQUE = "This app exposes no usable elements, so refs here are not meaningful targets. "
             + "Request a screenshot and use tv_key.";
 
-    /** The navigator's view of the real TV: snapshots, ACTION_FOCUS, keys through the injector. */
-    static Navigator.Tv nav(TvState tv) {
+    /** The navigator's view of the real TV: snapshots, ACTION_FOCUS, keys. */
+    static Navigator.Tv nav(TvState tv, Keys keys) {
         return new Navigator.Tv() {
             @Override
             public Snapshot look() throws TvState.Failure {
@@ -45,15 +43,15 @@ public final class FocusTools {
 
             @Override
             public boolean keys() {
-                return tv.keySender != null;
+                return keys.dpad();
             }
 
             @Override
-            public void press(List<String> keys) throws IOException {
-                for (int i = 0; i < keys.size(); ) {
+            public void press(List<String> names) throws IOException {
+                for (int i = 0; i < names.size(); ) {
                     int j = i;
-                    while (j < keys.size() && keys.get(j).equals(keys.get(i))) j++;
-                    tv.keySender.send(KeyTool.KEYCODES.get(keys.get(i)), j - i, false);
+                    while (j < names.size() && names.get(j).equals(names.get(i))) j++;
+                    keys.send(KeyTool.KEYCODES.get(names.get(i)), j - i, false);
                     i = j;
                 }
             }
@@ -111,25 +109,19 @@ public final class FocusTools {
     }
 
     /** Runs the navigator inside an action; failures become focus-failed (observed when keys were sent). */
-    static Navigator.Result navigate(TvState tv, TvState.Run run, Snapshot.Item target) throws Exception {
+    static Navigator.Result navigate(TvState tv, Keys keys, TvState.Run run, Snapshot.Item target) throws Exception {
         Navigator.Result r;
         try {
-            r = new Navigator(nav(tv)).focus(run.before, target);
-        } catch (LocalAdb.NotConnected e) {
-            throw new TvState.Failure(TvState.localAdbMissing(e.status));
-        } catch (AdbException e) {
-            throw new TvState.Failure(ToolResult.error(e.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL,
-                    "Sending arrow keys failed" + (e.started ? " midway; focus may have moved." : ".")
-                            + " Call tv_snapshot before anything else.", false, e.started), e.started);
+            r = new Navigator(nav(tv, keys)).focus(run.before, target);
         } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The local ADB link failed while moving "
-                    + "focus; focus may have moved. Call tv_snapshot before anything else.", false, true), true);
+            throw tv.paths.failure(e, "moving focus with arrow keys", false);
         }
         tv.lastNavigation = r;
         if (r.ok) return r;
         if ("no-keys".equals(r.failure)) {
-            // The app ignored accessibility focus and there are no keys: what the user can fix is local ADB.
-            throw new TvState.Failure(TvState.localAdbMissing(tv.adbStatus()));
+            // The app ignored accessibility focus and there are no D-pad keys: what the user can fix is local ADB.
+            throw new TvState.Failure(tv.paths.needsAdb("Moving focus to [" + target.ref + "]", "the app ignored "
+                    + "accessibility focus, and arrow keys need it", false));
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
         ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, r.message, false, r.committed);
@@ -166,6 +158,7 @@ public final class FocusTools {
                 return f.result;
             }
             final Snapshot.Item[] target = new Snapshot.Item[1];
+            Keys keys = tv.paths.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
                 if (opaque(run.before)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
                 try {
@@ -180,7 +173,7 @@ public final class FocusTools {
                 }
                 return null;
             }, run -> {
-                Navigator.Result r = navigate(tv, run, target[0]);
+                Navigator.Result r = navigate(tv, keys, run, target[0]);
                 run.action = describe(r, ref);
                 return true;
             }, new TvState.Settle(0, 0, null), screenshot, null, null);
@@ -245,23 +238,26 @@ public final class FocusTools {
                 return tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", s, t, confirmed,
                         "Select [" + t.ref + "]", retry, tv.device.uptimeMs());
             };
+            Keys keys = tv.paths.keys();
             return tv.action(new TvState.Run(ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER"), check, run -> {
                 Snapshot.Item t = target[0];
                 String focusPart = null;
                 boolean click;
                 if (t != null && ref != 0) {
                     boolean canFocus = t.focusable || t.has(UiNode.ACT_FOCUS);
-                    click = CLICK_PACKAGES.contains(t.windowPackage) || !canFocus || tv.keySender == null;
+                    click = CLICK_PACKAGES.contains(t.windowPackage) || !canFocus || !keys.dpad();
                     if (canFocus && !click) {
-                        Navigator.Result r = navigate(tv, run, t);
+                        Navigator.Result r = navigate(tv, keys, run, t);
                         focusPart = describe(r, ref);
                     }
                 } else {
-                    click = t != null && tv.keySender == null;
+                    click = t != null && !keys.dpad();
                 }
                 if (click) {
                     if (t == null || !(t.clickable || t.has(UiNode.ACT_CLICK))) {
-                        throw new TvState.Failure(TvState.localAdbMissing(tv.adbStatus()));
+                        throw new TvState.Failure(tv.paths.needsAdb("Pressing " + (t == null ? "CENTER" : "[" + t.ref
+                                + "]"), "it takes no accessibility click, and CENTER needs it", focusPart != null),
+                                focusPart != null);
                     }
                     via[0] = "click";
                     if (!tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK)) {
@@ -273,12 +269,12 @@ public final class FocusTools {
                     return true;
                 }
                 if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart);
-                pressCenter(tv, run, focusPart != null);
+                pressCenter(tv, keys, focusPart != null);
                 run.action = focusPart == null ? (t == null ? "Pressed CENTER" : "Pressed CENTER on [" + t.ref + "]")
                         : focusPart + ", then pressed CENTER";
                 Snapshot.Item open = t == null ? null : launcherMenuOpen(tv, t);
                 if (open != null) {
-                    pressCenter(tv, run, true);
+                    pressCenter(tv, keys, true);
                     run.action += ", then CENTER on the card menu's first item [" + open.ref + "] (launcher quirk)";
                 }
                 return true;
@@ -335,20 +331,12 @@ public final class FocusTools {
         return null;
     }
 
-    /** CENTER through the injector, mapping link failures like tv_key. */
-    static void pressCenter(TvState tv, TvState.Run run, boolean moved) throws Exception {
+    /** CENTER, mapping path failures like tv_key; moved: focus was moved before. */
+    static void pressCenter(TvState tv, Keys keys, boolean moved) throws TvState.Failure {
         try {
-            tv.keySender.send(KeyTool.KEYCODES.get("CENTER"), 1, false);
-        } catch (LocalAdb.NotConnected e) {
-            throw new TvState.Failure(TvState.localAdbMissing(e.status), moved);
-        } catch (AdbException e) {
-            throw new TvState.Failure(ToolResult.error(e.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL,
-                    e.started ? "Sending CENTER failed midway; it may have been pressed. Call tv_snapshot before "
-                            + "anything else." : "CENTER could not be sent. Nothing was pressed. Call tv_info to check "
-                            + "local_adb.", false, e.started || moved), e.started || moved);
+            keys.send(KeyTool.KEYCODES.get("CENTER"), 1, false);
         } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The local ADB link failed while sending "
-                    + "CENTER; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
+            throw tv.paths.failure(e, "CENTER", moved);
         }
     }
 }

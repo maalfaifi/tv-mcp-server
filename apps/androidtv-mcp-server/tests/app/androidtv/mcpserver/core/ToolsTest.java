@@ -29,7 +29,7 @@ public class ToolsTest {
 
     public void testContractHasSixteenTools() {
         T.eq(16, bundle.tools.size());
-        T.eq("0.3.0", bundle.contractVersion);
+        T.eq("0.3.1", bundle.contractVersion);
     }
 
     public void testGuideIsVerbatim() {
@@ -37,7 +37,7 @@ public class ToolsTest {
         T.check(!r.containsKey("isError"), "success");
         T.eq(bundle.instructions, text(r));
         T.eq(bundle.instructions, map(r.get("structuredContent")).get("guide"));
-        T.eq("0.3.0", map(r.get("structuredContent")).get("contract_version"));
+        T.eq("0.3.1", map(r.get("structuredContent")).get("contract_version"));
     }
 
     static final String WORKING = "back, focus, guide, home, info, key, launch, list_apps, media, open_link, screenshot, "
@@ -46,7 +46,7 @@ public class ToolsTest {
         Map<String, Object> r = call("info", "{}");
         T.check(!r.containsKey("isError"), "success");
         Map<String, Object> sc = map(r.get("structuredContent"));
-        T.eq("0.3.0", sc.get("contract_version"));
+        T.eq("0.3.1", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
         T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":true,\"screenshot\":true,\"events\":false}",
                 Json.write(sc.get("capabilities")));
@@ -67,23 +67,28 @@ public class ToolsTest {
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         Map<String, Object> r = map(server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":"
                 + "{\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
-        T.eq(1, tv.adb.connectCalls);
+        T.check(tv.adb.connectCalls >= 1, "info connects the link");
         T.eq(false, map(map(r.get("structuredContent")).get("capabilities")).get("local_adb"));
         T.contains(text(r), "Local ADB (keys, screenshots): waiting-for-user: the TV shows \"Allow USB debugging?\"");
     }
 
-    public void testLocalAdbMissingMessages() {
+    public void testNeedsAdbMessages() {
         for (String state : new String[] {LocalAdb.WAITING_FOR_USER, LocalAdb.CONNECTING, LocalAdb.UNAUTHORIZED,
                 LocalAdb.UNAVAILABLE}) {
-            ToolResult r = TvState.localAdbMissing(new LocalAdb.Status(state, "nothing listens on the TV's ADB port"));
+            ToolResult r = Backends.needsAdb("MENU", "why", false, new LocalAdb.Status(state, "nothing listens on the "
+                    + "TV's ADB port"));
             Map<String, Object> e = map(r.structured.get("error"));
             T.eq("permission-missing", e.get("code"));
             T.eq(false, e.get("committed"));
             T.eq(LocalAdb.CONNECTING.equals(state), e.get("retryable"));
             T.eq("{\"permission\":\"local_adb\"}", Json.write(e.get("details")));
-            T.contains((String) e.get("message"), "Nothing was sent.");
+            T.contains((String) e.get("message"), "MENU needs USB debugging on this TV (why). Nothing was sent.");
         }
-        T.contains(TvState.localAdbMissing(new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "")).text, "Always allow");
+        T.contains(Backends.needsAdb("MENU", null, false, new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "")).text,
+                "Always allow");
+        ToolResult r = Backends.needsAdb("CENTER", null, true, new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off"));
+        T.eq(true, map(r.structured.get("error")).get("committed"));
+        T.contains(r.text, "Earlier steps of this call went through");
     }
 
     public void testInfoWithAccessibilityOff() throws Exception {

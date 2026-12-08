@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.3.0
+# tv-mcp-server tool contract (`tv_*`), contract 0.3.1
 
 The language-neutral contract between the **Android TV MCP server** (Java, on the TV) and any **MCP client**
 (Claude Code in milestone 1; later a host in Python, then Swift in the iOS app). A server and a client written only from
@@ -19,8 +19,8 @@ this directory must interoperate.
 clients prefix each tool with the registered server name, so a server registered as `tv` shows `tv_snapshot`.
 This README, `guide.md` and the tool descriptions write the `tv_` spelling, because that is what the model calls.
 
-Background: [`docs/architecture-decisions.md`](../docs/architecture-decisions.md) (A5, A6, A9 decide the
-shape) and [`docs/architecture-draft.md`](../docs/architecture-draft.md) sections 4-6. Where this file and the
+Background: [`docs/architecture/decisions.md`](../docs/architecture/decisions.md) (A5, A6, A9 decide the
+shape) and [`docs/architecture/archive/architecture-draft.md`](../docs/architecture/archive/architecture-draft.md) sections 4-6. Where this file and the
 draft differ, this file wins for the wire contract.
 
 ## 1. Roles
@@ -38,29 +38,35 @@ draft differ, this file wins for the wire contract.
 - **Not in this contract:** `ask_user`, `say`, `finish` (Claude Code provides those behaviours; a later host
   would implement them itself) and app plugins' shortcut tools (host code composed from `tv_*` calls).
 
-### 1.1 Requirement: the TV's own adbd on port 5555
+### 1.1 Two input paths: local ADB (optional) and accessibility (default)
 
-By design (decision A6) the server reaches the TV's `adbd` at `127.0.0.1:5555` with its own RSA key, so the TV
-needs network debugging on, and the owner must accept the server's key once on the TV ("Allow USB debugging?",
-with "Always allow" ticked). This is deliberate: without root or a system signature, an app has no other way to
-inject keys, capture the screen or read other apps' media sessions. `tv_info.capabilities.local_adb` says
-whether the link is up; `screenshot`, `media_session` and `ime` are true only when it is.
+The server has two paths for every capability that can use the TV's `adbd`, and picks one per call:
 
-Without the link (debugging off, prompt not yet accepted, or denied) the server still serves everything its
-AccessibilityService can do, and degrades as follows:
+- **ADB path** when its link to the TV's own `adbd` at `127.0.0.1:5555` is connected (decision A6). That needs
+  network debugging on, and the owner accepting the server's key once on the TV ("Allow USB debugging?", with
+  "Always allow" ticked). It gives every key, screenshots, playback state and transport controls, and the server IME.
+- **Accessibility path** otherwise, the default: what the server's AccessibilityService and Android's public APIs
+  can do, with no Developer options.
 
-| Tool / feature | Without the local ADB link |
+`tv_info.capabilities.local_adb` is true when calls take the ADB path; `screenshot`, `media_session` and `ime` are
+true only then. On the accessibility path:
+
+| Tool / feature | On the accessibility path (no local ADB link) |
 |---|---|
-| `tv_info`, `tv_guide`, `tv_snapshot`, `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home` | Work (`tv_back`/`tv_home` are accessibility global actions in every case) |
-| `tv_key`, `tv_screenshot`, `tv_media`, `tv_volume` | `permission-missing` with `details.permission: "local_adb"`; the message says what the user must do (accept the prompt, turn on network debugging) |
-| `tv_focus`, `tv_select` | Work where accessibility focus or click is enough (launcher, Settings); where keys are needed: `permission-missing` (`local_adb`) |
-| `tv_type` | `set_text` fields work; fields that need the server IME: `permission-missing` (`local_adb`) |
+| `tv_info`, `tv_guide`, `tv_snapshot`, `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home` | Work (`tv_back`/`tv_home` are accessibility global actions on both paths) |
+| `tv_key` `UP` `DOWN` `LEFT` `RIGHT` `CENTER` | Android 13+: accessibility D-pad global actions, in every app. Older: arrows move input focus to the nearest focusable element in that direction and `CENTER` clicks the focused element; on opaque or tree-less screens (YouTube, Prime Video), or with no target: `permission-missing` (`local_adb`) |
+| `tv_key` media keys, `VOLUME_UP` `VOLUME_DOWN` `MUTE`; `tv_media` play/pause/stop/next/previous/fast-forward/rewind; `tv_volume` | Work through Android's audio service (`AudioManager`); a fixed-volume output (HDMI ARC) may not follow |
+| `tv_key` long presses, `MENU`, `CHANNEL_*`, `SEARCH`, `CAPTIONS`, `INFO`, `GUIDE`, `SETTINGS`, `DEL`; `tv_media` seeking; `tv_screenshot` | `permission-missing` with `details.permission: "local_adb"`; the message says what the user must do (turn on network debugging, accept the prompt) |
+| `tv_focus`, `tv_select` | Work: accessibility focus and click, or the D-pad path above |
+| `tv_type` | `set_text` fields work; fields that need the server IME, and `submit` (it needs `ENTER` or the IME's editor action): `permission-missing` (`local_adb`) |
 | `tv_wait_for` | `playing` / `paused`: `action-unsupported`; the other conditions work |
 | `screenshot: true` on `tv_snapshot` and actions | Not an error: `capture.status` is `unavailable` and no image is attached |
 | `snapshot.playback` | Always `null` |
-| Settling on opaque or tree-less screens (YouTube, Prime Video) | No still-screen check (it needs captures): settles on accessibility events only, so a result can come back while the app is still loading |
+| Settling on opaque or tree-less screens | No still-screen check (it needs captures): settles on accessibility events only, so a result can come back while the app is still loading |
 
-The server reconnects by itself in the background; `tv_info` also triggers a retry.
+A call takes one path from start to end. The server reconnects the link by itself in the background (`tv_info`
+also triggers a retry); when the link drops mid-call the call fails with `permission-missing` rather than switching
+paths. Key by key and per Android version: [capabilities](../docs/reference/capabilities.md).
 
 ## 2. Versioning
 
@@ -76,6 +82,8 @@ The server reconnects by itself in the background; `tv_info` also triggers a ret
   output against an older schema with `additionalProperties: false`. The schemas here describe exactly the
   version in `VERSION`; the server's own tests use them strictly.
 - Changes:
+  - **0.3.1** (patch, text only): section 1.1 describes the accessibility path, the default without the local ADB
+    link (D-pad, media keys and volume work there); `capabilities.local_adb` describes the path calls take.
   - **0.3.0** (minor, so breaking under 0.x): tool wire names lose the `tv_` prefix (`tv_snapshot` is `snapshot` on
     the wire). `tv_info`'s device fields for the server's package and version are `server_package` and
     `server_version`. `initialize` answers `serverInfo.name` `"androidtv-mcp-server"` and `serverInfo.title`
@@ -116,7 +124,7 @@ The server reconnects by itself in the background; `tv_info` also triggers a ret
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = the text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.0"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = the text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.1"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools in one page (no `nextCursor`), exactly the output of `bundle.py` |
@@ -143,7 +151,7 @@ The server registers `_tvmcp._tcp` (Android `NsdManager`). Instance name = the T
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.3.0` | Contract version |
+| `cv` | `0.3.1` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID created at server install; stable across IP changes. Hosts key tokens by it |
@@ -560,9 +568,9 @@ and only if `change.epoch_changed`. Cross-field rules the schemas cannot express
 
 `Key` enum: `UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD
 REWIND VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL`. `DEL` deletes
-one character in a focused text field. No `POWER`/`SLEEP` (section 9.1). Keys are injected through the server's
-local ADB link; without it (`capabilities.local_adb` false) `tv_key` fails with `permission-missing` (section
-1.1). `tv_back`/`tv_home` never need it: they are accessibility global actions.
+one character in a focused text field. No `POWER`/`SLEEP` (section 9.1). Keys go through the server's local ADB
+link when it is up, else through the accessibility path, which covers only some keys (section 1.1).
+`tv_back`/`tv_home` never need the link: they are accessibility global actions.
 
 Annotations: read tools `readOnlyHint: true`; `tv_select`, `tv_key`, `tv_type` `destructiveHint: true` (they
 can confirm dialogs or submit forms); `tv_focus`, `tv_launch`, `tv_home` `idempotentHint: true`; all

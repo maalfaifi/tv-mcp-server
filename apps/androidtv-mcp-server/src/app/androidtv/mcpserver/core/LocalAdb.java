@@ -60,6 +60,14 @@ public interface LocalAdb {
     void connectInBackground();
 
     /**
+     * Like {@link #connectInBackground} but skips a refusal or failure back-off: only for an explicit request by
+     * the user on the TV ("Allow full access"), never for a tool call.
+     */
+    default void retryNow() {
+        connectInBackground();
+    }
+
+    /**
      * Runs a device service ("shell:cmd" or "exec:cmd") and returns its output. Connects first if needed,
      * waiting briefly. Throws {@link NotConnected} if the link is not up (nothing sent), or an
      * {@link app.androidtv.mcpserver.core.adb.AdbException} saying whether the command may have started.

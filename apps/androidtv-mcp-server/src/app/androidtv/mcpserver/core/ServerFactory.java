@@ -8,7 +8,7 @@ public final class ServerFactory {
 
     /** What the platform adds beyond the accessibility-backed {@link Device}; every field may be null. */
     public static final class Local {
-        /** The server's local ADB link: tv_key, screenshots. */
+        /** The server's local ADB link: the ADB path ({@link Backends}). */
         public LocalAdb adb;
         /** Image encoder for screenshots (needs adb). */
         public ScreenCapture.Codec codec;
@@ -18,6 +18,8 @@ public final class ServerFactory {
         public java.util.function.LongSupplier elapsedRealtime;
         /** Private-storage file for the user's input method while the server IME is active (needs adb). */
         public java.io.File imeState;
+        /** The accessibility path's keys, media keys and volume (accessibility, AudioManager). */
+        public InputBackend input;
         /** Timing logs (still-screen settles); never screen content. */
         public Log log = Log.NONE;
     }
@@ -30,13 +32,13 @@ public final class ServerFactory {
      * ADB link (silently: its key was authorized, typing used it) and switch the user's keyboard back as soon as
      * it is up and no action runs. Never waits on the user: stops if the TV asks to allow the key.
      */
-    static void recoverImeAtStart(TvState tv, long maxWaitMs) throws InterruptedException {
-        if (tv.ime == null || tv.adb == null || !tv.ime.interrupted()) return;
+    static void recoverImeAtStart(TvState tv, ImeSwitch ime, long maxWaitMs) throws InterruptedException {
+        if (ime == null || tv.adb == null || !ime.interrupted()) return;
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(maxWaitMs);
         while (System.nanoTime() - deadline < 0) {
             tv.adb.connectInBackground();
             LocalAdb.Status st = tv.adb.status();
-            if (st.connected() && tv.whenIdle(tv.ime::recover)) return;
+            if (st.connected() && tv.whenIdle(ime::recover)) return;
             if (LocalAdb.WAITING_FOR_USER.equals(st.state) || LocalAdb.UNAUTHORIZED.equals(st.state)) return;
             Thread.sleep(1000);
         }
@@ -47,9 +49,9 @@ public final class ServerFactory {
     }
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, Local local) {
-        LocalAdb adb = local.adb;
-        TvState tv = new TvState(device, adb,
-                adb != null && local.codec != null ? new ScreenCapture(adb, local.codec) : null);
+        String imeId = device.imeId();
+        ImeSwitch ime = local.adb != null && imeId != null ? new ImeSwitch(local.adb, imeId, local.imeState) : null;
+        TvState tv = new TvState(device, local, ime);
         tv.log = local.log;
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("guide", new GuideTool(bundle));
@@ -63,27 +65,17 @@ public final class ServerFactory {
         registry.implement("wait_for", new WaitTool(tv));
         registry.implement("focus", new FocusTools.Focus(tv));
         registry.implement("select", new FocusTools.Select(tv));
-        if (adb != null) {
-            tv.playback = new PlaybackSource(adb, local.elapsedRealtime != null ? local.elapsedRealtime
-                    : device::uptimeMs, device::uptimeMs, device);
+        if (local.adb != null || local.input != null) {
             tv.keys = true;
-            KeyTool.Sender input = new KeyTool.InputCommand(adb);
-            KeyServerClient helper = local.keyServerApk == null ? null
-                    : new KeyServerClient(adb, local.keyServerApk, input);
-            KeyTool.Sender keys = helper == null ? input : helper;
-            tv.keySender = keys;
-            tv.helper = helper;
-            registry.implement("key", new KeyTool(tv, keys));
+            registry.implement("key", new KeyTool(tv));
             registry.implement("media", new MediaTool(tv));
             registry.implement("volume", new VolumeTool(tv));
         }
-        if (tv.capture != null) registry.implement("screenshot", new ScreenshotTool(tv));
-        String imeId = device.imeId();
-        tv.ime = adb != null && imeId != null ? new ImeSwitch(adb, imeId, local.imeState) : null;
-        if (tv.ime != null && tv.ime.interrupted()) {
+        if (tv.paths.hasScreenshots()) registry.implement("screenshot", new ScreenshotTool(tv));
+        if (ime != null && ime.interrupted()) {
             Thread t = new Thread(() -> {
                 try {
-                    recoverImeAtStart(tv, IME_RECOVERY_WAIT_MS);
+                    recoverImeAtStart(tv, ime, IME_RECOVERY_WAIT_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -91,7 +83,7 @@ public final class ServerFactory {
             t.setDaemon(true);
             t.start();
         }
-        registry.implement("type", new TypeTool(tv, tv.ime));
+        registry.implement("type", new TypeTool(tv));
         return registry;
     }
 

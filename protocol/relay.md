@@ -1,7 +1,7 @@
 # Relay wire contract (A25), relay version 1
 
 The contract between the TV server (`apps/androidtv-mcp-server`) and the relay (`apps/relay`). Design and
-reasons: [docs/remote-relay.md](../docs/remote-relay.md). `<relay>` is the relay's base URL
+reasons: [docs/architecture/remote-relay.md](../docs/architecture/remote-relay.md). `<relay>` is the relay's base URL
 (`https://…`), configured on the TV.
 
 All bodies are JSON, UTF-8. Errors from HTTP endpoints: `{"error": "<code>", "error_description": "…"}`.

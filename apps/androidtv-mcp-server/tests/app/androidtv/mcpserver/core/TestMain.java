@@ -35,6 +35,7 @@ public final class TestMain {
             PlaybackTest.class,
             MediaToolTest.class,
             VolumeToolTest.class,
+            BackendsTest.class,
             TypeToolTest.class,
             HandoffTest.class,
             ScreenStillTest.class,
@@ -46,6 +47,7 @@ public final class TestMain {
             RelayStoreTest.class,
             RelayLinkTest.class,
             QrCodeTest.class,
+            FullAccessTest.class,
     };
 
     public static void main(String[] args) throws Exception {

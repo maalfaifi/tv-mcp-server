@@ -97,6 +97,11 @@ public final class McpServerService extends Service {
         return relayStore(context).url(new String(readAsset(context, RELAY_URL_ASSET), StandardCharsets.UTF_8));
     }
 
+    /** The local ADB link, or null when the server is not running. For "Allow full access" only. */
+    static LocalAdbLink localAdb() {
+        return localAdb;
+    }
+
     /** The local ADB link's state for the status screen, or null when the server is not running. */
     static LocalAdb.Status localAdbStatus() {
         LocalAdbLink l = localAdb;
@@ -162,6 +167,7 @@ public final class McpServerService extends Service {
             local.keyServerApk = getPackageCodePath();
             local.elapsedRealtime = android.os.SystemClock::elapsedRealtime;
             local.imeState = new java.io.File(getFilesDir(), "ime_previous");
+            local.input = new AccessibilityInput(this);
             McpServer mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
