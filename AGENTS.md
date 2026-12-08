@@ -1,7 +1,5 @@
 # tv-mcp-server: context for coding agents
 
-# Agents Guidelines
-
 ## Basic behavior
 
 In all intereactions and messages, including commits, be extremely concise and sacrifice grammar for the sake of concision.
@@ -9,12 +7,6 @@ In all intereactions and messages, including commits, be extremely concise and s
 ## Subagents
 
 Use sub agents for the coding tasks by default.
-
----
-
-This project was started in a chat with an AI assistant and moved here so it can run on the Mac,
-
-which can reach the TV on the local Wi-Fi.
 
 ## What this is
 An LLM agent that operates Android TV, in the style of Z.ai's Open-AutoGLM. Monorepo. A sideloaded Android TV MCP
@@ -83,7 +75,6 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).
 - Ask the user before changing system settings on the TV beyond enabling debugging.
 - Ask the user before installing, enabling any accessibility service or connecting the server to local ADB.
-- Never touch the user's `local.tvhelper` app.
 
 ## Working style
 - Small, verified commits: one coherent change per commit, `scripts/test.sh` green at every commit.
