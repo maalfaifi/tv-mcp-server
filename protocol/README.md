@@ -109,7 +109,8 @@ The server reconnects by itself in the background; `tv_info` also triggers a ret
   - No `Mcp-Session-Id`: v0.1 is stateless per request (refs and epochs are per TV, not per client). Clients MUST
     still echo the header if a future server sets one.
   - `MCP-Protocol-Version` request header: accepted values `2025-06-18`, `2025-03-26`; absent means `2025-03-26`;
-    anything else → HTTP 400.
+    anything else → HTTP 400. Servers MAY skip this check on `initialize`, which negotiates the version in its
+    body (the relay does: Gemini sends its own newest version, `2025-11-25`, in the header there).
   - Bodies over 1 MiB → HTTP 413. Unknown paths → HTTP 404.
 - **JSON-RPC methods the server MUST implement:**
 

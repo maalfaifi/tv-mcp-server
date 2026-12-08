@@ -174,8 +174,6 @@ async function forwardNotification(env: Env, userId: string, msg: Json): Promise
 
 export async function handleMcp(request: Request, env: Env, ctx: ExecutionContext, props: AuthProps): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
-  const pv = request.headers.get("MCP-Protocol-Version");
-  if (pv !== null && !PROTOCOL_VERSIONS.includes(pv)) return rpcError(null, -32600, `Unsupported MCP-Protocol-Version: ${pv.slice(0, 40)}`, 400);
   const length = Number(request.headers.get("Content-Length") ?? "0");
   if (length > MAX_BODY) return rpcError(null, -32600, "Body too large", 413);
   const text = await request.text();
@@ -188,6 +186,13 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return rpcError(null, -32700, "Batches and non-object messages are not supported", 400);
   const msg = parsed as Json;
+  // The header is checked after initialize only: initialize negotiates the version in its body, and some clients
+  // (Gemini) send their own newest version in the header there.
+  const pv = request.headers.get("MCP-Protocol-Version");
+  if (pv !== null && msg.method !== "initialize" && !PROTOCOL_VERSIONS.includes(pv)) {
+    console.warn("unsupported MCP-Protocol-Version", pv.slice(0, 40));
+    return rpcError(null, -32600, `Unsupported MCP-Protocol-Version: ${pv.slice(0, 40)}`, 400);
+  }
   const hasId = "id" in msg && msg.id !== undefined;
   if (!hasId || typeof msg.method !== "string") {
     // A notification or a response: nothing to answer.

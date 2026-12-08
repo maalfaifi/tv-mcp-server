@@ -158,7 +158,8 @@ Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, see docs/live-task-s
    `https://tvmcp-relay.mohda1415.workers.dev`; TV relay client in `core/relay/` (build with
    `TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev`). Installed 2026-12-07; TV paired as "Living Room";
    Claude iPhone custom connector (Sign in now + Claude's published identity/CIMD) works end to end (YouTube
-   deep link, wait_for, screenshot, key). First account exists; `ALLOW_SIGNUP` stays false.
+   deep link, wait_for, screenshot, key). Gemini web custom MCP (gemini.google.com devmode, DCR) works too
+   (2026-12-08; needed `initialize` to ignore its `MCP-Protocol-Version: 2025-11-25`). First account exists; `ALLOW_SIGNUP` stays false.
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).

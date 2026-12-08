@@ -72,6 +72,17 @@ describe("/mcp protocol", () => {
     expect(pv.status).toBe(400);
   });
 
+  it("initialize ignores an unknown MCP-Protocol-Version header (Gemini sends its newest)", async () => {
+    const { access_token } = await getAccessToken(await createUser());
+    const res = await fetchRelay("/mcp", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access_token}`, "Content-Type": "application/json", "MCP-Protocol-Version": "2025-11-25" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "g", version: "1" } } }),
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-06-18");
+  });
+
   it("tools/list = the bundled tools with an optional tv property, plus list_tvs", async () => {
     const { access_token } = await getAccessToken(await createUser());
     const { result } = await rpc(await mcp(access_token, "tools/list"));
