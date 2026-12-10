@@ -22,6 +22,17 @@ export function securityHeaders(h: Headers): Headers {
   return h;
 }
 
+export const MARK = `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="40" height="28" rx="8" fill="#FF7A45"/><circle cx="17" cy="22" r="3" fill="#0E0F13"/><circle cx="24" cy="22" r="3" fill="#0E0F13"/><circle cx="31" cy="22" r="3" fill="#0E0F13"/><rect x="18" y="38" width="12" height="3" rx="1.5" fill="#FF7A45"/></svg>`;
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(MARK.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
+
+/** 3-step progress: 1 sign in, 2 link TV, 3 add to AI. `at` = current step. */
+export function steps(at: 1 | 2 | 3): string {
+  const names = ["Sign in", "Link TV", "Add to AI"];
+  return `<ol class="steps" aria-label="Progress">${names
+    .map((n, i) => `<li class="${i + 1 < at ? "done" : i + 1 === at ? "now" : ""}"${i + 1 === at ? ' aria-current="step"' : ""}>${n}</li>`)
+    .join("")}</ol>`;
+}
+
 export function page(title: string, body: string, init: { status?: number; headers?: HeadersInit } = {}): Response {
   const headers = securityHeaders(new Headers(init.headers));
   headers.set("Content-Type", "text/html; charset=utf-8");
@@ -30,12 +41,14 @@ export function page(title: string, body: string, init: { status?: number; heade
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(title)} · telly</title>
+<link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <main>
+<header class="brand"><a href="/" aria-label="telly home">${MARK}<span>telly</span></a></header>
 ${body}
 <p id="status" role="status" aria-live="polite"></p>
 </main>
@@ -45,7 +58,7 @@ ${body}
 }
 
 export function messagePage(title: string, message: string, status = 200): Response {
-  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Your account</a></p>`, { status });
+  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to telly</a></p>`, { status });
 }
 
 /** Passkey sign-in, plus sign-up when allowed. The script reloads the page once signed in. */
@@ -66,27 +79,44 @@ ${signup}`;
 }
 
 export const STYLES = `
-:root { color-scheme: light dark; --fg: #1d1d1f; --bg: #f5f5f7; --card: #fff; --muted: #6e6e73; --accent: #0a66c2; --danger: #c62828; --border: #d2d2d7; }
-@media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --bg: #000; --card: #1c1c1e; --muted: #98989d; --accent: #4da3ff; --danger: #ff6b6b; --border: #38383a; } }
+:root { color-scheme: light dark; --fg: #0E0F13; --bg: #F4F1EC; --card: #fff; --muted: #5d5f66; --accent: #D9531E; --link: #B4441A;
+  --btn: #0E0F13; --btn-fg: #F4F1EC; --danger: #c62828; --ok: #1f7a3a; --border: #e2ddd4; --field: #F4F1EC; }
+@media (prefers-color-scheme: dark) { :root { --fg: #F4F1EC; --bg: #0E0F13; --card: #1A1C22; --muted: #a3a5ad; --accent: #FF7A45; --link: #FF7A45;
+  --btn: #FF7A45; --btn-fg: #0E0F13; --danger: #ff6b6b; --ok: #4cc26f; --border: #2b2e36; --field: #0E0F13; } }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--link); }
 main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
-h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; margin: 0 0 1rem; }
+header.brand { margin: 0 0 1.5rem; }
+header.brand a { display: inline-flex; align-items: center; gap: .5rem; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 1.5rem; letter-spacing: -.03em; }
+header.brand svg { width: 32px; height: 32px; }
+h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; margin: .5rem 0 1rem; }
+h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; margin: 0 0 .5rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin: 0 0 1rem; }
 label { display: block; font-size: .9rem; color: var(--muted); margin: .25rem 0; }
-input { width: 100%; font: inherit; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--fg); margin-bottom: .6rem; }
-button { font: inherit; padding: .65rem 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; min-height: 44px; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; }
+input { width: 100%; font: inherit; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--field); color: var(--fg); margin-bottom: .7rem; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input.code-input { font: 700 1.9rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase; padding: 1rem .5rem; }
+button { font: inherit; font-weight: 600; padding: .7rem 1.2rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; min-height: 44px; }
+button.primary { background: var(--btn); border-color: var(--btn); color: var(--btn-fg); width: 100%; min-height: 52px; }
+button:disabled { opacity: .6; cursor: default; }
 button.danger { color: var(--danger); }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .row > * { flex: 1 1 auto; }
 .muted { color: var(--muted); font-size: .9rem; }
-.code { font: 600 1.8rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .12em; text-align: center; margin: .5rem 0 1rem; }
-.pill { display: inline-block; font-size: .8rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--border); }
-.on { color: #2e7d32; border-color: #2e7d32; }
-.warn { border-color: var(--danger); }
-code.url { display: block; word-break: break-all; padding: .5rem; background: var(--bg); border-radius: 8px; margin: .25rem 0 .5rem; }
+.code { font: 700 1.9rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .2em; text-align: center; margin: .5rem 0 1rem; }
+.pill { display: inline-block; font-size: .85rem; padding: .15rem .65rem; border-radius: 999px; border: 1px solid var(--border); }
+.on { color: var(--ok); border-color: var(--ok); }
+.warn { color: var(--danger); border-color: var(--danger); }
+code.url { display: block; word-break: break-all; padding: .7rem .85rem; background: var(--field); border: 1px solid var(--accent); border-radius: 12px; margin: .25rem 0 .7rem; font-size: .95rem; }
+ol.steps { display: flex; gap: .4rem; list-style: none; padding: 0; margin: 0 0 1.25rem; font-size: .8rem; color: var(--muted); }
+ol.steps li { flex: 1; padding-top: .45rem; border-top: 4px solid var(--border); }
+ol.steps li.done { border-color: var(--accent); }
+ol.steps li.now { border-color: var(--accent); color: var(--fg); font-weight: 700; }
+ol.ai { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
+ol.ai li { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; }
+ol.ai strong { display: block; }
+.try { font-weight: 700; color: var(--accent); }
 ul.tvs { list-style: none; padding: 0; margin: 0; }
 ul.tvs li { border-top: 1px solid var(--border); padding: .75rem 0; }
 ul.tvs li:first-child { border-top: 0; }

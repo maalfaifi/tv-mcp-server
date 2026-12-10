@@ -46,7 +46,7 @@ prompt. Later reconnects with the same key are silent. Network debugging must st
 
 ## Allow full access
 
-A button on the server's screen, shown while the local ADB link is not connected. After a confirmation (Continue /
+**Unlock full control**, a button on the server's screen ("telly" home), shown while the local ADB link is not connected. After a confirmation (Continue /
 Cancel) the server sets up the link itself with its AccessibilityService: `core/FullAccessSetup` (step machine),
 `core/FullAccessLabels` (matching), `core/FullAccessDevice` (find/click/scroll/open, implemented by
 `android/AndroidFullAccessDevice`), run by `android/FullAccessRunner` on its own thread with a screen wake lock
@@ -101,7 +101,7 @@ ADB link.
 ## Token
 
 Created on first start: 32 bytes from `SecureRandom`, base64url without padding (43 chars), stored in private
-`files/auth_token` and reused after. **New token** (press twice within 5 s on the server's screen) replaces it; a
+`files/auth_token` and reused after. **New token** (More options on the server's screen, press twice within 5 s) replaces it; a
 running server restarts with the new token, and every client must register again. How to read it:
 [connect Claude Code](../getting-started/connect-claude-code-lan.md).
 
@@ -123,7 +123,9 @@ contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC
 - **Relay URL**: built in with `TVMCP_RELAY_URL=https://… apps/androidtv-mcp-server/build.sh`, or set on the TV in
   `files/relay/url` (wins). Only `https://` (`http://` only to localhost). No URL: the section is hidden and no
   connection is made.
-- **Pair**: on the server's screen, **Turn on remote control**. The TV calls `/tv/init` and shows the code
+- **Pair**: the server's screen starts pairing by itself on open (once, when never paired and nothing failed or
+  was undone); **New code** does it by hand (while pairing: a fresh code; once paired it reads Turn on/off remote
+  control). The TV calls `/tv/init` and shows the code
   (`XXXX-XXXX`), the address and a QR code of `verification_uri_complete`. It polls `/tv/token` (`slow_down` +5 s,
   an expired code starts over, a refusal turns remote control off).
 - **Stored** in private `files/relay/`: `credentials` (`tv_id`, name, account label, and the device secret wrapped
@@ -136,7 +138,7 @@ contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC
 - **Status** on the screen: Not paired / Pairing / Connecting / Connected as <name> / Offline: <reason> / Off. Also
   in logcat (`relay: …`, never the code or secret). `tv_info` does not show it: its `outputSchema` is strict
   (`additionalProperties: false`), so the contract is unchanged.
-- **Turn off** keeps the pairing; **Unpair** (press twice within 5 s) deletes it here and calls `/tv/unpair`.
+- **Turn off** keeps the pairing; **Unpair** (More options, press twice within 5 s) deletes it here and calls `/tv/unpair`.
 
 ## Known gaps
 

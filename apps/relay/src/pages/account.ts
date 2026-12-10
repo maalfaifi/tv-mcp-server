@@ -6,12 +6,13 @@ import { signupAllowed } from "../passkeys";
 import { destroySession, sameOrigin, sessionUser } from "../sessions";
 import type { LinkStatus } from "../tvlink";
 import { escapeHtml } from "../util";
-import { messagePage, page, signInBlock } from "./layout";
+import { messagePage, page, signInBlock, steps } from "./layout";
 
-async function tvRows(env: Env, user: User): Promise<string> {
-  const tvs = await listUserTvs(env.DB, user.id);
+type TvRow = Awaited<ReturnType<typeof listUserTvs>>[number];
+
+async function tvRows(env: Env, tvs: TvRow[]): Promise<string> {
   if (!tvs.length) {
-    return `<p class="muted">No TV yet. On the TV, open the TV MCP server app, turn on Remote control and scan the code.</p>`;
+    return `<p class="muted">No TV yet. On your TV, open the telly app, turn on Remote control and scan the code.</p>`;
   }
   const items = await Promise.all(
     tvs.map(async (t) => {
@@ -24,15 +25,15 @@ async function tvRows(env: Env, user: User): Promise<string> {
       const id = escapeHtml(t.tv_id);
       return `<li>
 <div class="row"><strong>${escapeHtml(t.name)}</strong> <span class="pill ${st.online ? "on" : ""}">${st.online ? "online" : "offline"}</span></div>
-<p class="muted">tv: <code>${escapeHtml(t.slug)}</code> · ${escapeHtml(st.hello?.model ?? t.model ?? "unknown model")} · contract ${escapeHtml(st.hello?.contract ?? t.contract ?? "?")}</p>
+<p class="muted">${escapeHtml(st.hello?.model ?? t.model ?? "Unknown model")} · id <code>${escapeHtml(t.slug)}</code></p>
 <form method="post" action="/tvs/rename" class="row">
 <input type="hidden" name="tv_id" value="${id}">
 <input name="name" value="${escapeHtml(t.name)}" maxlength="40" aria-label="TV name" required>
 <button type="submit">Rename</button>
 </form>
-<form method="post" action="/tvs/unpair" data-confirm="Unpair ${escapeHtml(t.name)}? Claude will no longer reach it.">
+<form method="post" action="/tvs/unpair" data-confirm="Unlink ${escapeHtml(t.name)}? Your AI apps will no longer reach it.">
 <input type="hidden" name="tv_id" value="${id}">
-<button type="submit" class="danger">Unpair</button>
+<button type="submit" class="danger">Unlink</button>
 </form>
 </li>`;
     }),
@@ -40,21 +41,36 @@ async function tvRows(env: Env, user: User): Promise<string> {
   return `<ul class="tvs">${items.join("")}</ul>`;
 }
 
+const AI_STEPS = `<ol class="ai">
+<li><strong>Claude</strong>Settings › Connectors › Add custom connector › paste URL.</li>
+<li><strong>ChatGPT</strong>Settings › Connectors › Developer mode › Create › paste URL.</li>
+<li><strong>Gemini</strong>Custom MCP › paste URL › sign in.</li>
+</ol>
+<p class="try">Then try: "Play lofi on YouTube."</p>`;
+
 export async function accountPage(request: Request, env: Env): Promise<Response> {
   const user = await sessionUser(env.DB, request);
   if (!user) {
-    return page("TV relay", `<h1>TV relay</h1>${signInBlock(await signupAllowed(env), "Control your Android TV from Claude, anywhere.")}`);
+    return page("Welcome", `${steps(1)}<h1>Control your TV from your AI</h1>${signInBlock(await signupAllowed(env), "Ask Claude, ChatGPT or Gemini to work your Android TV, from anywhere.")}`);
   }
-  const mcpUrl = `${new URL(request.url).origin}/mcp`;
-  return page(
-    "TV relay",
-    `<h1>Hi, ${escapeHtml(user.name)}</h1>
-<section class="card"><h2>Your TVs</h2>${await tvRows(env, user)}</section>
-<section class="card"><h2>Connect Claude</h2>
-<p class="muted">In Claude, add a custom connector with this URL, then tap Connect and approve.</p>
-<code class="url">${escapeHtml(mcpUrl)}</code>
-<button type="button" data-action="copy" data-copy="${escapeHtml(mcpUrl)}">Copy URL</button>
+  const url = `${new URL(request.url).origin}/mcp`;
+  const tvs = await listUserTvs(env.DB, user.id);
+  const linked = tvs.length
+    ? `<p><span class="pill on">● ${escapeHtml(tvs.length === 1 ? tvs[0]!.name : `${tvs.length} TVs`)} linked</span></p>`
+    : "";
+  const connect = `<section class="card"><h2>Your telly link</h2>
+<code class="url">${escapeHtml(url)}</code>
+<button type="button" class="primary" data-action="copy" data-copy="${escapeHtml(url)}">Copy</button>
 </section>
+${AI_STEPS}`;
+  const intro = tvs.length
+    ? `${steps(3)}${linked}<h1>Add telly to your AI</h1><p class="muted">Hi, ${escapeHtml(user.name)}. Paste this link into your AI app.</p>${connect}`
+    : `${steps(2)}<h1>Hi, ${escapeHtml(user.name)}</h1><p>Next: link your TV.</p>`;
+  return page(
+    tvs.length ? "Add telly to your AI" : "Your account",
+    `${intro}
+<section class="card"><h2>Your TVs</h2>${await tvRows(env, tvs)}</section>
+${tvs.length ? "" : `<details class="card"><summary>Add telly to your AI</summary>${connect}</details>`}
 <section class="card"><h2>Passkeys</h2>
 <p class="muted">Add a passkey on another device or password manager.</p>
 <button type="button" data-action="add-passkey">Add a passkey</button>

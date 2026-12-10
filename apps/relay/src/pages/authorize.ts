@@ -5,7 +5,7 @@ import type { AuthProps, Env } from "../env";
 import { signupAllowed } from "../passkeys";
 import { sameOrigin, sessionUser } from "../sessions";
 import { escapeHtml } from "../util";
-import { messagePage, page, securityHeaders, signInBlock } from "./layout";
+import { messagePage, page, securityHeaders, signInBlock, steps } from "./layout";
 
 export const GRANTED_SCOPES = ["tv"];
 
@@ -16,19 +16,19 @@ function consentBody(d: ConsentDescription, handle: string, userName: string): s
   const loopback = d.redirectIsLoopback
     ? `<p class="pill warn">This sends access to an app on a computer (${escapeHtml(d.redirectHost)}). Continue only if you just started connecting from it.</p>`
     : "";
-  return `<h1>Connect ${escapeHtml(d.clientName)}?</h1>
+  return `${steps(3)}<h1>Connect ${escapeHtml(d.clientName)}?</h1>
 <section class="card">
-<p><strong>${escapeHtml(d.clientName)}</strong> wants to control the TVs of ${escapeHtml(userName)}'s account: see the screen, press keys, open apps and type.</p>
+<p><strong>${escapeHtml(d.clientName)}</strong> wants to use the TVs of ${escapeHtml(userName)}'s account: see the screen, press buttons, open apps and type.</p>
 <p class="muted">${origin} Access goes to <strong>${escapeHtml(d.redirectHost)}</strong>.</p>
 ${loopback}
 <form method="post" action="/authorize">
 <input type="hidden" name="handle" value="${escapeHtml(handle)}">
 <div class="row">
-<button type="submit" name="decision" value="approve" class="primary">Approve</button>
+<button type="submit" name="decision" value="approve" class="primary">Allow</button>
 <button type="submit" name="decision" value="deny">Deny</button>
 </div>
 </form>
-<p class="muted">The TV still asks before purchases, sign-ins and settings changes. Disconnect any time in Claude.</p>
+<p class="muted">The TV still asks before purchases, sign-ins and settings changes. Disconnect any time in the app.</p>
 </section>`;
 }
 
@@ -48,12 +48,12 @@ export async function authorizePage(request: Request, env: Env): Promise<Respons
     const authRequest = await oauth.parseAuthRequest(request);
     const user = await sessionUser(env.DB, request);
     if (!user) {
-      return page("Connect Claude", `<h1>Connect to your TVs</h1>${signInBlock(await signupAllowed(env), "Sign in to let this app control your TVs.")}`);
+      return page("Connect your AI", `${steps(1)}<h1>Connect to your TVs</h1>${signInBlock(await signupAllowed(env), "Sign in to let this app use your TVs.")}`);
     }
     const details = await oauth.describeConsent(authRequest);
     const consent = await oauth.beginConsent(authRequest);
     const headers = new Headers(consent.headers);
-    return page("Connect Claude", consentBody(details, consent.handle, user.name), { headers });
+    return page("Connect your AI", consentBody(details, consent.handle, user.name), { headers });
   } catch (e) {
     return renderError(e);
   }
