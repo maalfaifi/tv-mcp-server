@@ -6,7 +6,8 @@
     "gen": "node scripts/gen-tools.mjs",
     "check-gen": "node scripts/gen-tools.mjs --check",
     "dev": "npm run gen && wrangler dev",
-    "deploy": "npm run gen && wrangler deploy",
+    "copy-apk": "node scripts/copy-apk.mjs",
+    "deploy": "npm run gen && npm run copy-apk && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "npm run check-gen && tsc --noEmit && vitest run"
   },

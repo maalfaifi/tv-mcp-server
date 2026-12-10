@@ -1,0 +1,1 @@
+# Kept in git so the assets directory exists; the APK in it is copied by `npm run copy-apk`.

@@ -11,7 +11,7 @@ platform 29), `python3`, `zip`. Never reinstall toolchains that already exist.
 
 ```
 apps/androidtv-mcp-server/build.sh                                                  # LAN only
-TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev apps/androidtv-mcp-server/build.sh   # with the relay
+TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link apps/androidtv-mcp-server/build.sh   # with the relay
 ```
 
 Output: `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`.

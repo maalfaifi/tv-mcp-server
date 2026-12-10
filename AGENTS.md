@@ -35,7 +35,7 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   relay tests, all passing). Server alone: `apps/androidtv-mcp-server/test.sh`.
 - Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md; results in
   docs/reports/live-suite-results.md.
-- Build: `apps/androidtv-mcp-server/build.sh` (relay: `TVMCP_RELAY_URL=https://tvmcp-relay.mohda1415.workers.dev`)
+- Build: `apps/androidtv-mcp-server/build.sh` (relay: `TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link`)
   → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`. Details: docs/guides/build-and-install.md.
 - Install/start (only with the owner's OK): `adb -s 192.168.8.102:5555 install -r apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`,
   then `adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity`.
@@ -44,11 +44,11 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Debug (node dumps, `DumpReceiver` knobs, logcat): docs/guides/debugging.md.
 
 ## Current state
-- TV: Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb authorized
-  ("Always allow"). "No route to host" = TV asleep: wake it, retry.
-- Installed 2026-12-07: build `app.androidtv.mcpserver`, contract 0.3.0, with the relay URL (previous app
-  uninstalled first, which cleared its accessibility and keyboard entries). Its accessibility service re-enabled over
-  adb the same day. Its local ADB key `tvmcp@MiTV-MOOQ0` accepted with "Always allow".
+- TV: Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb key revoked 2026-12-08
+  (re-accept after Allow full access). "No route to host" = TV asleep: wake it, retry.
+- Wiped 2026-12-08 for a fresh-user test: app uninstalled, USB debugging authorizations revoked (incl. this Mac),
+  USB debugging and Developer options off. Fresh path: Downloader → `remote-tv.wild-fire-burn.link/apk` → install →
+  pair → "Allow full access" → link Gemini.
 - The install changed the token: opencode's MCP config (`~/.config/opencode/opencode.json`, outside the repo) has
   the new one; Claude Code's own `tv` registration still has the old one (re-register before the live suite).
   Running MCP clients keep their old connection: restart them.
@@ -59,8 +59,8 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Not yet on the TV: the two-path (no-ADB) work and "Allow full access" in the working tree.
 - Earlier, with the removed Python prototype: perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard) and "Open YouTube" end to end verified.
-- Relay deployed 2026-12-07 at `https://tvmcp-relay.mohda1415.workers.dev`; TV paired as "Living Room"; first
-  account exists, `ALLOW_SIGNUP` stays false. Working end to end: Claude iPhone custom connector (Sign in now +
+- Relay at `https://remote-tv.wild-fire-burn.link` (custom domain since 2026-12-08; workers.dev off; D1/KV cleared then, no account or pairing yet: the first account created there becomes the
+  owner; `ALLOW_SIGNUP` true since 2026-12-08 so friends can register). Before the move, working end to end: Claude iPhone custom connector (Sign in now +
   Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
   (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
 

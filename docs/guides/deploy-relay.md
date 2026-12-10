@@ -5,8 +5,8 @@ Set up, deploy and update the Cloudflare Worker relay in `apps/relay/`. Developm
 
 ## Current deployment
 
-`https://tvmcp-relay.mohda1415.workers.dev` (2026-12-07). D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
-`wrangler.jsonc`. The first account exists; `ALLOW_SIGNUP` stays `"false"`.
+`https://remote-tv.wild-fire-burn.link` (custom domain, `routes` in `wrangler.jsonc`, since 2026-12-08; `workers_dev` off). First deployed 2026-12-07 on workers.dev. D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
+`wrangler.jsonc`. D1/KV were cleared on the move: the first account created on the new address becomes the owner. `ALLOW_SIGNUP` is `"true"` (since 2026-12-08: friends register their own accounts).
 
 ## Update
 
@@ -15,6 +15,14 @@ cd apps/relay
 npm run deploy
 npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only
 ```
+
+## TV APK at `/apk`
+
+The relay serves the TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`;
+`run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`, which copies
+`apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build it first
+with the relay URL ([build and install](build-and-install.md)); without it, the deploy keeps going and `/apk`
+answers 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
 
 ## Set up on a new Cloudflare account (one time)
 

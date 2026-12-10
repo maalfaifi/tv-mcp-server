@@ -4,6 +4,7 @@ import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
 import { accountPage, renameAction, signOutAction, unpairAction } from "./pages/account";
 import { authorizeAction, authorizePage } from "./pages/authorize";
+import { apkDownload } from "./apk";
 import { asset, messagePage } from "./pages/layout";
 import { pairAction, pairPage } from "./pages/pair";
 import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
@@ -15,7 +16,7 @@ export { TvLink } from "./tvlink";
 
 type Handler = (request: Request, env: Env) => Promise<Response> | Response;
 
-const routes: Record<string, Partial<Record<"GET" | "POST", Handler>>> = {
+const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> = {
   "/": { GET: accountPage },
   "/app.js": { GET: () => asset("js") },
   "/app.css": { GET: () => asset("css") },
@@ -28,6 +29,8 @@ const routes: Record<string, Partial<Record<"GET" | "POST", Handler>>> = {
   "/tv/token": { POST: tvToken },
   "/tv/unpair": { POST: tvUnpair },
   "/tv/connect": { GET: tvConnect },
+  "/apk": { GET: apkDownload, HEAD: apkDownload },
+  "/apk/": { GET: apkDownload, HEAD: apkDownload },
 };
 
 // JSON endpoints called by the pages' script: same-origin only (CSRF).
@@ -51,7 +54,7 @@ export const app: ExportedHandler<Env> = {
     }
     const route = routes[pathname];
     if (!route) return messagePage("Not found", "There is nothing here.", 404);
-    const handler = route[request.method as "GET" | "POST"];
+    const handler = route[request.method as "GET" | "HEAD" | "POST"];
     if (!handler) return new Response("Method not allowed", { status: 405, headers: { Allow: Object.keys(route).join(", ") } });
     return handler(request, env);
   },
@@ -59,6 +62,12 @@ export const app: ExportedHandler<Env> = {
 
 export default {
   fetch(request, env, ctx) {
-    return oauthProvider(new URL(request.url).origin, app).fetch(request, env, ctx);
+    const url = new URL(request.url);
+    // OAuth metadata needs an https origin; plain-http requests (scanners, typed URLs) are sent to https.
+    if (url.protocol === "http:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+      url.protocol = "https:";
+      return Response.redirect(url.toString(), 301);
+    }
+    return oauthProvider(url.origin, app).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

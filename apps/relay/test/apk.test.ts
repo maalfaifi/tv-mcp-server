@@ -1,0 +1,42 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { apkDownload } from "../src/apk";
+import type { Env } from "../src/env";
+import { fetchRelay } from "./helpers";
+
+const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 9, 9]);
+const withAssets = (ok: boolean) =>
+  ({ ...env, ASSETS: { fetch: async () => (ok ? new Response(bytes, { headers: { "Content-Length": "6" } }) : new Response("", { status: 404 })) } }) as unknown as Env;
+
+describe("/apk", () => {
+  it("serves the bundled APK as a package-archive download", async () => {
+    const res = await apkDownload(new Request("https://relay.example/apk"), withAssets(true));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/vnd.android.package-archive");
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="androidtv-mcp-server.apk"');
+    expect(res.headers.get("Cache-Control")).toBe("no-cache");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+    const head = await apkDownload(new Request("https://relay.example/apk", { method: "HEAD" }), withAssets(true));
+    expect(head.status).toBe(200);
+    expect(head.body).toBeNull();
+  });
+
+  it("404 with a plain message when no APK is bundled", async () => {
+    const res = await apkDownload(new Request("https://relay.example/apk"), withAssets(false));
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("No APK");
+  });
+
+  it("is routed for GET and HEAD on /apk and /apk/, not POST", async () => {
+    for (const path of ["/apk", "/apk/"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const res = await fetchRelay(path, { method });
+        expect([200, 404]).toContain(res.status);
+        if (res.status === 200) expect(res.headers.get("Content-Type")).toBe("application/vnd.android.package-archive");
+        else expect(res.headers.get("Content-Type")).toContain("text/plain");
+        await res.body?.cancel();
+      }
+    }
+    expect((await fetchRelay("/apk", { method: "POST" })).status).toBe(405);
+  });
+});

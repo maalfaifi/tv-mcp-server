@@ -3,17 +3,17 @@
 Drive the TV from chat apps on the web or the phone, from anywhere, through the remote relay. No Mac needed: the TV
 app connects out to the relay. Do [TV setup](tv-setup.md) first.
 
-Relay: `https://tvmcp-relay.mohda1415.workers.dev` (running your own: [deploy the relay](../guides/deploy-relay.md)).
+Relay: `https://remote-tv.wild-fire-burn.link` (running your own: [deploy the relay](../guides/deploy-relay.md)).
 
 ## 1. Pair the TV
 
 1. In the server app, **Turn on remote control**. It shows a code and a QR code.
-2. Scan it, or open `https://tvmcp-relay.mohda1415.workers.dev/pair` and enter the code.
+2. Scan it, or open `https://remote-tv.wild-fire-burn.link/pair` and enter the code.
 3. Sign in with your passkey, name the TV and approve.
 
 ## 2. Add the MCP server to a chat app
 
-Add `https://tvmcp-relay.mohda1415.workers.dev/mcp` and approve on the relay's "Connect …?" page. Leave OAuth
+Add `https://remote-tv.wild-fire-burn.link/mcp` and approve on the relay's "Connect …?" page. Leave OAuth
 client ID and secret empty.
 
 | App | Where | Web | iPhone app |

@@ -5,7 +5,9 @@ Install the server app on the TV and give it what it needs. Then connect a clien
 
 ## 1. Install the app
 
-Sideload the APK, `app.androidtv.mcpserver` (label **TV MCP Server**). Developers build and install it with adb:
+Sideload the APK, `app.androidtv.mcpserver` (label **TV MCP Server**). Without a computer: in the TV's
+**Downloader** app enter `<relay host>/apk` (for example `remote-tv.wild-fire-burn.link/apk`) and install
+([how the relay serves it](../guides/deploy-relay.md#tv-apk-at-apk)). Developers build and install it with adb:
 [build and install](../guides/build-and-install.md). Open it once: it starts the server, which keeps running in
 the background and starts again on boot.
 

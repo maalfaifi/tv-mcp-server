@@ -80,6 +80,9 @@ export async function authorizeAction(request: Request, env: Env): Promise<Respo
       metadata: { label: user.name },
       scope: GRANTED_SCOPES,
       props,
+      // Keep earlier grants: a client (Gemini, DCR) may re-run authorize and never redeem the new code; revoking
+      // would kill the token it still uses (seen 2026-12-08). Tokens expire on their own.
+      revokeExistingGrants: false,
     });
     const headers = securityHeaders(new Headers(approved.headers));
     headers.set("Location", redirectTo);
