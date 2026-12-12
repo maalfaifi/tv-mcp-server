@@ -10,6 +10,7 @@ import {
 } from "@simplewebauthn/server";
 import { countUsers, rateLimit, type User } from "./db";
 import type { Env } from "./env";
+import { BRAND } from "./pages/brand";
 import { cookie, createSession, getCookie, sessionUser } from "./sessions";
 import { clientIp, json, jsonError, now, randomToken, readJsonObject, sha256Hex } from "./util";
 
@@ -23,7 +24,7 @@ export const webauthn = {
 
 const CHALLENGE_COOKIE = "__Host-webauthn";
 const CHALLENGE_MS = 5 * 60 * 1000;
-const RP_NAME = "TV relay";
+const RP_NAME = BRAND.name; // display only; the rpID is the host
 export const SIGNUP_LIMIT = { count: 10, windowMs: 24 * 3600_000 }; // per IP
 export const LOGIN_LIMIT = { count: 60, windowMs: 3600_000 }; // per IP
 

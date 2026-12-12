@@ -9,17 +9,17 @@ import { clearedSessionCookie, destroyAllSessions, destroySession, sameOrigin, s
 import type { LinkStatus } from "../tvlink";
 import { escapeHtml, now } from "../util";
 import { BRAND } from "./brand";
+import { signInButton, steps } from "./components";
+import { icon, type IconName } from "./icons";
 import { landingBody } from "./landing";
-import { messagePage, page, signInButton, steps } from "./layout";
+import { messagePage, page } from "./shell";
 
 const shortDate = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 type TvRow = Awaited<ReturnType<typeof listUserTvs>>[number];
 
-async function tvRows(env: Env, tvs: TvRow[]): Promise<string> {
-  if (!tvs.length) {
-    return `<p class="muted">No TV yet. On your TV, open the ${escapeHtml(BRAND.name)} app, turn on Remote control and scan the code.</p>`;
-  }
+async function tvList(env: Env, tvs: TvRow[]): Promise<string> {
+  if (!tvs.length) return `<p class="muted">No TV linked yet.</p>`;
   const items = await Promise.all(
     tvs.map(async (t) => {
       let st: LinkStatus = { online: false, hello: null };
@@ -30,111 +30,156 @@ async function tvRows(env: Env, tvs: TvRow[]): Promise<string> {
       }
       const id = escapeHtml(t.tv_id);
       return `<li>
-<div class="row"><strong>${escapeHtml(t.name)}</strong> <span class="pill ${st.online ? "on" : ""}">${st.online ? "online" : "offline"}</span></div>
-<p class="muted">${escapeHtml(st.hello?.model ?? t.model ?? "Unknown model")} · id <code>${escapeHtml(t.slug)}</code></p>
-<form method="post" action="/tvs/rename" class="row">
+<div class="who">${icon("tv")}<div><strong>${escapeHtml(t.name)}</strong>
+<p class="muted">${escapeHtml(st.hello?.model ?? t.model ?? "Unknown model")} · id <code>${escapeHtml(t.slug)}</code></p></div>
+<span class="state${st.online ? " on" : ""}">${st.online ? `${icon("check")}Online` : `${icon("offline")}Offline`}</span></div>
+<div class="manage">
+<details><summary>Rename</summary>
+<form method="post" action="/tvs/rename" class="field-row">
 <input type="hidden" name="tv_id" value="${id}">
 <input name="name" value="${escapeHtml(t.name)}" maxlength="40" aria-label="TV name" required>
-<button type="submit">Rename</button>
-</form>
+<button type="submit">Save</button>
+</form></details>
 <form method="post" action="/tvs/unpair" data-confirm="Unlink ${escapeHtml(t.name)}? Your AI apps will no longer reach it.">
 <input type="hidden" name="tv_id" value="${id}">
 <button type="submit" class="danger">Unlink</button>
 </form>
+</div>
 </li>`;
     }),
   );
-  return `<ul class="list">${items.join("")}</ul>`;
+  return `<ul class="items">${items.join("")}</ul>`;
 }
 
-function appRows(apps: ConnectedApp[]): string {
+function appList(apps: ConnectedApp[]): string {
   if (!apps.length) return `<p class="muted">No AI app connected yet.</p>`;
   const items = apps.map((a) => {
     const title = escapeHtml((a.verified && a.name) || a.host);
     const about = a.verified ? `${escapeHtml(a.host)} · ` : a.name ? `calls itself "<bdi>${escapeHtml(a.name)}</bdi>" (not verified) · ` : "";
-    const date = shortDate(a.connectedAt);
     return `<li>
-<strong>${title}</strong>
-<p class="muted">${about}connected ${date}</p>
+<div class="who">${icon("ai")}<div><strong>${title}</strong>
+<p class="muted">${about}connected ${shortDate(a.connectedAt)}</p></div>
 <form method="post" action="/apps/disconnect" data-confirm="Disconnect ${title}? It can no longer use your TVs until you connect it again.">
 <input type="hidden" name="client_id" value="${escapeHtml(a.clientId)}">
 <button type="submit" class="danger">Disconnect</button>
-</form>
+</form></div>
 </li>`;
   });
-  return `<ul class="list">${items.join("")}</ul>
+  return `<ul class="items">${items.join("")}</ul>
 <p class="muted">Disconnecting can take about a minute to take effect everywhere.</p>`;
 }
 
 const LIFETIME_MS = 50 * 365 * 24 * 3600_000; // Pro for longer than this reads as "for life"
 
-async function planLine(env: Env, user: User): Promise<string> {
-  if (isPro(user)) return user.pro_until - now() > LIFETIME_MS ? "Pro for life" : `Pro until ${shortDate(user.pro_until)}`;
+async function planStatus(env: Env, user: User): Promise<string> {
+  if (isPro(user)) {
+    const until = user.pro_until - now() > LIFETIME_MS ? "Pro for life" : `Pro until ${shortDate(user.pro_until)}`;
+    return `<p class="plan-line"><strong>${until}</strong></p><p class="muted">Unlimited relay calls.</p>`;
+  }
   const { used, resetsAt } = await callsToday(env.DB, user.id);
-  return `Free: ${used} of ${FREE_CALLS_PER_DAY} relay calls today${used ? `, resets in ${resetsIn(resetsAt)}` : ""}`;
+  return `<p class="plan-line" id="usage">Free: ${used} of ${FREE_CALLS_PER_DAY} relay calls today${used ? `, resets in ${resetsIn(resetsAt)}` : ""}</p>
+<progress max="${FREE_CALLS_PER_DAY}" value="${used}" aria-labelledby="usage"></progress>
+<p class="muted">Pro has no daily limit. <a href="/pricing">Compare plans</a></p>`;
 }
 
-const REDEEM_FORM = `<form method="post" action="/plan/redeem">
+const REDEEM_FORM = `<form method="post" action="/plan/redeem" class="redeem">
 <label for="code">Have a code?</label>
+<div class="field-row">
 <input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="PRO-XXXX-XXXX-XXXX" required>
 <button type="submit">Redeem</button>
+</div>
 </form>`;
 
-const AI_STEPS = `<ol class="ai">
-<li><strong>Claude</strong>Settings › Connectors › Add custom connector › paste URL.</li>
-<li><strong>ChatGPT</strong>Settings › Connectors › Developer mode › Create › paste URL.</li>
-<li><strong>Gemini</strong>Custom MCP › paste URL › sign in.</li>
-</ol>
-<p class="try">Then try: "Play lofi on YouTube."</p>`;
+/** How to add the relay to an AI app. */
+function connectGuide(mcpUrl: string, main: boolean): string {
+  const url = escapeHtml(mcpUrl);
+  return `<p class="label">Your MCP URL</p>
+<div class="copy"><code class="url">${url}</code>
+<button type="button"${main ? ' class="primary"' : ""} data-action="copy" data-copy="${url}">${icon("copy")}Copy</button></div>
+<dl class="paths">
+<div><dt>Claude</dt><dd>Settings › Connectors › Add custom connector › paste URL.</dd></div>
+<div><dt>ChatGPT</dt><dd>Settings › Connectors › Developer mode › Create › paste URL.</dd></div>
+<div><dt>Gemini</dt><dd>Custom MCP › paste URL › sign in.</dd></div>
+</dl>
+<p>Then try: "Play lofi on YouTube."</p>`;
+}
+
+/** The one thing left to do, or nothing when a TV and an AI app are both there. */
+function nextStep(host: string, mcpUrl: string, hasTv: boolean, hasApp: boolean): string {
+  if (!hasTv) {
+    return `${steps(2)}
+<section class="card next"><h2>Link your TV</h2>
+<p>On your TV, open the ${escapeHtml(BRAND.name)} app, turn on Remote control and scan the code. Or type the code here.</p>
+<a class="btn primary" href="/pair">Enter the TV's code</a>
+<p>No app on the TV yet? Open Downloader there and enter <code>${escapeHtml(host)}/apk</code></p>
+</section>`;
+  }
+  if (hasApp) return "";
+  return `${steps(3)}
+<section class="card next"><h2>Add your TV to your AI</h2>
+<p>Paste this link into your AI app.</p>
+${connectGuide(mcpUrl, true)}
+</section>`;
+}
+
+const SECTIONS: [id: string, name: string, IconName][] = [
+  ["tvs", "TVs", "tv"],
+  ["apps", "AI apps", "ai"],
+  ["plan", "Plan", "gauge"],
+  ["security", "Security", "shield"],
+];
+
+const SECTION_NAV = `<nav class="rail" aria-label="Account">${SECTIONS.map(([id, name, i]) => `<a href="#${id}">${icon(i)}${name}</a>`).join("")}</nav>`;
+
+/** One row of Security: what it does, and its button. */
+const setting = (title: string, text: string, control: string): string =>
+  `<li class="setting"><div><h3>${title}</h3><p class="muted">${text}</p></div>${control}</li>`;
+
+const security = (user: User): string => `<ul class="items">
+${setting("Passkeys", "Add a passkey on another device or password manager.", `<button type="button" data-action="add-passkey">Add a passkey</button>`)}
+${setting("Sign out", "Signs out this browser only.", `<form method="post" action="/signout"><button type="submit">Sign out</button></form>`)}
+${setting(
+  "Sign out everywhere",
+  "Signs out all browsers and disconnects all AI apps, which must then reconnect. Your TVs stay linked.",
+  `<form method="post" action="/signout/everywhere" data-confirm="Sign out everywhere? All browsers are signed out and your AI apps must reconnect."><button type="submit" class="danger">Sign out everywhere</button></form>`,
+)}
+${setting(
+  "Delete account",
+  "Deletes your account and passkeys, unlinks your TVs and disconnects your AI apps.",
+  `<form method="post" action="/account/delete" data-confirm="Delete ${escapeHtml(user.name)}'s account? This cannot be undone."><button type="submit" class="danger">Delete account</button></form>`,
+)}
+</ul>`;
 
 export async function accountPage(request: Request, env: Env): Promise<Response> {
   const user = await sessionUser(env.DB, request);
-  if (!user) {
-    return page("Welcome", landingBody(new URL(request.url).origin, await signupAllowed(env)));
-  }
-  const url = `${new URL(request.url).origin}/mcp`;
+  const { origin, host } = new URL(request.url);
+  if (!user) return page("Welcome", landingBody(origin, await signupAllowed(env)), { layout: "wide", at: "landing" });
+
+  const mcpUrl = `${origin}/mcp`;
   const [tvs, apps, plan] = await Promise.all([
     listUserTvs(env.DB, user.id),
     connectedApps(env.OAUTH_PROVIDER, user.id),
-    planLine(env, user),
+    planStatus(env, user),
   ]);
-  const linked = tvs.length
-    ? `<p><span class="pill on">● ${escapeHtml(tvs.length === 1 ? tvs[0]!.name : `${tvs.length} TVs`)} linked</span></p>`
-    : "";
-  const connect = `<section class="card"><h2>Your MCP URL</h2>
-<code class="url">${escapeHtml(url)}</code>
-<button type="button" class="primary" data-action="copy" data-copy="${escapeHtml(url)}">Copy</button>
-</section>
-${AI_STEPS}`;
-  const intro = tvs.length
-    ? `${steps(3)}${linked}<h1>Add your TV to your AI</h1><p class="muted">Hi, ${escapeHtml(user.name)}. Paste this link into your AI app.</p>${connect}`
-    : `${steps(2)}<h1>Hi, ${escapeHtml(user.name)}</h1><p>Next: link your TV.</p>`;
+  // While adding an AI app is the next step, the guide is up there; otherwise it waits here.
+  const guide =
+    tvs.length && !apps.length
+      ? ""
+      : `<details class="more"><summary>Add ${apps.length ? "another" : "an"} AI app</summary>${connectGuide(mcpUrl, false)}</details>`;
   return page(
-    tvs.length ? "Add your TV to your AI" : "Your account",
-    `${intro}
-<section class="card"><h2>Your TVs</h2>${await tvRows(env, tvs)}</section>
-${tvs.length ? "" : `<details class="card"><summary>Add your TV to your AI</summary>${connect}</details>`}
-<section class="card"><h2>Connected apps</h2>${appRows(apps)}</section>
-<section class="card" id="plan"><h2>Plan</h2><p>${plan}</p>${REDEEM_FORM}</section>
-<section class="card"><h2>Passkeys</h2>
-<p class="muted">Add a passkey on another device or password manager.</p>
-<button type="button" data-action="add-passkey">Add a passkey</button>
-</section>
-<section class="card"><h2>Sign out</h2>
-<p class="muted">Everywhere: signs out all browsers and disconnects all AI apps, which must then reconnect. Your TVs stay linked.</p>
-<div class="row">
-<form method="post" action="/signout"><button type="submit">Sign out</button></form>
-<form method="post" action="/signout/everywhere" data-confirm="Sign out everywhere? All browsers are signed out and your AI apps must reconnect.">
-<button type="submit" class="danger">Sign out everywhere</button>
-</form>
+    "Your account",
+    `<div class="account">
+${SECTION_NAV}
+<div class="sections">
+<h1>Hi, ${escapeHtml(user.name)}</h1>
+${nextStep(host, mcpUrl, tvs.length > 0, apps.length > 0)}
+<section id="tvs"><h2>TVs</h2><div class="card">${await tvList(env, tvs)}${tvs.length ? `<p class="add"><a class="btn" href="/pair">Link another TV</a></p>` : ""}</div></section>
+<section id="apps"><h2>AI apps</h2><div class="card">${appList(apps)}${guide}</div></section>
+<section id="plan"><h2>Plan</h2><div class="card">${plan}${REDEEM_FORM}</div></section>
+<section id="security"><h2>Security</h2><div class="card">${security(user)}</div></section>
 </div>
-</section>
-<section class="card"><h2>Delete account</h2>
-<p class="muted">Deletes your account and passkeys, unlinks your TVs and disconnects your AI apps.</p>
-<form method="post" action="/account/delete" data-confirm="Delete ${escapeHtml(user.name)}'s account? This cannot be undone.">
-<button type="submit" class="danger">Delete account</button>
-</form>
-</section>`,
+</div>`,
+    { layout: "wide", at: "account" },
   );
 }
 
@@ -210,16 +255,16 @@ export async function deleteAccountAction(request: Request, env: Env): Promise<R
     return page(
       "Sign in again",
       `<h1>Sign in again to delete your account</h1>
+<p class="lead">Deleting needs a sign-in from the last 10 minutes. Nothing was deleted. Sign in, then press Delete account again.</p>
 <section class="card">
-<p>Deleting needs a sign-in from the last 10 minutes. Nothing was deleted. Sign in, then press Delete account again.</p>
 ${signInButton("/")}
-</section>
-<p><a href="/">Keep my account</a></p>`,
+<a class="btn full" href="/">Keep my account</a>
+</section>`,
       { status: 403 },
     );
   }
   await revokeGrants(env.OAUTH_PROVIDER, r.user.id);
   for (const tv of await listUserTvs(env.DB, r.user.id)) await unpairTv(env, tv.tv_id);
   await deleteUser(env.DB, r.user.id);
-  return messagePage("Account deleted", "Your account and passkeys are deleted, your TVs are unlinked and your AI apps are disconnected.", 200, SIGNED_OUT);
+  return messagePage("Account deleted", "Your account and passkeys are deleted, your TVs are unlinked and your AI apps are disconnected.", 200, { headers: SIGNED_OUT, icon: "check" });
 }
