@@ -61,8 +61,11 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Not yet on the TV: the two-path (no-ADB) work and "Allow full access" in the working tree.
 - Earlier, with the removed Python prototype: perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard) and "Open YouTube" end to end verified.
-- Relay at `https://remote-tv.wild-fire-burn.link` (custom domain since 2026-12-08; workers.dev off; D1/KV cleared then, no account or pairing yet: the first account created there becomes the
-  owner; `ALLOW_SIGNUP` true since 2026-12-08 so friends can register). Before the move, working end to end: Claude iPhone custom connector (Sign in now +
+- Relay live at `https://remote-tv.wild-fire-burn.link`, deployed 2026-12-12: Free 100 calls/day, Pro unlimited by
+  coupon (docs/architecture/subscriptions-proposal.md), review findings H1-H4 fixed, M1-M4 open
+  (docs/reports/relay-security-review.md). Real users on it, sign-up open: migrate before deploy, don't clear D1/KV.
+  Working name "TV MCP" (`src/pages/brand.ts`; TV screen in `MainActivity`). An existing Claude connection worked after
+  the deploy; new connects and passkey sign-in not re-tested. Before the move, working end to end: Claude iPhone custom connector (Sign in now +
   Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
   (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
 

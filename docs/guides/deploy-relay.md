@@ -16,8 +16,8 @@ npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only, a
 npm run deploy
 ```
 
-Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. Pending since
-2026-12-12: `0002_plans.sql`.
+Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. Remote D1 has
+`0002_plans.sql` since 2026-12-12.
 
 ## TV APK at `/apk`
 

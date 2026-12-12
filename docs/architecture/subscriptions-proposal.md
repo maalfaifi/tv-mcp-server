@@ -1,6 +1,6 @@
-# Plans (Free / Pro via coupons): proposal
+# Plans (Free / Pro via coupons)
 
-Status: approved by the owner and implemented locally 2026-12-12; not deployed, remote D1 not migrated.
+Status: live since 2026-12-12. The accounts that existed then have lifetime Pro.
 Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
 
 ## Plans
@@ -83,7 +83,7 @@ RETURNING pro_until;
 
 Verified on local D1 (workerd) 2026-12-12, `apps/relay/test/plans.test.ts`: first use, same user twice (also at the
 same moment), used up, revoked, expired, unknown, stacking, 8 users racing for the last 2 uses (exactly 2 win),
-account deletion after a redemption. Not run on remote D1.
+account deletion after a redemption.
 
 - Codes: `PRO-XXXX-XXXX-XXXX` from the pairing alphabet (`randomString`, about 52 bits), stored hashed. Format and
   hash: `src/coupon-code.ts`, shared by the Worker and the owner tool.
@@ -106,7 +106,7 @@ account deletion after a redemption. Not run on remote D1.
 ## Rollout
 
 1. Done 2026-12-12: code, migration and tests locally (`wrangler d1 migrations apply --local`, vitest, `scripts/test.sh`).
-2. With the owner's OK: remote migration, then deploy, then `grant` the owner.
+2. Done 2026-12-12: remote migration, `grant` for existing accounts, deploy.
 
 Order matters: the migration goes first, since the new code reads `pro_until`.
 
