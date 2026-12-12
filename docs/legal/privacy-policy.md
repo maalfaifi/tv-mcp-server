@@ -1,7 +1,7 @@
 # {{NAME}} Privacy Policy (DRAFT)
 
 > DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-12
-> (`apps/relay/migrations/0001_init.sql`, KV OAuth storage, Workers logs). Update with each schema change.
+> (`apps/relay/migrations/`, KV OAuth storage, Workers logs). Update with each schema change.
 
 Last updated: {{DATE}}. Contact: {{CONTACT_EMAIL}}.
 
@@ -19,7 +19,9 @@ assistant to your TV.
 | Pending sign-in challenges | Complete a passkey ceremony | 5 minutes |
 | TV id, TV name, model, app/contract version, last-seen time; TV secret (hash only) | Link and reach your TV | Until you unlink the TV |
 | Pairing requests (code, TV model, hashed device code) | Link a new TV | 10 minutes |
-| Rate-limit counters (keyed by IP address or account id) | Prevent abuse | Up to 24 hours |
+| Rate-limit counters (keyed by IP address or account id), including the number of relay calls in your current day on the free plan | Prevent abuse, apply the free plan's daily limit | Up to 24 hours |
+| Plan: the date your Pro ends, if you have or had Pro | Apply your plan | Until you delete your account |
+| Coupon redemptions (which coupon, when, your account id) | Apply a coupon once per account and count its uses | Kept; your account id is removed when you delete your account |
 | OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |
 | AI app registrations (name, redirect address; not linked to your account) | Let an AI app identify itself | Up to 90 days after last use |
 | Service logs (Cloudflare Workers observability): request URL and metadata, IP address, tool name, TV id, duration, result code | Operate, debug, secure the service | {{LOG_RETENTION}} |
@@ -54,7 +56,7 @@ Only to provide, secure and improve the service. No selling, no advertising, no 
   everywhere" disconnects all AI apps.
 - Delete your account with "Delete account" on the account page (you may have to sign in again first). We delete your
   account, passkeys, sessions, TV links and AI app connections immediately; copies can remain readable in Cloudflare's
-  caches for about a minute. Rate-limit counters and logs expire on their own schedule.
+  caches for about a minute. A coupon you redeemed stays counted as used, without your account id. Rate-limit counters and logs expire on their own schedule.
 - Access, correction, portability and objection rights where your law provides them (GDPR, UK GDPR, CCPA):
   contact {{CONTACT_EMAIL}}.
 

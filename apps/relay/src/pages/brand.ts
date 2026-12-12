@@ -6,6 +6,3 @@ export const BRAND = {
 
 /** Pro price label; placeholder until pricing is decided. */
 export const PRO_PRICE = "Price TBA";
-
-/** Coupon redemption UI. Off until the plans/coupons backend is approved and built. */
-export const REDEEM_ENABLED = false;

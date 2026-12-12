@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { normalizeUserCode, USER_CODE_ALPHABET } from "../src/pairing";
+import { normalizeUserCode } from "../src/pairing";
+import { USER_CODE_ALPHABET } from "../src/util";
 import { sha256Hex } from "../src/util";
 import { connectTv, createUser, fetchRelay, pairTv, pollToken, postForm, postJson, tvInit } from "./helpers";
 

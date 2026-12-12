@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BRAND } from "../src/pages/brand";
-import { fetchRelay } from "./helpers";
+import { FREE_CALLS_PER_DAY } from "../src/plans";
+import { createUser, fetchRelay } from "./helpers";
 
 describe("public pages", () => {
   it("landing shows quick start, risks, APK link and brand", async () => {
@@ -11,14 +12,17 @@ describe("public pages", () => {
     expect(html.toLowerCase()).not.toContain("telly");
   });
 
-  it("pricing renders plans with redeem disabled", async () => {
+  it("pricing shows the daily limit and links to the account page's redeem form", async () => {
     const html = await (await fetchRelay("/pricing")).text();
-    expect(html).toContain("Free");
-    expect(html).toContain("Pro");
-    expect(html).toContain("<button type=\"button\" disabled>Redeem</button>");
-    expect(html).not.toContain('action="/redeem"');
-    expect(html).not.toMatch(/daily|per day|tool calls|higher limits/i);
-    expect((await fetchRelay("/redeem", { method: "POST" })).status).toBe(404);
+    expect(html).toContain(`<th scope="row">Relay calls per day</th><td>${FREE_CALLS_PER_DAY}</td><td>Unlimited</td>`);
+    expect(html).toContain('<th scope="row">TVs and AI apps</th><td>Unlimited</td><td>Unlimited</td>');
+    expect(html).not.toContain("being finalized");
+    expect(html).not.toContain("<form");
+    expect(html).toContain('href="/#plan"');
+    // The link's target exists signed out (the sign-in) and signed in (the form).
+    const { cookie } = await createUser();
+    expect(await (await fetchRelay("/")).text()).toContain('id="plan"');
+    expect(await (await fetchRelay("/", { headers: { Cookie: cookie } })).text()).toMatch(/id="plan".*action="\/plan\/redeem"/s);
   });
 
   it("privacy and terms are placeholders", async () => {

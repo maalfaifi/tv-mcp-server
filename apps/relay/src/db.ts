@@ -6,6 +6,8 @@ export interface User {
   name: string;
   webauthn_user_id: string;
   created_at: number;
+  /** Epoch ms; read it through plans.ts. */
+  pro_until: number | null;
 }
 
 export interface UserTv {
@@ -106,6 +108,15 @@ export async function verifyTvSecret(db: D1Database, tvId: string, secret: strin
   return ok && !!row;
 }
 
+/** The key's current window, or null when none is running (a hit starts a new one). */
+export async function rateWindow(db: D1Database, key: string, windowMs: number): Promise<{ count: number; endsAt: number } | null> {
+  const row = await db.prepare("SELECT window_start, count FROM rate_limits WHERE key = ?").bind(key).first<{
+    window_start: number;
+    count: number;
+  }>();
+  return row && now() - row.window_start < windowMs ? { count: row.count, endsAt: row.window_start + windowMs } : null;
+}
+
 /**
  * Fixed-window rate limit. Returns true when the call is allowed (and counts it).
  * `peek` only checks without counting (count failures separately with `hit`).
@@ -117,15 +128,10 @@ export async function rateLimit(
   windowMs: number,
   opts: { peek?: boolean } = {},
 ): Promise<boolean> {
-  const t = now();
-  const row = await db.prepare("SELECT window_start, count FROM rate_limits WHERE key = ?").bind(key).first<{
-    window_start: number;
-    count: number;
-  }>();
-  const fresh = !row || t - row.window_start >= windowMs;
-  const count = fresh ? 0 : row.count;
-  if (count >= limit) return false;
+  const window = await rateWindow(db, key, windowMs);
+  if (window && window.count >= limit) return false;
   if (!opts.peek) {
+    const t = now();
     await db
       .prepare(
         `INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)

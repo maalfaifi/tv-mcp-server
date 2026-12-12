@@ -5,6 +5,7 @@ import { page, signInBlock } from "./layout";
 
 const b = escapeHtml(BRAND.name);
 
+/** `id="plan"`: a signed-out visitor following /#plan lands on the sign-in, then on the account page's plan. */
 export function landingBody(origin: string, signupOpen: boolean): string {
   const mcp = escapeHtml(`${origin}/mcp`);
   return `<h1>${escapeHtml(BRAND.tagline)}</h1>
@@ -26,6 +27,6 @@ Or <a href="/apk">download the APK</a>.</li>
 <li><strong>Sideload only.</strong> Not on Google Play. Install only from this site.</li>
 <li>Purchases and sign-outs need an extra confirmation, but the AI agent gives it, not you. Assume an agent can do anything you could do with the remote.</li>
 </ul></section>
-<h2>Sign in</h2>
+<h2 id="plan">Sign in</h2>
 ${signInBlock(signupOpen, "Accounts link your TVs to AI apps through the relay.")}`;
 }

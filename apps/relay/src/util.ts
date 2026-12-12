@@ -13,6 +13,9 @@ export function randomToken(n = 32): string {
   return base64url(crypto.getRandomValues(new Uint8Array(n)));
 }
 
+/** For codes people read and type (pairing, coupons): no vowels, digits or look-alikes. */
+export const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
+
 /** `len` characters drawn uniformly from `alphabet` (rejection sampling, no modulo bias). */
 export function randomString(alphabet: string, len: number): string {
   const limit = 256 - (256 % alphabet.length);

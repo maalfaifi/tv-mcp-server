@@ -1,6 +1,6 @@
 # Plans (Free / Pro via coupons): proposal
 
-Status: plans decided by the owner 2026-12-12; the migration below awaits the owner's OK. No code, nothing applied.
+Status: approved by the owner and implemented locally 2026-12-12; not deployed, remote D1 not migrated.
 Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
 
 ## Plans
@@ -29,8 +29,9 @@ Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
 ```ts
 export const FREE_CALLS_PER_DAY = 100;
 isPro(user): boolean
-takeCall(db, user): Promise<boolean>         // false = Free limit reached
-redeem(db, user, code): Promise<number | null> // new pro_until, or null
+takeCall(db, user): Promise<boolean>           // false = Free limit reached
+callsToday(db, userId): Promise<{ used, resetsAt }>
+redeem(db, userId, code): Promise<number | null> // new pro_until, or null
 ```
 
 Callers: `mcp.ts` `toolsCall()` (before forwarding), the account page (plan, redeem form), the pricing page (number).
@@ -80,27 +81,31 @@ WHERE id = ?2 AND EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r.id = ?1)
 RETURNING pro_until;
 ```
 
-Checked in SQLite 2026-12-12: first use, same user twice, used up, revoked, unknown. Not run on D1 yet.
+Verified on local D1 (workerd) 2026-12-12, `apps/relay/test/plans.test.ts`: first use, same user twice (also at the
+same moment), used up, revoked, expired, unknown, stacking, 8 users racing for the last 2 uses (exactly 2 win),
+account deletion after a redemption. Not run on remote D1.
 
-- Codes: `PRO-XXXX-XXXX-XXXX` from the pairing alphabet (`randomString`, about 52 bits), stored hashed.
+- Codes: `PRO-XXXX-XXXX-XXXX` from the pairing alphabet (`randomString`, about 52 bits), stored hashed. Format and
+  hash: `src/coupon-code.ts`, shared by the Worker and the owner tool.
 - 10 wrong codes per user per 15 min, like pairing. One message for every failure.
 - Revoking a code stops new uses; people who already redeemed it keep Pro.
 
 ## Owner tool
 
 `apps/relay/scripts/coupons.mjs` over `wrangler d1 execute` (`--local` or `--remote`): `mint` (prints the code once),
-`list`, `revoke <id>`, `grant <user> <days>`. Nothing exposed on the web or over MCP. The owner's own lifetime Pro is a
+`list`, `revoke <id>`, `users`, `grant <user> <days>`. Nothing exposed on the web or over MCP. The owner's own lifetime Pro is a
 `grant`, not a guess in the migration about which account is the owner's.
 
 ## What people see
 
-- Account page: "Free, 37 of 100 calls today" or "Pro until 2027-12-12", plus the redeem form.
+- Account page: "Free: 37 of 100 relay calls today, resets in 5 h", "Pro until 12 Dec 2027" or "Pro for life", plus the
+  redeem form.
 - AI app at the limit: a tool error `plan-limit`, not retryable: "Daily limit reached: 100 relay calls on Free. Resets
-  in 5 h. Tell the user they can redeem a Pro code at `<site>`."
+  in 5 h. Do not retry before then. Tell the user they can redeem a Pro code at `<site>/#plan`."
 
 ## Rollout
 
-1. Code, migration and tests locally (`wrangler d1 migrations apply --local`, vitest, `scripts/test.sh`).
+1. Done 2026-12-12: code, migration and tests locally (`wrangler d1 migrations apply --local`, vitest, `scripts/test.sh`).
 2. With the owner's OK: remote migration, then deploy, then `grant` the owner.
 
 Order matters: the migration goes first, since the new code reads `pro_until`.

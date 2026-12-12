@@ -87,4 +87,6 @@ Size: a frame is at most 8 MiB. Screenshots (MCP image content, JPEG) stay well 
 `<relay>/mcp`, MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = the
 bundled contract (`protocol/bundle.py`) with an optional `tv` string property added to every tool, plus the
 relay tool `list_tvs`. Calls to an offline TV: tool error `tv-offline`. TV contract minor version different from
-the relay's bundle: tool error `contract-mismatch`.
+the relay's bundle: tool error `contract-mismatch`. Account over its daily relay calls: tool error `plan-limit`, not
+retryable, `details` = `{"limit": 100, "resets_at": "<ISO 8601>"}`; the call never reaches the TV
+([plans](../docs/architecture/subscriptions-proposal.md)).

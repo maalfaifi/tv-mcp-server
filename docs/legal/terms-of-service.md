@@ -41,9 +41,12 @@ scrape or reverse-engineer the relay beyond what law allows; use it to break thi
 streaming services) or the law; share accounts to evade limits.
 
 ## 8. Subscriptions, trials and coupons {{if offered}}
+- The free plan includes a limited number of relay calls per day (a day starts at your first call; the pricing page
+  shows the current number). Calls that fail on the TV count. Pro has no daily limit. Use on your own network does not
+  go through the relay and is not limited.
 - Paid plans, prices and billing period are shown before purchase; taxes may apply.
 - Subscriptions renew automatically until cancelled; cancel {{where}}, effective at period end.
-- Coupons and promo codes: single use unless stated, no cash value, non-transferable, may expire, may be withdrawn
+- Coupons and promo codes: once per account, single use unless stated, no cash value, non-transferable, may expire, may be withdrawn
   for abuse; cannot be combined unless stated.
 - Refunds: {{policy}}, subject to mandatory consumer law.
 - We may change prices with {{N}} days' notice.
@@ -64,7 +67,7 @@ On termination we delete your data as described in the Privacy Policy.
 ## 12. Data deletion
 Unlinking a TV deletes its link and credentials on the relay. Deleting your account deletes your account,
 passkeys, sessions, TV links and AI app connections immediately; a disconnected AI app can keep access for about a
-minute. Deletion cannot be undone. Uninstalling the TV app deletes its local data.
+minute. Remaining Pro time is lost; a redeemed coupon stays used. Deletion cannot be undone. Uninstalling the TV app deletes its local data.
 
 ## 13. Disclaimers and liability
 To the extent law allows: no warranties (fitness, accuracy, uninterrupted service); not liable for indirect or

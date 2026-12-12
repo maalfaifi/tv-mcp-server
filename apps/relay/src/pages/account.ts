@@ -1,15 +1,18 @@
-// `/`: the account page (sign in/up, TVs, connected apps, passkeys, connector URL, sign out, delete) and its actions.
+// `/`: the account page (sign in/up, TVs, connected apps, plan, passkeys, connector URL, sign out, delete) and its actions.
 import { cleanTvName, deleteUser, listUserTvs, renameTv, userOwnsTv, type User } from "../db";
 import type { Env } from "../env";
 import { connectedApps, revokeGrants, type ConnectedApp } from "../grants";
 import { unpairTv } from "../pairing";
 import { signupAllowed } from "../passkeys";
+import { callsToday, FREE_CALLS_PER_DAY, isPro, redeem, resetsIn } from "../plans";
 import { clearedSessionCookie, destroyAllSessions, destroySession, sameOrigin, sessionUser, signedInRecently } from "../sessions";
 import type { LinkStatus } from "../tvlink";
-import { escapeHtml } from "../util";
+import { escapeHtml, now } from "../util";
 import { BRAND } from "./brand";
 import { landingBody } from "./landing";
 import { messagePage, page, signInButton, steps } from "./layout";
+
+const shortDate = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 type TvRow = Awaited<ReturnType<typeof listUserTvs>>[number];
 
@@ -49,7 +52,7 @@ function appRows(apps: ConnectedApp[]): string {
   const items = apps.map((a) => {
     const title = escapeHtml((a.verified && a.name) || a.host);
     const about = a.verified ? `${escapeHtml(a.host)} · ` : a.name ? `calls itself "<bdi>${escapeHtml(a.name)}</bdi>" (not verified) · ` : "";
-    const date = new Date(a.connectedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const date = shortDate(a.connectedAt);
     return `<li>
 <strong>${title}</strong>
 <p class="muted">${about}connected ${date}</p>
@@ -62,6 +65,20 @@ function appRows(apps: ConnectedApp[]): string {
   return `<ul class="list">${items.join("")}</ul>
 <p class="muted">Disconnecting can take about a minute to take effect everywhere.</p>`;
 }
+
+const LIFETIME_MS = 50 * 365 * 24 * 3600_000; // Pro for longer than this reads as "for life"
+
+async function planLine(env: Env, user: User): Promise<string> {
+  if (isPro(user)) return user.pro_until - now() > LIFETIME_MS ? "Pro for life" : `Pro until ${shortDate(user.pro_until)}`;
+  const { used, resetsAt } = await callsToday(env.DB, user.id);
+  return `Free: ${used} of ${FREE_CALLS_PER_DAY} relay calls today${used ? `, resets in ${resetsIn(resetsAt)}` : ""}`;
+}
+
+const REDEEM_FORM = `<form method="post" action="/plan/redeem">
+<label for="code">Have a code?</label>
+<input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="PRO-XXXX-XXXX-XXXX" required>
+<button type="submit">Redeem</button>
+</form>`;
 
 const AI_STEPS = `<ol class="ai">
 <li><strong>Claude</strong>Settings › Connectors › Add custom connector › paste URL.</li>
@@ -76,7 +93,11 @@ export async function accountPage(request: Request, env: Env): Promise<Response>
     return page("Welcome", landingBody(new URL(request.url).origin, await signupAllowed(env)));
   }
   const url = `${new URL(request.url).origin}/mcp`;
-  const [tvs, apps] = await Promise.all([listUserTvs(env.DB, user.id), connectedApps(env.OAUTH_PROVIDER, user.id)]);
+  const [tvs, apps, plan] = await Promise.all([
+    listUserTvs(env.DB, user.id),
+    connectedApps(env.OAUTH_PROVIDER, user.id),
+    planLine(env, user),
+  ]);
   const linked = tvs.length
     ? `<p><span class="pill on">● ${escapeHtml(tvs.length === 1 ? tvs[0]!.name : `${tvs.length} TVs`)} linked</span></p>`
     : "";
@@ -94,6 +115,7 @@ ${AI_STEPS}`;
 <section class="card"><h2>Your TVs</h2>${await tvRows(env, tvs)}</section>
 ${tvs.length ? "" : `<details class="card"><summary>Add your TV to your AI</summary>${connect}</details>`}
 <section class="card"><h2>Connected apps</h2>${appRows(apps)}</section>
+<section class="card" id="plan"><h2>Plan</h2><p>${plan}</p>${REDEEM_FORM}</section>
 <section class="card"><h2>Passkeys</h2>
 <p class="muted">Add a passkey on another device or password manager.</p>
 <button type="button" data-action="add-passkey">Add a passkey</button>
@@ -158,6 +180,16 @@ export async function disconnectAction(request: Request, env: Env): Promise<Resp
   const r = await signedInForm(request, env);
   if (r instanceof Response) return r;
   await revokeGrants(env.OAUTH_PROVIDER, r.user.id, String(r.form.get("client_id") ?? ""));
+  return backHome();
+}
+
+// POST /plan/redeem
+export async function redeemAction(request: Request, env: Env): Promise<Response> {
+  const r = await signedInForm(request, env);
+  if (r instanceof Response) return r;
+  if ((await redeem(env.DB, r.user.id, r.form.get("code"))) === null) {
+    return messagePage("Not redeemed", "That code did not work: it may be mistyped, used or expired. After 10 wrong codes, wait 15 minutes.", 400);
+  }
   return backHome();
 }
 

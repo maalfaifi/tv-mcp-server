@@ -1,9 +1,8 @@
 // TV pairing (RFC 8628 device grant, adapted) and the TV's own endpoints: protocol/relay.md sections 1-2.
 import { cleanTvName, deleteTv, freeSlug, getUser, hit, rateLimit, verifyTvSecret } from "./db";
 import type { Env } from "./env";
-import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str } from "./util";
+import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str, USER_CODE_ALPHABET } from "./util";
 
-export const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
 export const PAIRING_TTL_S = 600;
 export const POLL_INTERVAL_S = 3;
 const INIT_LIMIT = { count: 10, windowMs: 3600_000 }; // per IP

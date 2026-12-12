@@ -11,7 +11,7 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
 
 - `/mcp`: MCP Streamable HTTP (stateless, JSON), OAuth 2.1 bearer tokens. Tools = the TV contract
   (`protocol/bundle.py`) with an optional `tv` argument, plus `list_tvs`. Tool errors: `tv-offline`,
-  `contract-mismatch`, `unknown-tv`, `timeout`. `initialize` ignores the `MCP-Protocol-Version` header (Gemini sends
+  `contract-mismatch`, `unknown-tv`, `timeout`, `plan-limit`. `initialize` ignores the `MCP-Protocol-Version` header (Gemini sends
   `2025-11-25`); ChatGPT's first request sends `2026-07-28`, gets 400, then falls back to `2025-06-18`.
 - OAuth (`@cloudflare/workers-oauth-provider`): `/register` (DCR), `/authorize` (our consent page), `/token`
   (PKCE, refresh), Client ID Metadata Documents, RFC 9728 metadata under `/.well-known/`. `/register` allows 60
@@ -19,14 +19,14 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
 - Consent: every app on a remote host gets a red warning and a required "I started this connection" checkbox. A
   self-registered app (DCR: Gemini) is named by its redirect host, a Client ID Metadata Document app (Claude,
   ChatGPT) by name + domain. No host is exempt: a domain proves who publishes an app, not that its name is honest.
-- Pages: `/` (account: TVs, rename, unpair, connected apps, add passkey, connector URL, sign out, sign out
+- Pages: `/` (account: TVs, rename, unpair, connected apps, plan and redeem form, add passkey, connector URL, sign out, sign out
   everywhere, delete account), `/pair` (approve a TV's code), `/authorize` (consent). Deleting needs a sign-in from
   the last 10 minutes. Revoked tokens can work for about a minute more elsewhere (KV is eventually consistent).
   Sign-in = passkeys (WebAuthn, user verification required).
 - TV endpoints: `POST /tv/init`, `POST /tv/token`, `POST /tv/unpair`, `GET /tv/connect` (WebSocket).
 - `TvLink` Durable Object (SQLite-backed, one per `tv_id`) holds the TV's socket (hibernation API).
-- D1: users, passkeys, sessions, WebAuthn challenges, tvs, user_tvs, pairings, rate limits
-  (`migrations/`). KV `OAUTH_KV`: OAuth clients, grants, tokens (hashed by the library).
+- D1: users, passkeys, sessions, WebAuthn challenges, tvs, user_tvs, pairings, rate limits, coupons, coupon
+  redemptions (`migrations/`). KV `OAUTH_KV`: OAuth clients, grants, tokens (hashed by the library).
 
 Sign-up: the first account ever may register; after that only with `ALLOW_SIGNUP` = `"true"`
 (`wrangler.jsonc` `vars`). Secrets at rest are SHA-256 hashes (device codes, device secrets, session ids). Logs
@@ -41,13 +41,33 @@ keep tool name, `tv_id`, duration and outcome only.
 | `src/mcp.ts` | `/mcp` handler, tool list, `tv` resolution |
 | `src/tvlink.ts` | `TvLink` Durable Object |
 | `src/pairing.ts` | `/tv/*` endpoints, pairing approval |
+| `src/plans.ts` | Free limit, Pro, redeeming coupons |
+| `src/coupon-code.ts` | Coupon code format and hash, shared with `scripts/coupons.mjs` |
 | `src/grants.ts` | The user's OAuth grants: connected apps, revoking |
 | `src/passkeys.ts`, `src/sessions.ts` | WebAuthn ceremonies, cookie sessions, Origin check |
 | `src/db.ts` | D1 queries, slugs, rate limits |
 | `src/pages/` | Server-rendered pages, the pages' script and stylesheet |
 | `src/generated/tools.json` | Output of `protocol/bundle.py` (committed; `npm run gen` refreshes it) |
+| `scripts/coupons.mjs` | Owner tool: coupons and Pro grants |
 | `migrations/` | D1 schema |
 | `test/` | vitest in workerd (`@cloudflare/vitest-plugin`), with a fake TV WebSocket client |
+
+## Plans and coupons
+
+Free has a daily limit of relay calls (`FREE_CALLS_PER_DAY` in `src/plans.ts`), Pro has none. Design and rules:
+[plans](../../docs/architecture/subscriptions-proposal.md). The owner's tool works on D1 through wrangler; it needs
+Node 24.2+ and always `--local` or `--remote`:
+
+```
+node scripts/coupons.mjs mint --days 30 --uses 1 --count 5 --redeem-by 2027-01-31 --label "reddit" --local
+node scripts/coupons.mjs list --local
+node scripts/coupons.mjs revoke <coupon id> --local      # stops new uses; redeemed Pro stays
+node scripts/coupons.mjs users --local                   # user ids for grant
+node scripts/coupons.mjs grant <user id> lifetime --local
+```
+
+`mint` prints the codes once; only hashes are stored. Apply a new migration to the remote D1 **before** deploying the
+code that needs it: [deploy order](../../docs/guides/deploy-relay.md#update).
 
 ## Develop and test
 
