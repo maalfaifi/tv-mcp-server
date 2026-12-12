@@ -25,11 +25,11 @@ describe("public pages", () => {
     expect(await (await fetchRelay("/", { headers: { Cookie: cookie } })).text()).toMatch(/id="plan".*action="\/plan\/redeem"/s);
   });
 
-  it("privacy and terms are placeholders", async () => {
-    for (const p of ["/privacy", "/terms"]) {
+  it("no public page carries a placeholder", async () => {
+    for (const p of ["/", "/pricing", "/privacy", "/terms"]) {
       const res = await fetchRelay(p);
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain("Coming soon");
+      expect(await res.text()).not.toMatch(/coming soon|TBA|\{\{/i);
     }
   });
 });

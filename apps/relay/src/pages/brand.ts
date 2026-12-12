@@ -4,5 +4,5 @@ export const BRAND = {
   tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
 } as const;
 
-/** Pro price label; placeholder until pricing is decided. */
-export const PRO_PRICE = "Price TBA";
+/** How Pro is sold. Codes only until there is a payment provider. */
+export const PRO_PRICE = "By code only";

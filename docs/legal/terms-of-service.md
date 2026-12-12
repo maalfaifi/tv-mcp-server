@@ -1,5 +1,6 @@
 # {{NAME}} Terms of Service (DRAFT)
 
+> Not published. The live text is the shorter `/terms` page (`apps/relay/src/pages/legal.ts`).
 > DRAFT for lawyer review. Not legal advice. Placeholders in `{{ }}`.
 
 Last updated: {{DATE}}. Contact: {{CONTACT_EMAIL}}.

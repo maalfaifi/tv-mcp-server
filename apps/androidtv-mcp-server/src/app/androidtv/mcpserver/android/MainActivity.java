@@ -34,7 +34,7 @@ import app.androidtv.mcpserver.core.relay.RelayPairing;
 import app.androidtv.mcpserver.core.relay.RelayStatus;
 
 /**
- * The server's own screen, branded "telly", remote control first: the relay pairing code, address and QR code (A25),
+ * The server's own screen, branded "TV MCP", remote control first: the relay pairing code, address and QR code (A25),
  * then "New code" (pairs, or a fresh code while pairing; turns remote control on/off once paired), "Unlock full
  * control" and "More options". With a relay URL and no pairing, pairing starts once on open. More options reveals the
  * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh / Start-Stop
@@ -151,7 +151,7 @@ public final class MainActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(new MarkView(this), new LinearLayout.LayoutParams(dp(40), dp(40)));
-        TextView word = text("telly", 34, Typeface.DEFAULT_BOLD, PAPER);
+        TextView word = text("TV MCP", 34, Typeface.DEFAULT_BOLD, PAPER);
         word.setPadding(dp(12), 0, 0, 0);
         top.addView(word);
         View spacer = new View(this);
@@ -660,7 +660,7 @@ public final class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    /** The telly mark: a Signal rounded-rect screen with three Ink dots. */
+    /** The brand mark: a Signal rounded-rect screen with three Ink dots. */
     private static final class MarkView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();

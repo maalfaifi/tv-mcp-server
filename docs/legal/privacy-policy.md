@@ -1,5 +1,6 @@
 # {{NAME}} Privacy Policy (DRAFT)
 
+> Not published. The live text is the shorter `/privacy` page (`apps/relay/src/pages/legal.ts`).
 > DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-12
 > (`apps/relay/migrations/`, KV OAuth storage, Workers logs). Update with each schema change.
 
