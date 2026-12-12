@@ -61,8 +61,8 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Not yet on the TV: the two-path (no-ADB) work and "Allow full access" in the working tree.
 - Earlier, with the removed Python prototype: perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard) and "Open YouTube" end to end verified.
-- Paid Pro (PayPal subscriptions): subscribe, return and cancel verified in the sandbox 2026-12-12; webhooks not yet
-  tried with PayPal (docs/guides/deploy-relay.md#paid-pro-paypal).
+- Paid Pro (PayPal subscriptions) on sale since 2026-12-12: $29/year, $3.99/month. Subscribe, return and cancel verified in
+  the sandbox; no live purchase or real webhook seen yet (docs/guides/deploy-relay.md#paid-pro-paypal).
 - Relay live at `https://remote-tv.wild-fire-burn.link`, deployed 2026-12-12: Free 100 calls/day, Pro unlimited by
   coupon (docs/architecture/subscriptions-proposal.md), review findings H1-H4 and M1-M2 fixed,
   M3-M4 open (docs/reports/relay-security-review.md). Real users on it, sign-up open: migrate before deploy, don't clear D1/KV.
