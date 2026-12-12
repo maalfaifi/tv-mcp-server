@@ -118,4 +118,4 @@ then, not now. Provider choice and price: open.
 ## Known gap
 
 Free is per account and accounts are free to create, so someone can sign up twice to get 200 calls. Accept it for
-launch; sign-up rate limits are finding M2 in the [security review](../reports/relay-security-review.md).
+launch; sign-up is limited per IP, finding M2 in the [security review](../reports/relay-security-review.md).

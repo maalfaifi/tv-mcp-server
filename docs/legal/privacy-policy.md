@@ -17,10 +17,10 @@ assistant to your TV.
 | Display name you enter | Label your account on the TV and pages | Until you delete your account |
 | Passkey public key, credential id, counter, transports, device type, backup flag, timestamps | Sign you in. We never receive your biometrics or private key | Until deleted |
 | Session ids (stored only as a hash) | Keep you signed in | 30 days or sign-out |
-| Pending sign-in challenges | Complete a passkey ceremony | 5 minutes |
+| Pending sign-in challenges | Complete a passkey ceremony | Valid 5 minutes, then removed by a daily clean-up |
 | TV id, TV name, model, app/contract version, last-seen time; TV secret (hash only) | Link and reach your TV | Until you unlink the TV |
-| Pairing requests (code, TV model, hashed device code) | Link a new TV | 10 minutes |
-| Rate-limit counters (keyed by IP address or account id), including the number of relay calls in your current day on the free plan | Prevent abuse, apply the free plan's daily limit | Up to 24 hours |
+| Pairing requests (code, TV model, hashed device code) | Link a new TV | Valid 10 minutes, then removed by a daily clean-up |
+| Rate-limit counters (keyed by IP address or account id), including the number of relay calls in your current day on the free plan | Prevent abuse, apply the free plan's daily limit | Count for up to 24 hours, then removed by a daily clean-up |
 | Plan: the date your Pro ends, if you have or had Pro | Apply your plan | Until you delete your account |
 | Coupon redemptions (which coupon, when, your account id) | Apply a coupon once per account and count its uses | Kept; your account id is removed when you delete your account |
 | OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |

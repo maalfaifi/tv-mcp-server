@@ -8,10 +8,10 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { countUsers, type User } from "./db";
+import { countUsers, rateLimit, type User } from "./db";
 import type { Env } from "./env";
 import { cookie, createSession, getCookie, sessionUser } from "./sessions";
-import { json, jsonError, now, randomToken, readJsonObject, sha256Hex } from "./util";
+import { clientIp, json, jsonError, now, randomToken, readJsonObject, sha256Hex } from "./util";
 
 /** Indirection so tests can replace the cryptographic verification. */
 export const webauthn = {
@@ -24,6 +24,8 @@ export const webauthn = {
 const CHALLENGE_COOKIE = "__Host-webauthn";
 const CHALLENGE_MS = 5 * 60 * 1000;
 const RP_NAME = "TV relay";
+export const SIGNUP_LIMIT = { count: 10, windowMs: 24 * 3600_000 }; // per IP
+export const LOGIN_LIMIT = { count: 60, windowMs: 3600_000 }; // per IP
 
 type Kind = "signup" | "login" | "add";
 
@@ -51,7 +53,6 @@ async function saveChallenge(
   options: object,
 ): Promise<Response> {
   const id = randomToken(32);
-  await db.prepare("DELETE FROM webauthn_challenges WHERE expires_at < ?").bind(now()).run();
   await db
     .prepare(
       `INSERT INTO webauthn_challenges (id_hash, kind, challenge, user_id, name, webauthn_user_id, expires_at)
@@ -130,6 +131,9 @@ export async function signupOptions(request: Request, env: Env): Promise<Respons
   const body = await readJsonObject(request);
   const name = cleanName(body?.name);
   if (!name) return jsonError(400, "bad_name", "Enter a name (1-60 characters).");
+  if (!(await rateLimit(env.DB, `signup:${clientIp(request)}`, SIGNUP_LIMIT.count, SIGNUP_LIMIT.windowMs))) {
+    return jsonError(429, "rate_limited", "Too many new accounts from your network. Try again tomorrow.");
+  }
   const webauthnUserId = randomToken(32);
   const options = await registrationOptions(request, { name, webauthn_user_id: webauthnUserId }, []);
   return saveChallenge(env.DB, { kind: "signup", challenge: options.challenge, user_id: null, name, webauthn_user_id: webauthnUserId }, options);
@@ -158,6 +162,9 @@ export async function signupVerify(request: Request, env: Env): Promise<Response
 
 // POST /auth/login/options
 export async function loginOptions(request: Request, env: Env): Promise<Response> {
+  if (!(await rateLimit(env.DB, `login:${clientIp(request)}`, LOGIN_LIMIT.count, LOGIN_LIMIT.windowMs))) {
+    return jsonError(429, "rate_limited", "Too many sign-in tries from your network. Try again in an hour.");
+  }
   const options = await webauthn.generateAuthenticationOptions({ rpID: rp(request).rpID, userVerification: "required" });
   return saveChallenge(env.DB, { kind: "login", challenge: options.challenge, user_id: null, name: null, webauthn_user_id: null }, options);
 }

@@ -120,6 +120,7 @@ export async function rateWindow(db: D1Database, key: string, windowMs: number):
 /**
  * Fixed-window rate limit. Returns true when the call is allowed (and counts it).
  * `peek` only checks without counting (count failures separately with `hit`).
+ * A window over 24 h needs a longer keep time in cleanup.ts.
  */
 export async function rateLimit(
   db: D1Database,

@@ -23,7 +23,7 @@ ${card(
     "<strong>TVs:</strong> name, model, app version and when it last connected, until you unlink the TV.",
     "<strong>AI apps:</strong> name, web address and connection date, until you disconnect the app or it goes unused for 90 days.",
     "<strong>Plan:</strong> when Pro ends and which codes you redeemed. A redeemed code stays counted after you delete your account, without your account on it.",
-    "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours and are removed at a later clean-up.",
+    "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours; a daily clean-up then removes them.",
     "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days.",
   ]),
 )}

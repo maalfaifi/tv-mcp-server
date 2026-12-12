@@ -41,8 +41,14 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return crypto.subtle.timingSafeEqual(ab, bb);
 }
 
+/** The caller's address for rate limits. IPv6 counts per /64: one connection owns all of it and can rotate inside. */
 export function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head = [], tail = []] = ip.toLowerCase().split("::").map((part) => part.split(":").filter(Boolean));
+  const zeros = Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"); // what "::" stands for
+  const groups = [...head, ...zeros, ...tail].slice(0, 4);
+  return `${groups.map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
 export function now(): number {

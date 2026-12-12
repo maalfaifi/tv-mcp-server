@@ -1,5 +1,6 @@
 // tvmcp relay Worker (A25): routes the TV endpoints (protocol/relay.md), the account/pairing/consent pages and,
 // through the OAuth provider, `/mcp`.
+import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
 import { accountPage, deleteAccountAction, disconnectAction, redeemAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
@@ -78,5 +79,8 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     return oauthProvider(url.origin, app).fetch(request, env, ctx);
+  },
+  async scheduled(_controller, env) {
+    await deleteExpired(env.DB);
   },
 } satisfies ExportedHandler<Env>;

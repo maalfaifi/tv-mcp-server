@@ -46,6 +46,9 @@ own device and sends `/pair?code=XXXX` ("link your TV"); a signed-in victim taps
 (typed text, links, search terms) and returns crafted screen text (prompt injection into the victim's agent).
 Fix: show TV model + pairing age + requesting IP country; require the user to type the code shown on the TV
 (do not prefill from the URL, or prefill only half); warn when an account already has a TV.
+Fixed 2026-12-12: a code from a URL keeps only its first half, the person types the last 4 letters from the TV (wrong
+ones count toward the failure limit); then a review with model, pairing age and a warning. Left: someone talked into
+typing letters a stranger sends them; only the warning covers that.
 
 M2. Signup abuse, no rate limits on account/OAuth endpoints. `ALLOW_SIGNUP: "true"` (`wrangler.jsonc`),
 `src/passkeys.ts:128,160` (each options call writes a D1 row), `/register` (KV), `/mcp` (per-user call rate),
@@ -53,6 +56,12 @@ M2. Signup abuse, no rate limits on account/OAuth endpoints. `ALLOW_SIGNUP: "tru
 the `rateLimit` helper per IP on `/auth/*/options`, `/register`, `/tv/token`; per-user cap on `/mcp` calls and
 on TVs per account; Turnstile on signup; periodic cleanup of `rate_limits`/`webauthn_challenges` (today only on
 `/tv/init` and on new challenges).
+Fixed 2026-12-12: per IP (IPv6: per /64 network), sign-up starts 10/day and sign-in starts 60/h; daily Cron Trigger clean-up
+(`src/cleanup.ts`). Deliberately not done:
+- Per-user `/mcp` burst cap: Free is capped at 100 calls/day, Pro is granted by the owner.
+- TV cap per account: owner decision, no TV limits.
+- `/tv/token` limit: unknown codes are 256-bit and cost one indexed read; the limiter would cost more than it saves.
+- Turnstile: add it if sign-up abuse shows up.
 
 M3. LAN MCP endpoint is plain HTTP with a static bearer token. `http://<tv>:8765/mcp`; token in
 `files/auth_token` (`core/Secrets.java:19`). Anyone on the Wi-Fi can sniff it once and control the TV. Fix:
@@ -72,7 +81,7 @@ L1. Session lifetime 30 days, not rotated, no idle timeout (`src/sessions.ts:6`)
 login, re-auth for sensitive actions (delete account, add passkey).
 L2. `sameOrigin` trusts `Sec-Fetch-Site` when Origin is missing (`src/sessions.ts:52-57`): fine for browsers;
 non-browser clients have no cookie. Keep. Consider a CSRF token for `/tvs/unpair` and `/authorize` POST anyway.
-L3. Pair code in URL (`?code=`) lands in Workers observability logs and browser history (`wrangler.jsonc`
+L3. Pair code in URL (`?code=`) lands in Workers observability logs (and, until the M1 fix redirected it, browser history) (`wrangler.jsonc`
 `observability`). Short-lived (10 min); acceptable. Set log retention; never log `Authorization` or bodies (today
 none are logged: `src/mcp.ts:135-137` logs tool, tv_id, ms, outcome only).
 L4. CIMD fetch: `global_fetch_strictly_public` blocks private ranges; relies on the library for size/time limits.

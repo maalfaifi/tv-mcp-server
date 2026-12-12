@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { normalizeUserCode } from "../src/pairing";
+import { APPROVAL_FAILURE_LIMIT, normalizeUserCode } from "../src/pairing";
 import { USER_CODE_ALPHABET } from "../src/util";
 import { sha256Hex } from "../src/util";
 import { connectTv, createUser, fetchRelay, pairTv, pollToken, postForm, postJson, tvInit } from "./helpers";
@@ -103,31 +103,105 @@ describe("POST /tv/token", () => {
 });
 
 describe("/pair page", () => {
-  it("asks to sign in when signed out", async () => {
-    const res = await fetchRelay("/pair?code=BCDFGHJK");
+  /** The QR code's link, followed as a browser does. Returns the final path and page, and every text received. */
+  async function scanQr(userCode: string, cookie = ""): Promise<{ path: string; html: string; received: string }> {
+    const redirect = await fetchRelay(`/pair?code=${userCode.replace("-", "")}`, { headers: { Cookie: cookie }, redirect: "manual" });
+    expect(redirect.status).toBe(303);
+    const path = redirect.headers.get("Location")!;
+    const res = await fetchRelay(path, { headers: { Cookie: cookie } });
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("Sign in with a passkey");
-  });
+    const html = await res.text();
+    return { path, html, received: [JSON.stringify([...redirect.headers]), await redirect.text(), JSON.stringify([...res.headers]), html].join("\n") };
+  }
+  const halves = (userCode: string) => userCode.split("-") as [string, string];
+  /** Valid letters that differ from `last`. */
+  const wrong = (last: string) => (last === "BBBB" ? "CCCC" : "BBBB");
 
-  it("shows the code, the model and a name field", async () => {
+  it("a code from the URL: shows the first half, never gives away the second", async () => {
     const user = await createUser();
     const init = await tvInit();
-    const res = await fetchRelay(`/pair?code=${init.user_code.replace("-", "")}`, { headers: { Cookie: user.cookie } });
+    const [first, last] = halves(init.user_code);
+    const { path, html, received } = await scanQr(init.user_code, user.cookie);
+    expect(path).toBe(`/pair?first=${first}`);
+    expect(html).toContain(`${first}-····`);
+    expect(html).toContain('name="last"');
+    expect(html).not.toContain("decision");
+    expect(received).not.toContain(last);
+    // A link cannot fill in the second half either, and a bad code opens the plain form.
+    const prefilled = await (await fetchRelay(`/pair?first=${first}&last=${last}`, { headers: { Cookie: user.cookie } })).text();
+    expect(prefilled).not.toContain(last);
+    const bad = await fetchRelay("/pair?code=%22%3E%3Cb%3E", { headers: { Cookie: user.cookie }, redirect: "manual" });
+    expect(bad.headers.get("Location")).toBe("/pair");
+    expect(await (await fetchRelay("/pair?first=%22%3E%3Cb%3E", { headers: { Cookie: user.cookie } })).text()).toContain('name="code"');
+  });
+
+  it("right last letters lead to the review: model, age, warning, then Link", async () => {
+    const user = await createUser();
+    const init = await tvInit();
+    const [first, last] = halves(init.user_code);
+    await env.DB.prepare("UPDATE pairings SET created_at = created_at - 190000 WHERE user_code = ?").bind(first + last).run();
+    const res = await postForm("/pair", { first, last: last.toLowerCase() }, { Cookie: user.cookie });
     const html = await res.text();
     expect(res.status).toBe(200);
-    expect(html).toContain(init.user_code);
-    expect(html).toContain("MiTV-MOOQ0");
-    expect(html).toContain('name="name"');
+    for (const s of [init.user_code, "MiTV-MOOQ0", "3 min ago", "looking at right now", "someone sent you this link or code", 'name="name"', 'value="deny"']) {
+      expect(html).toContain(s);
+    }
     expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
     expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
+    // Reviewing links nothing yet.
+    expect(await (await pollToken(init.device_code)).json()).toEqual({ error: "authorization_pending" });
+    const code = /name="code" value="([^"]+)"/.exec(html)![1]!;
+    expect((await postForm("/pair", { code, name: "Den", decision: "approve" }, { Cookie: user.cookie })).status).toBe(200);
+    expect(await (await pollToken(init.device_code)).json()).toMatchObject({ name: "Den" });
   });
 
-  it("limits wrong codes per user (guessing)", async () => {
+  it("typing the whole code by hand leads to the same review; Not my TV denies", async () => {
+    const user = await createUser();
+    const res = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.20" });
+    const init = await res.json<{ user_code: string; device_code: string }>();
+    expect(await (await fetchRelay("/pair", { headers: { Cookie: user.cookie } })).text()).toContain('name="code"');
+    const html = await (await postForm("/pair", { code: init.user_code.toLowerCase() }, { Cookie: user.cookie })).text();
+    expect(html).toContain("Unknown model");
+    expect(html).toContain("less than a minute ago");
+    const deny = await postForm("/pair", { code: init.user_code, name: "", decision: "deny" }, { Cookie: user.cookie });
+    expect(await deny.text()).toContain("The TV was not linked.");
+    expect(await (await pollToken(init.device_code)).json()).toEqual({ error: "access_denied" });
+  });
+
+  it("keeps the first half through sign-in (the page reloads itself)", async () => {
+    const init = await tvInit();
+    const [first, last] = halves(init.user_code);
+    const signedOut = await scanQr(init.user_code);
+    expect(signedOut.html).toContain("Sign in with a passkey");
+    expect(signedOut.received).not.toContain(last);
+    const user = await createUser();
+    const reloaded = await (await fetchRelay(signedOut.path, { headers: { Cookie: user.cookie } })).text();
+    expect(reloaded).toContain(`${first}-····`);
+    expect((await postForm("/pair", { first, last }, { Cookie: user.cookie })).status).toBe(200);
+  });
+
+  it("wrong last letters: an error that gives nothing away, counted against the failure limit", async () => {
     const user = await createUser();
     const init = await tvInit();
-    for (let i = 0; i < 10; i++) {
-      const res = await fetchRelay("/pair?code=BBBB-BBBB", { headers: { Cookie: user.cookie } });
+    const [first, last] = halves(init.user_code);
+    for (let i = 0; i < APPROVAL_FAILURE_LIMIT.count; i++) {
+      const res = await postForm("/pair", { first, last: wrong(last) }, { Cookie: user.cookie });
       expect(res.status).toBe(404);
+      const html = await res.text();
+      expect(html).toContain(`${first}-····`);
+      expect(html).not.toContain(last);
+    }
+    const right = await postForm("/pair", { first, last }, { Cookie: user.cookie });
+    expect(right.status).toBe(429);
+    expect(await right.text()).toContain("Too many wrong codes");
+  });
+
+  it("limits wrong codes per user (guessing); opening links does not count", async () => {
+    const user = await createUser();
+    const init = await tvInit();
+    for (let i = 0; i < 11; i++) await scanQr("BBBB-BBBB", user.cookie);
+    for (let i = 0; i < APPROVAL_FAILURE_LIMIT.count; i++) {
+      expect((await postForm("/pair", { code: "BBBB-BBBB" }, { Cookie: user.cookie })).status).toBe(404);
     }
     // Now even the right code is refused for a while.
     const res = await postForm("/pair", { code: init.user_code, name: "TV", decision: "approve" }, { Cookie: user.cookie });

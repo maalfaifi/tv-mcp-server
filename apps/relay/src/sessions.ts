@@ -23,7 +23,6 @@ export function cookie(name: string, value: string, maxAgeS: number): string {
 export async function createSession(db: D1Database, userId: string): Promise<string> {
   const id = randomToken(32);
   const t = now();
-  await db.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(t).run();
   await db
     .prepare("INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
     .bind(await sha256Hex(id), userId, t, t + SESSION_MS)

@@ -8,8 +8,10 @@ Relay: `https://remote-tv.wild-fire-burn.link` (running your own: [deploy the re
 ## 1. Pair the TV
 
 1. In the server app, **Turn on remote control**. It shows a code and a QR code.
-2. Scan it, or open `https://remote-tv.wild-fire-burn.link/pair` and enter the code.
-3. Sign in with your passkey, name the TV and approve.
+2. Scan the QR code, sign in with your passkey and type the last 4 letters of the code on the TV. Or open
+   `https://remote-tv.wild-fire-burn.link/pair`, sign in and type the whole code.
+3. Check that the TV model is yours, name the TV and press **Link TV**. Link only a TV you are looking at: if someone
+   sent you the link or code, press **Not my TV**.
 
 ## 2. Add the MCP server to a chat app
 

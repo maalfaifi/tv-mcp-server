@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { signupAllowed, webauthn } from "../src/passkeys";
+import { LOGIN_LIMIT, SIGNUP_LIMIT, signupAllowed, webauthn } from "../src/passkeys";
 import { REGISTER_LIMIT } from "../src/oauth";
 import { createUser, fetchRelay, getAccessToken, ORIGIN, pairTv, postForm, postJson, REDIRECT_URI } from "./helpers";
 
@@ -107,6 +107,19 @@ describe("sign-up policy and passkeys", () => {
     expect(res.status).toBe(200);
     expect(await env.DB.prepare("SELECT user_id FROM passkeys WHERE id = 'cred-added'").first("user_id")).toBe(user.id);
     expect((await postJson("/auth/passkeys/options", {}, SAME_ORIGIN)).status).toBe(401);
+  });
+
+  it("limits sign-up and sign-in starts per IP, with a message the page can show", async () => {
+    await env.DB.prepare("DELETE FROM users").run(); // sign-up is open for the first account
+    for (const [path, limit] of [["/auth/signup/options", SIGNUP_LIMIT.count], ["/auth/login/options", LOGIN_LIMIT.count]] as const) {
+      const start = (ip: string) => postJson(path, { name: "Sam" }, { ...SAME_ORIGIN, "CF-Connecting-IP": ip });
+      for (let i = 0; i < limit; i++) expect((await start("203.0.113.30")).status).toBe(200);
+      const refused = await start("203.0.113.30");
+      expect(refused.status).toBe(429);
+      expect(refused.headers.getSetCookie()).toEqual([]);
+      expect(await refused.json()).toEqual({ error: "rate_limited", error_description: expect.stringContaining("Try again") });
+      expect((await start("203.0.113.31")).status).toBe(200);
+    }
   });
 
   it("refuses cross-site calls to the auth endpoints (CSRF)", async () => {

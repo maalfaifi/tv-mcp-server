@@ -20,9 +20,14 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
   self-registered app (DCR: Gemini) is named by its redirect host, a Client ID Metadata Document app (Claude,
   ChatGPT) by name + domain. No host is exempt: a domain proves who publishes an app, not that its name is honest.
 - Pages: `/` (account: TVs, rename, unpair, connected apps, plan and redeem form, add passkey, connector URL, sign out, sign out
-  everywhere, delete account), `/pair` (approve a TV's code), `/authorize` (consent). Deleting needs a sign-in from
+  everywhere, delete account), `/pair` (link a TV by its code), `/authorize` (consent). Deleting needs a sign-in from
   the last 10 minutes. Revoked tokens can work for about a minute more elsewhere (KV is eventually consistent).
-  Sign-in = passkeys (WebAuthn, user verification required).
+  Sign-in = passkeys (WebAuthn, user verification required). Per IP: 10 sign-up starts per day, 60 sign-in starts per
+  hour, then 429.
+- `/pair`: a code in the URL (the TV's QR code) is cut to its first half by a redirect; the person types the last 4
+  letters from the TV. Then a review (model, pairing age, warning) and Link TV / Not my TV. 10 wrong codes per user
+  block it for 15 minutes.
+- Daily Cron Trigger (`wrangler.jsonc`): deletes expired pairings, challenges, sessions and rate-limit counters.
 - TV endpoints: `POST /tv/init`, `POST /tv/token`, `POST /tv/unpair`, `GET /tv/connect` (WebSocket).
 - `TvLink` Durable Object (SQLite-backed, one per `tv_id`) holds the TV's socket (hibernation API).
 - D1: users, passkeys, sessions, WebAuthn challenges, tvs, user_tvs, pairings, rate limits, coupons, coupon
@@ -41,6 +46,7 @@ keep tool name, `tv_id`, duration and outcome only.
 | `src/mcp.ts` | `/mcp` handler, tool list, `tv` resolution |
 | `src/tvlink.ts` | `TvLink` Durable Object |
 | `src/pairing.ts` | `/tv/*` endpoints, pairing approval |
+| `src/cleanup.ts` | Daily clean-up of expired rows |
 | `src/plans.ts` | Free limit, Pro, redeeming coupons |
 | `src/coupon-code.ts` | Coupon code format and hash, shared with `scripts/coupons.mjs` |
 | `src/grants.ts` | The user's OAuth grants: connected apps, revoking |

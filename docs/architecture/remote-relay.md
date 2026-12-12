@@ -59,8 +59,9 @@ to that account and sees its TVs.
    them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
 2. The TV shows the QR code and the typed code, and polls `POST /tv/token` (see [relay.md](../../protocol/relay.md))
    (`authorization_pending` / `slow_down` / `expired_token` as in RFC 8628).
-3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), check the code, name the
-   TV ("Living Room"), Approve.
+3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), type the last 4 letters from the
+   TV (a link alone must not link a stranger's TV), check the model and pairing age, name the TV ("Living Room"),
+   Link TV.
 4. The Worker creates `tv_id` + a 32-byte `device_secret` (stores only its hash), links the TV to the user, and
    marks the pairing done. The next poll returns `tv_id` + `device_secret` once.
 5. The TV stores both in its private storage (`files/relay/`, like `auth_token`; key wrapped with the Android
