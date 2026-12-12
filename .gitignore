@@ -16,3 +16,5 @@ node_modules/
 .wrangler/
 .dev.vars*
 .vscode/
+# Marketing drafts (local only)
+marketing/
