@@ -17,7 +17,50 @@ npm run deploy
 ```
 
 Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. Remote D1 has
-`0002_plans.sql` since 2026-12-12.
+`0002_plans.sql` since 2026-12-12. `0003_subscriptions.sql` is not applied yet: the next deploy needs it, PayPal or not.
+
+## Paid Pro (PayPal)
+
+How it works: [payments](../architecture/subscriptions-proposal.md#payments). Blank settings = not on sale.
+
+### Try it in the sandbox
+
+1. On developer.paypal.com make a sandbox app. Put its `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in
+   `apps/relay/.dev.vars` (gitignored).
+2. In `apps/relay`:
+   ```
+   node scripts/paypal-setup.mjs --sandbox      # prints 4 more settings: add them to .dev.vars
+   npx wrangler d1 migrations apply tvmcp-relay --local
+   npm run dev
+   ```
+3. Open `http://localhost:8787`, subscribe and pay with the sandbox buyer account.
+
+PayPal cannot send webhooks to localhost: the return page stores the subscription instead. To test webhooks, expose the
+dev server at a public https address and rerun the script with `--webhook https://<address>`. Never set sandbox values on
+the deployed relay: test money would buy real Pro.
+
+### Go live
+
+1. Decide `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
+2. Migration: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
+3. With the live app's `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in the environment (not on the command line):
+   `node scripts/paypal-setup.mjs --live --webhook https://remote-tv.wild-fire-burn.link`.
+4. Secrets: `npx wrangler secret put` for `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and the printed
+   `PAYPAL_WEBHOOK_ID`. Each one takes effect at once; nothing is on sale yet.
+5. Put the printed `PAYPAL_ENV`, `PAYPAL_PLAN_MONTHLY` and `PAYPAL_PLAN_YEARLY` in `wrangler.jsonc` `vars`.
+6. `npm run deploy`. Subscribe once with a real account, then cancel and refund it.
+
+Stop selling: set `SALES.refundRule` to null and deploy. Keep the PayPal settings, so that subscribers still renew and
+can cancel.
+
+### Refund a payment
+
+1. In PayPal, open the payment (Activity) and choose Refund.
+2. If the subscription is still active, cancel it there too (Pay & Get Paid › Subscriptions), or it renews.
+
+The relay does not react to refunds: Pro stays until the paid date. Payments logged as `subscription_without_user`
+(Workers logs, kept 7 days) belong to deleted accounts: find the subscription id in PayPal and refund it; it is already
+cancelled.
 
 ## TV APK at `/apk`
 
@@ -36,7 +79,7 @@ answers 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vn
 5. Deploy: `npm run deploy`. Note the URL (`https://tvmcp-relay.<account>.workers.dev`) or add a custom domain in
    `wrangler.jsonc` (`routes` with `custom_domain: true`). The passkey rpID is the host, so pick the final host
    before creating the account.
-6. Secrets: none are required. Optional later: `CONSENT_SECRET` if remembered consent is added
+6. Secrets: none are required. For paid Pro: [PayPal](#paid-pro-paypal). Optional later: `CONSENT_SECRET` if remembered consent is added
    (`npx wrangler secret put CONSENT_SECRET`).
 7. Open the relay URL and create the first account with a passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards
    (`wrangler.jsonc` `vars`; only the first account ever may register without it).

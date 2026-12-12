@@ -23,6 +23,7 @@ assistant to your TV.
 | Rate-limit counters (keyed by IP address or account id), including the number of relay calls in your current day on the free plan | Prevent abuse, apply the free plan's daily limit | Count for up to 24 hours, then removed by a daily clean-up |
 | Plan: the date your Pro ends, if you have or had Pro | Apply your plan | Until you delete your account |
 | Coupon redemptions (which coupon, when, your account id) | Apply a coupon once per account and count its uses | Kept; your account id is removed when you delete your account |
+| Subscription, if you buy one: PayPal's subscription id, plan, status, date paid until. Never card or bank details, which only PayPal gets | Apply your plan, let you cancel | Until you delete your account. If a payment arrives afterwards, its subscription id is in the service logs |
 | OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |
 | AI app registrations (name, redirect address; not linked to your account) | Let an AI app identify itself | Up to 90 days after last use |
 | Service logs (Cloudflare Workers observability): request URL and metadata, IP address, tool name, TV id, duration, result code | Operate, debug, secure the service | {{LOG_RETENTION}} |
@@ -49,6 +50,7 @@ Only to provide, secure and improve the service. No selling, no advertising, no 
 ## 6. Who we share with
 - Cloudflare (hosting, database, logs) as our processor.
 - The AI provider you connect, by your choice.
+- PayPal, if you subscribe: it takes the payment under its own policy and receives your account id with the order.
 - Authorities when legally required.
 
 ## 7. Your choices and rights

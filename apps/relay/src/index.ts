@@ -3,17 +3,20 @@
 import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
-import { accountPage, deleteAccountAction, disconnectAction, redeemAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
+import { accountPage, deleteAccountAction, disconnectAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset } from "./pages/assets";
 import { privacyPage, termsPage } from "./pages/legal";
+import { cancelAction, redeemAction, returnAction, subscribeAction } from "./pages/plan";
 import { pricingPage } from "./pages/pricing";
 import { pairAction, pairPage } from "./pages/pair";
 import { messagePage } from "./pages/shell";
 import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
+import { paypalWebhook } from "./paypal-webhook";
 import { addPasskeyOptions, addPasskeyVerify, loginOptions, loginVerify, signupOptions, signupVerify } from "./passkeys";
 import { sameOrigin } from "./sessions";
+import { syncOverdue } from "./subscriptions";
 import { jsonError } from "./util";
 
 export { TvLink } from "./tvlink";
@@ -33,6 +36,10 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/tvs/unpair": { POST: unpairAction },
   "/apps/disconnect": { POST: disconnectAction },
   "/plan/redeem": { POST: redeemAction },
+  "/plan/subscribe": { POST: subscribeAction },
+  "/plan/return": { GET: returnAction },
+  "/plan/cancel": { POST: cancelAction },
+  "/paypal/webhook": { POST: paypalWebhook },
   "/signout": { POST: signOutAction },
   "/signout/everywhere": { POST: signOutEverywhereAction },
   "/account/delete": { POST: deleteAccountAction },
@@ -83,5 +90,6 @@ export default {
   },
   async scheduled(_controller, env) {
     await deleteExpired(env.DB);
+    await syncOverdue(env);
   },
 } satisfies ExportedHandler<Env>;

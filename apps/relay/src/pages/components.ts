@@ -2,6 +2,9 @@
 import { escapeHtml } from "../util";
 import { icon, type IconName } from "./icons";
 
+/** `12 Dec 2026` */
+export const shortDate = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 /** 3-step progress: 1 sign in, 2 link TV, 3 add to AI. `at` = current step. */
 export function steps(at: 1 | 2 | 3): string {
   const names = ["Sign in", "Link TV", "Add to AI"];

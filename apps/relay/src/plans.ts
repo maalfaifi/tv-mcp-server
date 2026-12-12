@@ -1,18 +1,37 @@
-// Plans: Free has a daily number of relay calls, Pro (until `users.pro_until`) has no limit. The only module that
-// knows them. Design: docs/architecture/subscriptions-proposal.md.
+// Plans: Free has a daily number of relay calls, Pro has no limit. The only module that decides who has Pro: until
+// the later of `users.pro_until` (coupons, grants) and the paid time of a subscription (subscriptions.ts).
+// Design: docs/architecture/subscriptions-proposal.md.
 import { couponCodeHash } from "./coupon-code";
-import { hit, rateLimit, rateWindow, type User } from "./db";
+import { hit, rateLimit, rateWindow, type Subscription, type User } from "./db";
 import { now, randomToken } from "./util";
 
 export const FREE_CALLS_PER_DAY = 100;
 const DAY_MS = 24 * 3600_000;
 export const REDEEM_FAILURE_LIMIT = { count: 10, windowMs: 15 * 60_000 }; // wrong codes per user
 
+/** A renewal's webhook can come late (PayPal retries it for 3 days), so an active subscription outlives its paid time. */
+const GRACE_MS = 3 * DAY_MS;
+const LIFETIME_MS = 50 * 365 * DAY_MS; // Pro for longer than this reads as "for life"
+
 const callsKey = (userId: string) => `calls:${userId}`;
 
-export function isPro(user: User): user is User & { pro_until: number } {
-  return (user.pro_until ?? 0) > now();
+/** When the Pro a subscription gives ends; 0 = it gives none (no confirmed payment). */
+export function subscriptionProUntil(s: Subscription): number {
+  if (s.paid_until === null) return 0;
+  return s.paid_until + (s.status === "ACTIVE" ? GRACE_MS : 0);
 }
+
+/** When the user's Pro ends; past or 0 = Free. */
+export function proUntil(user: User): number {
+  return Math.max(user.pro_until ?? 0, ...user.subscriptions.map(subscriptionProUntil));
+}
+
+export const isPro = (user: User): boolean => proUntil(user) > now();
+export const isForLife = (user: User): boolean => proUntil(user) - now() > LIFETIME_MS;
+
+/** Whether a coupon's days, which start now, would run alongside a subscription and be wasted. */
+export const couponWouldBeWasted = (user: User): boolean =>
+  user.subscriptions.some((s) => s.status === "ACTIVE" || subscriptionProUntil(s) > now());
 
 /** Counts one call against the Free limit; false = limit reached. The day starts at the first call. */
 export async function takeCall(db: D1Database, user: User): Promise<boolean> {

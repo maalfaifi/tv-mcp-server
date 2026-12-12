@@ -1,7 +1,7 @@
 // /privacy and /terms: short and factual, the published text. Longer drafts for a lawyer: docs/legal/.
 // Keep the tables true: change them with every change to what the relay stores.
 import { escapeHtml } from "../util";
-import { BRAND } from "./brand";
+import { BRAND, SALES } from "./brand";
 import { page } from "./shell";
 
 const NAME = escapeHtml(BRAND.name);
@@ -10,7 +10,11 @@ const UPDATED = `<p class="muted">Last updated 12 December 2026.</p>`;
 const section = (title: string, body: string) => `<section><h2>${title}</h2>${body}</section>`;
 const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 
-const PRIVACY = `<h1>Privacy</h1>${UPDATED}
+/** The owner's contact and refund rule, once decided (brand.ts). */
+const contact = () => (SALES.supportEmail ? section("Contact", `<p>${escapeHtml(SALES.supportEmail)}</p>`) : "");
+const refunds = () => (SALES.refundRule ? `<p>${escapeHtml(SALES.refundRule)}</p>` : "");
+
+const privacy = () => `<h1>Privacy</h1>${UPDATED}
 ${section(
   "Not stored",
   `<p>What goes through the relay: screen text, screenshots, text your AI types, links and results. It passes through memory to connect your AI app and your TV.</p>
@@ -23,15 +27,17 @@ ${section(
     "<strong>TVs:</strong> name, model, app version and when it last connected, until you unlink the TV.",
     "<strong>AI apps:</strong> name, web address and connection date, until you disconnect the app or it goes unused for 90 days.",
     "<strong>Plan:</strong> when Pro ends and which codes you redeemed. A redeemed code stays counted after you delete your account, without your account on it.",
+    "<strong>Subscription, if you buy one:</strong> PayPal's subscription id, plan, status and the date you paid until, until you delete the account. PayPal takes the payment; we never get your card or bank details.",
     "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours; a daily clean-up then removes them.",
-    "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days.",
+    "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days. Also the subscription id, if a payment arrives for a deleted account.",
   ]),
 )}
-${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
+${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
 ${section("On the TV", `<p>The app reads the screen only when your AI asks, through Android's accessibility service. It keeps its access keys on the TV.</p>`)}
-${section("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}`;
+${section("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}
+${contact()}`;
 
-const TERMS = `<h1>Terms</h1>${UPDATED}
+const terms = () => `<h1>Terms</h1>${UPDATED}
 <p>By using the ${NAME} app or relay, you agree to this.</p>
 ${section(
   "AI acts on your TV",
@@ -58,9 +64,14 @@ ${section(
   `<p>Free has a daily limit of relay calls, shown under <a href="/pricing">pricing</a>; calls that fail on the TV count. Pro has no daily limit. A code works once per account, has no cash value and may expire. Deleting your account ends your Pro.</p>`,
 )}
 ${section(
+  "Subscriptions",
+  `<p>When Pro is sold by subscription, the price and billing period are shown before you pay, and PayPal takes the payment. It renews automatically every month or year until you cancel, on the account page or in PayPal. You then keep Pro until the end of the time you paid for. Deleting your account cancels the subscription.</p>${refunds()}`,
+)}
+${section(
   "No guarantee",
   `<p>This is an early service, provided as is. It can change, break or end. As far as the law allows, we are not liable for what an AI does on your TV, including purchases. Rights the law gives you stay yours.</p>`,
-)}`;
+)}
+${contact()}`;
 
-export const privacyPage = () => page("Privacy", PRIVACY, { layout: "read" });
-export const termsPage = () => page("Terms", TERMS, { layout: "read" });
+export const privacyPage = () => page("Privacy", privacy(), { layout: "read" });
+export const termsPage = () => page("Terms", terms(), { layout: "read" });

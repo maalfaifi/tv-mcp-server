@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import worker from "../src/index";
 import { FREE_CALLS_PER_DAY, takeCall } from "../src/plans";
-import type { User } from "../src/db";
+import type { Subscription, User } from "../src/db";
 import { createUser } from "./helpers";
 
 const HOUR = 3600_000;
@@ -29,5 +29,5 @@ it("the daily clean-up deletes expired rows only and keeps a running calls count
   expect(await column("SELECT COUNT(*) FROM sessions WHERE id_hash != 'old'")).toEqual([1]);
   expect(await column("SELECT COUNT(*) FROM sessions")).toEqual([1]);
   expect(await column("SELECT key FROM rate_limits")).toEqual([calls]);
-  expect(await takeCall(env.DB, { id: user.id, pro_until: null } as User)).toBe(false); // still at the limit
+  expect(await takeCall(env.DB, { id: user.id, pro_until: null, subscriptions: [] as Subscription[] } as User)).toBe(false); // still at the limit
 });

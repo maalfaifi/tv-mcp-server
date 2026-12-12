@@ -45,8 +45,11 @@ streaming services) or the law; share accounts to evade limits.
 - The free plan includes a limited number of relay calls per day (a day starts at your first call; the pricing page
   shows the current number). Calls that fail on the TV count. Pro has no daily limit. Use on your own network does not
   go through the relay and is not limited.
-- Paid plans, prices and billing period are shown before purchase; taxes may apply.
-- Subscriptions renew automatically until cancelled; cancel {{where}}, effective at period end.
+- Paid plans, prices and billing period are shown before purchase; taxes may apply. PayPal takes the payment.
+- Subscriptions renew automatically every month or year until cancelled; cancel on the account page or in PayPal. Pro
+  then stays until the end of the paid period. To change plan, cancel and subscribe again.
+- If a renewal payment fails, Pro pauses; PayPal may stop the subscription.
+- Deleting your account cancels the subscription and ends Pro.
 - Coupons and promo codes: once per account, single use unless stated, no cash value, non-transferable, may expire, may be withdrawn
   for abuse; cannot be combined unless stated.
 - Refunds: {{policy}}, subject to mandatory consumer law.

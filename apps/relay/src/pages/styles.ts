@@ -192,7 +192,10 @@ progress { display: block; width: 100%; height: 8px; margin: 12px 0; border: 0; 
 progress::-webkit-progress-bar { background: var(--surface-2); }
 progress::-webkit-progress-value { border-radius: 4px; background: var(--primary); }
 progress::-moz-progress-bar { border-radius: 4px; background: var(--primary); }
-.redeem { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--outline); }
+.part { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--outline); }
+.part p + form { margin-top: 16px; }
+.subscribe { display: grid; justify-items: start; gap: 16px; }
+.subscribe .check { width: 100%; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .setting > div { flex: 1 1 16rem; min-width: 0; }
 

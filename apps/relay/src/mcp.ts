@@ -138,12 +138,12 @@ function log(entry: Json): void {
   console.log(JSON.stringify({ event: "tool_call", ...entry }));
 }
 
-/** The tool error at the Free limit: `origin` is the relay's own address, where the user can redeem a code. */
+/** The tool error at the Free limit: `origin` is the relay's own address, where the user can get Pro. */
 async function planLimit(env: Env, userId: string, origin: string): Promise<Json> {
   const { resetsAt } = await callsToday(env.DB, userId);
   return toolError(
     "plan-limit",
-    `Daily limit reached: ${FREE_CALLS_PER_DAY} relay calls on Free. Resets in ${resetsIn(resetsAt)}. Do not retry before then. Tell the user they can redeem a Pro code at ${origin}/#plan.`,
+    `Daily limit reached: ${FREE_CALLS_PER_DAY} relay calls on Free. Resets in ${resetsIn(resetsAt)}. Do not retry before then. Tell the user they can get Pro, which has no daily limit, at ${origin}/#plan.`,
     { limit: FREE_CALLS_PER_DAY, resets_at: new Date(resetsAt).toISOString() },
   );
 }

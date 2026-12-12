@@ -1,13 +1,24 @@
 // D1 access: users, TVs, links and rate limits. Pairing, sessions and passkeys keep their own queries.
+import type { Plan } from "./pages/brand";
 import { now, sha256Hex, timingSafeEqual } from "./util";
+
+/** A PayPal subscription as stored; subscriptions.ts writes it. */
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  status: "ACTIVE" | "SUSPENDED" | "CANCELLED" | "EXPIRED";
+  paid_until: number | null;
+}
 
 export interface User {
   id: string;
   name: string;
   webauthn_user_id: string;
   created_at: number;
-  /** Epoch ms; read it through plans.ts. */
+  /** Pro from coupons and grants, epoch ms. Whether the user has Pro: plans.ts. */
   pro_until: number | null;
+  /** Every subscription the user ever had. */
+  subscriptions: Subscription[];
 }
 
 export interface UserTv {
@@ -19,15 +30,26 @@ export interface UserTv {
   last_seen: number | null;
 }
 
+/** One query: it runs on every MCP call. */
 export async function getUser(db: D1Database, id: string): Promise<User | null> {
-  return db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first<User>();
+  const row = await db
+    .prepare(
+      `SELECT u.*, (
+         SELECT json_group_array(json_object('id', s.id, 'plan', s.plan, 'status', s.status, 'paid_until', s.paid_until))
+         FROM subscriptions s WHERE s.user_id = u.id
+       ) AS subscriptions FROM users u WHERE u.id = ?`,
+    )
+    .bind(id)
+    .first<Omit<User, "subscriptions"> & { subscriptions: string }>();
+  return row && { ...row, subscriptions: JSON.parse(row.subscriptions) as Subscription[] };
 }
 
 export async function countUsers(db: D1Database): Promise<number> {
   return (await db.prepare("SELECT COUNT(*) AS n FROM users").first<number>("n")) ?? 0;
 }
 
-/** Deletes the user; passkeys, sessions, TV links and pairings cascade. Revoke grants and unpair TVs first. */
+/** Deletes the user; passkeys, sessions, TV links, pairings and subscriptions cascade. Cancel subscriptions,
+ * revoke grants and unpair TVs first. */
 export async function deleteUser(db: D1Database, id: string): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM webauthn_challenges WHERE user_id = ?").bind(id),

@@ -17,7 +17,12 @@
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
   "vars": {
     // "true" lets anyone register an account. The first account ever can always register.
-    "ALLOW_SIGNUP": "true"
+    "ALLOW_SIGNUP": "true",
+    // Paid Pro: blank = not on sale. Only "live" values here; sandbox ones go in .dev.vars, or anyone could get Pro with
+    // test money. Values: scripts/paypal-setup.mjs. Secrets, not here: PAYPAL_CLIENT_ID, _CLIENT_SECRET, _WEBHOOK_ID.
+    "PAYPAL_ENV": "",
+    "PAYPAL_PLAN_MONTHLY": "",
+    "PAYPAL_PLAN_YEARLY": ""
   },
   "d1_databases": [
     {

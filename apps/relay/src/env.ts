@@ -9,6 +9,14 @@ export interface Env {
   ASSETS: Fetcher;
   /** "true": anyone may register an account. The first account ever may always register. */
   ALLOW_SIGNUP?: string;
+  /** Paid Pro (src/paypal.ts, src/subscriptions.ts); blank = not configured. "sandbox" or "live". */
+  PAYPAL_ENV?: string;
+  PAYPAL_PLAN_MONTHLY?: string;
+  PAYPAL_PLAN_YEARLY?: string;
+  /** Secrets. */
+  PAYPAL_CLIENT_ID?: string;
+  PAYPAL_CLIENT_SECRET?: string;
+  PAYPAL_WEBHOOK_ID?: string;
   /** Injected by OAuthProvider into the default handler's env. */
   OAUTH_PROVIDER: OAuthHelpers;
 }

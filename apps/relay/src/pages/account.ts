@@ -1,20 +1,20 @@
-// `/`: the account page (sign in/up, TVs, connected apps, plan, passkeys, connector URL, sign out, delete) and its actions.
+// `/`: the account page (sign in/up, TVs, connected apps, plan (plan.ts), passkeys, connector URL, sign out, delete) and its actions.
 import { cleanTvName, deleteUser, listUserTvs, renameTv, userOwnsTv, type User } from "../db";
 import type { Env } from "../env";
 import { connectedApps, revokeGrants, type ConnectedApp } from "../grants";
 import { unpairTv } from "../pairing";
 import { signupAllowed } from "../passkeys";
-import { callsToday, FREE_CALLS_PER_DAY, isPro, redeem, resetsIn } from "../plans";
 import { clearedSessionCookie, destroyAllSessions, destroySession, sameOrigin, sessionUser, signedInRecently } from "../sessions";
+import { cancelSubscriptions, liveSubscriptions } from "../subscriptions";
 import type { LinkStatus } from "../tvlink";
-import { escapeHtml, now } from "../util";
+import { escapeHtml } from "../util";
 import { BRAND } from "./brand";
-import { signInButton, steps } from "./components";
+import { shortDate, signInButton, steps } from "./components";
+import { seeOther, signedInForm } from "./forms";
 import { icon, type IconName } from "./icons";
 import { landingBody } from "./landing";
+import { paypalDown, planSection } from "./plan";
 import { messagePage, page } from "./shell";
-
-const shortDate = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 type TvRow = Awaited<ReturnType<typeof listUserTvs>>[number];
 
@@ -68,27 +68,6 @@ function appList(apps: ConnectedApp[]): string {
   return `<ul class="items">${items.join("")}</ul>
 <p class="muted">Disconnecting can take about a minute to take effect everywhere.</p>`;
 }
-
-const LIFETIME_MS = 50 * 365 * 24 * 3600_000; // Pro for longer than this reads as "for life"
-
-async function planStatus(env: Env, user: User): Promise<string> {
-  if (isPro(user)) {
-    const until = user.pro_until - now() > LIFETIME_MS ? "Pro for life" : `Pro until ${shortDate(user.pro_until)}`;
-    return `<p class="plan-line"><strong>${until}</strong></p><p class="muted">Unlimited relay calls.</p>`;
-  }
-  const { used, resetsAt } = await callsToday(env.DB, user.id);
-  return `<p class="plan-line" id="usage">Free: ${used} of ${FREE_CALLS_PER_DAY} relay calls today${used ? `, resets in ${resetsIn(resetsAt)}` : ""}</p>
-<progress max="${FREE_CALLS_PER_DAY}" value="${used}" aria-labelledby="usage"></progress>
-<p class="muted">Pro has no daily limit. <a href="/pricing">Compare plans</a></p>`;
-}
-
-const REDEEM_FORM = `<form method="post" action="/plan/redeem" class="redeem">
-<label for="code">Have a code?</label>
-<div class="field-row">
-<input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="PRO-XXXX-XXXX-XXXX" required>
-<button type="submit">Redeem</button>
-</div>
-</form>`;
 
 /** How to add the relay to an AI app. */
 function connectGuide(mcpUrl: string, main: boolean): string {
@@ -145,7 +124,7 @@ ${setting(
 )}
 ${setting(
   "Delete account",
-  "Deletes your account and passkeys, unlinks your TVs and disconnects your AI apps.",
+  `Deletes your account and passkeys, unlinks your TVs and disconnects your AI apps.${liveSubscriptions(user).length ? " Cancels your subscription; Pro ends at once." : ""}`,
   `<form method="post" action="/account/delete" data-confirm="Delete ${escapeHtml(user.name)}'s account? This cannot be undone."><button type="submit" class="danger">Delete account</button></form>`,
 )}
 </ul>`;
@@ -159,7 +138,7 @@ export async function accountPage(request: Request, env: Env): Promise<Response>
   const [tvs, apps, plan] = await Promise.all([
     listUserTvs(env.DB, user.id),
     connectedApps(env.OAUTH_PROVIDER, user.id),
-    planStatus(env, user),
+    planSection(env, user),
   ]);
   // While adding an AI app is the next step, the guide is up there; otherwise it waits here.
   const guide =
@@ -175,7 +154,7 @@ ${SECTION_NAV}
 ${nextStep(host, mcpUrl, tvs.length > 0, apps.length > 0)}
 <section id="tvs"><h2>TVs</h2><div class="card">${await tvList(env, tvs)}${tvs.length ? `<p class="add"><a class="btn" href="/pair">Link another TV</a></p>` : ""}</div></section>
 <section id="apps"><h2>AI apps</h2><div class="card">${appList(apps)}${guide}</div></section>
-<section id="plan"><h2>Plan</h2><div class="card">${plan}${REDEEM_FORM}</div></section>
+<section id="plan"><h2>Plan</h2><div class="card">${plan}</div></section>
 <section id="security"><h2>Security</h2><div class="card">${security(user)}</div></section>
 </div>
 </div>`,
@@ -183,14 +162,6 @@ ${nextStep(host, mcpUrl, tvs.length > 0, apps.length > 0)}
   );
 }
 
-async function signedInForm(request: Request, env: Env): Promise<{ user: User; form: FormData } | Response> {
-  if (!sameOrigin(request)) return messagePage("Refused", "This request did not come from this site.", 403);
-  const user = await sessionUser(env.DB, request);
-  if (!user) return messagePage("Signed out", "Sign in again.", 401);
-  return { user, form: await request.formData() };
-}
-
-const backHome = (headers: Record<string, string> = {}) => new Response(null, { status: 303, headers: { Location: "/", ...headers } });
 const SIGNED_OUT = { "Set-Cookie": clearedSessionCookie };
 
 // POST /tvs/rename
@@ -200,7 +171,7 @@ export async function renameAction(request: Request, env: Env): Promise<Response
   const name = cleanTvName(r.form.get("name"));
   if (!name) return messagePage("Not renamed", "A TV name has 1 to 40 characters.", 400);
   if (!(await renameTv(env.DB, r.user.id, String(r.form.get("tv_id") ?? ""), name))) return messagePage("Not found", "No such TV.", 404);
-  return backHome();
+  return seeOther("/");
 }
 
 // POST /tvs/unpair
@@ -210,14 +181,14 @@ export async function unpairAction(request: Request, env: Env): Promise<Response
   const tvId = String(r.form.get("tv_id") ?? "");
   if (!(await userOwnsTv(env.DB, r.user.id, tvId))) return messagePage("Not found", "No such TV.", 404);
   await unpairTv(env, tvId);
-  return backHome();
+  return seeOther("/");
 }
 
 // POST /signout
 export async function signOutAction(request: Request, env: Env): Promise<Response> {
   if (!sameOrigin(request)) return messagePage("Refused", "This request did not come from this site.", 403);
   await destroySession(env.DB, request);
-  return backHome(SIGNED_OUT);
+  return seeOther("/", SIGNED_OUT);
 }
 
 // POST /apps/disconnect
@@ -225,17 +196,7 @@ export async function disconnectAction(request: Request, env: Env): Promise<Resp
   const r = await signedInForm(request, env);
   if (r instanceof Response) return r;
   await revokeGrants(env.OAUTH_PROVIDER, r.user.id, String(r.form.get("client_id") ?? ""));
-  return backHome();
-}
-
-// POST /plan/redeem
-export async function redeemAction(request: Request, env: Env): Promise<Response> {
-  const r = await signedInForm(request, env);
-  if (r instanceof Response) return r;
-  if ((await redeem(env.DB, r.user.id, r.form.get("code"))) === null) {
-    return messagePage("Not redeemed", "That code did not work: it may be mistyped, used or expired. After 10 wrong codes, wait 15 minutes.", 400);
-  }
-  return backHome();
+  return seeOther("/");
 }
 
 // POST /signout/everywhere. Sessions go last: if revoking fails, the user is still signed in and can retry.
@@ -244,7 +205,7 @@ export async function signOutEverywhereAction(request: Request, env: Env): Promi
   if (r instanceof Response) return r;
   await revokeGrants(env.OAUTH_PROVIDER, r.user.id);
   await destroyAllSessions(env.DB, r.user.id);
-  return backHome(SIGNED_OUT);
+  return seeOther("/", SIGNED_OUT);
 }
 
 // POST /account/delete. The user row goes last: if a step fails, the user is still signed in and can retry.
@@ -262,6 +223,11 @@ ${signInButton("/")}
 </section>`,
       { status: 403 },
     );
+  }
+  try {
+    await cancelSubscriptions(env, r.user); // first: a deleted account must never be charged again
+  } catch (e) {
+    return paypalDown(e, "Not deleted", "PayPal did not confirm that your subscription is cancelled, so nothing was deleted. Try again in a few minutes.");
   }
   await revokeGrants(env.OAUTH_PROVIDER, r.user.id);
   for (const tv of await listUserTvs(env.DB, r.user.id)) await unpairTv(env, tv.tv_id);
