@@ -7,7 +7,7 @@ Relay: `https://remote-tv.wild-fire-burn.link` (running your own: [deploy the re
 
 ## 1. Pair the TV
 
-1. In the server app, **Turn on remote control**. It shows a code and a QR code.
+1. Open the server app on the TV. It shows a code and a QR code (if not: **New code**).
 2. Scan the QR code, sign in with your passkey and type the last 4 letters of the code on the TV. Or open
    `https://remote-tv.wild-fire-burn.link/pair`, sign in and type the whole code.
 3. Check that the TV model is yours, name the TV and press **Link TV**. Link only a TV you are looking at: if someone
