@@ -146,4 +146,3 @@ contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC
   not classified (arrows are never flagged, spec section 9.2). Only CENTER, `tv_select`, `tv_type` submit and links
   are commit actions.
 - Launcher "Remove from favorites" is not covered by the safety floor.
-- `android:debuggable="true"` is for development only (it allows `run-as`).

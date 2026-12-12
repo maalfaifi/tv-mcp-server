@@ -5,8 +5,9 @@ Register the TV's server in Claude Code on a computer on the same network (decis
 
 ## 1. Get the token
 
-The server's screen on the TV shows it, with the exact command below filled in. Development builds also give it over
-ADB:
+On the TV, open the server's screen and press **More options**: it shows the token and the exact command below filled
+in. A [debug build](../guides/build-and-install.md#release-and-debug-builds) also gives it over ADB (a release build
+refuses `run-as`):
 
 ```
 adb -s <tv-ip>:5555 shell run-as app.androidtv.mcpserver cat files/auth_token
@@ -22,7 +23,7 @@ Keep the token in Claude's own config or an environment variable, never in a rep
 claude mcp add --transport http tv http://<tv-ip>:8765/mcp --header "Authorization: Bearer <token>"
 ```
 
-Or, without printing the token:
+Or, with a debug build, without printing the token:
 
 ```
 claude mcp add --transport http tv http://<tv-ip>:8765/mcp \

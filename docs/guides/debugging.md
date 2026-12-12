@@ -1,7 +1,9 @@
 # Debug the server on the TV
 
-Logs, node dumps and the debug knobs of debuggable builds. Every knob goes through `DumpReceiver`, guarded by
-`android.permission.DUMP`, which adb's shell holds and ordinary apps cannot get. Commands assume
+Logs, node dumps and debug knobs. Install the
+[debug build](build-and-install.md#release-and-debug-builds) first: reading dumps (`run-as`) and the `relay_*` knobs
+need it; logs and the other knobs also work on a release build. Dumps and knobs go through `DumpReceiver`, guarded
+by `android.permission.DUMP`, which adb's shell holds and ordinary apps cannot get. Commands assume
 `adb -s 192.168.8.102:5555`.
 
 ## Logs
@@ -35,8 +37,8 @@ a server restart resets them.
 | `--es type_skip ime_submit` | `tv_type` submit presses ENTER instead of the editor action | `--es type_skip none` |
 | `--es input_backend accessibility` | Every call takes the accessibility path ([input paths](../architecture/input-paths.md)) | `--es input_backend auto` |
 | `--es input_backend adb` | Every call takes the ADB path | `--es input_backend auto` |
-| `--es relay_url https://relay.example.com` | Sets `files/relay/url` (persists); restarts the server | `--es relay_url none` |
-| `--ez relay_on true` / `relay_off` / `relay_unpair` | Remote control on, off, unpair | |
+| `--es relay_url https://relay.example.com` | Debug build. Sets `files/relay/url` (persists); restarts the server | `--es relay_url none` |
+| `--ez relay_on true` / `relay_off` / `relay_unpair` | Debug build. Remote control on, off, unpair | |
 
 ## Restore the keyboard
 

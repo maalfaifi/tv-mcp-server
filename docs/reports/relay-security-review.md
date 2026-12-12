@@ -15,6 +15,7 @@ Anyone with ADB to the TV (and "Allow full access" turns ADB on) can `run-as` th
 (LAN MCP token, full control), attach a debugger and pull the relay device secret after Keystore unwrap, or inject
 code. Fix: release build without `debuggable`; a debug variant for dev only; build.sh flag; move dev token readout
 to an on-screen/QR path.
+**Fixed 2026-12-12**: release build is not debuggable, `build.sh` enforces it ([builds](../guides/build-and-install.md#release-and-debug-builds)); not deployed yet.
 
 H2. Consent phishing through open DCR. `src/oauth.ts:22` (`/register` open), `src/pages/authorize.ts:13-22`.
 Anyone registers a client named "Claude" with redirect `https://evil.example/cb`, sends the victim an

@@ -36,10 +36,12 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md; results in
   docs/reports/live-suite-results.md.
 - Build: `apps/androidtv-mcp-server/build.sh` (relay: `TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link`)
-  → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`. Details: docs/guides/build-and-install.md.
+  → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` (release). `TVMCP_DEBUG=1` → debuggable
+  `androidtv-mcp-server-debug.apk`, dev only. Details: docs/guides/build-and-install.md.
 - Install/start (only with the owner's OK): `adb -s 192.168.8.102:5555 install -r apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`,
   then `adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity`.
-- Token: `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`. Endpoint
+- Token: on the TV, server's screen → More options. Debug build only:
+  `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`. Endpoint
   `http://192.168.8.102:8765/mcp`.
 - Debug (node dumps, `DumpReceiver` knobs, logcat): docs/guides/debugging.md.
 

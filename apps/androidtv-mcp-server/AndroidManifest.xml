@@ -2,7 +2,7 @@
 <!--
   Android TV MCP server. minSdk 26 / targetSdk 34 (Play Protect on the target TV blocks low targetSdk APKs);
   compiled against platform 29 (Android 10). versionCode/versionName are set by build.sh from protocol/VERSION.
-  debuggable="true" is deliberate for development: `adb shell run-as app.androidtv.mcpserver cat files/auth_token`.
+  Never set android:debuggable here: build.sh injects it for the dev build only (TVMCP_DEBUG=1).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.androidtv.mcpserver">
@@ -31,7 +31,6 @@
         android:banner="@drawable/banner"
         android:icon="@drawable/banner"
         android:allowBackup="false"
-        android:debuggable="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity android:name=".android.MainActivity" android:exported="true">
