@@ -25,6 +25,14 @@ export async function countUsers(db: D1Database): Promise<number> {
   return (await db.prepare("SELECT COUNT(*) AS n FROM users").first<number>("n")) ?? 0;
 }
 
+/** Deletes the user; passkeys, sessions, TV links and pairings cascade. Revoke grants and unpair TVs first. */
+export async function deleteUser(db: D1Database, id: string): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM webauthn_challenges WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(id),
+  ]);
+}
+
 export async function listUserTvs(db: D1Database, userId: string): Promise<UserTv[]> {
   const { results } = await db
     .prepare(

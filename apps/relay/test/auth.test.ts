@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { signupAllowed, webauthn } from "../src/passkeys";
+import { REGISTER_LIMIT } from "../src/oauth";
 import { createUser, fetchRelay, getAccessToken, ORIGIN, pairTv, postForm, postJson, REDIRECT_URI } from "./helpers";
 
 const real = { ...webauthn };
@@ -152,8 +153,67 @@ describe("/authorize", () => {
     const reg = await postJson("/register", { client_name: "<b>Claude</b>", redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: "none" });
     return (await reg.json<{ client_id: string }>()).client_id;
   }
-  const query = (clientId: string) =>
-    new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT_URI, code_challenge: "x".repeat(43), code_challenge_method: "S256", state: "s1" });
+  const query = (clientId: string, redirectUri = REDIRECT_URI) =>
+    new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirectUri, code_challenge: "x".repeat(43), code_challenge_method: "S256", state: "s1" });
+
+  const CHECKBOX = '<input type="checkbox" name="started" value="yes" required>';
+  const heading = (html: string) => /<h1>(.*?)<\/h1>/s.exec(html)![1]!;
+
+  it("names an unverified app by its redirect host, warns and asks who started it", async () => {
+    const user = await createUser();
+    const html = await (await fetchRelay(`/authorize?${query(await register())}`, { headers: { Cookie: user.cookie } })).text();
+    expect(heading(html)).toBe("Connect claude.example?");
+    expect(html).toContain('It calls itself "<bdi>&#60;b&#62;Claude&#60;/b&#62;</bdi>"');
+    expect(html).toContain("Allow gives claude.example control of your TVs");
+    expect(html).toContain(CHECKBOX);
+    expect(html).toContain('value="deny" formnovalidate');
+  });
+
+  it("does not connect an unverified app without the confirmation", async () => {
+    const user = await createUser();
+    const page = await fetchRelay(`/authorize?${query(await register())}`, { headers: { Cookie: user.cookie } });
+    const handle = /name="handle" value="([^"]+)"/.exec(await page.text())![1]!;
+    const cookies = [user.cookie, ...page.headers.getSetCookie().map((c) => c.split(";")[0])].join("; ");
+    const res = await postForm("/authorize", { handle, decision: "approve" }, { Cookie: cookies });
+    expect(res.status).toBe(400);
+    expect((await env.OAUTH_KV.list({ prefix: `grant:${user.id}:` })).keys).toEqual([]);
+  });
+
+  it("shows a verified app's name and domain, and still asks who started it", async () => {
+    const clientId = "https://ai.example/oauth/client.json";
+    const doc = { client_id: clientId, client_name: "Example AI", redirect_uris: ["https://ai.example/cb"], token_endpoint_auth_method: "none" };
+    const fetchDoc = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(doc));
+    try {
+      const user = await createUser();
+      const html = await (await fetchRelay(`/authorize?${query(clientId, "https://ai.example/cb")}`, { headers: { Cookie: user.cookie } })).text();
+      expect(heading(html)).toBe("Connect <bdi>Example AI</bdi> (ai.example)?");
+      expect(html).toContain("Allow gives ai.example control of your TVs");
+      expect(html).toContain(CHECKBOX);
+    } finally {
+      fetchDoc.mockRestore();
+    }
+  });
+
+  it("keeps the local-app warning for loopback redirects", async () => {
+    const redirectUri = "http://localhost:4321/callback";
+    const reg = await postJson("/register", { client_name: "Claude Code", redirect_uris: [redirectUri], token_endpoint_auth_method: "none" });
+    const { client_id } = await reg.json<{ client_id: string }>();
+    const user = await createUser();
+    const html = await (await fetchRelay(`/authorize?${query(client_id, redirectUri)}`, { headers: { Cookie: user.cookie } })).text();
+    expect(html).toContain("This sends access to an app on a computer (localhost)");
+    expect(html).not.toContain(CHECKBOX);
+  });
+
+  it("limits client registration per IP", async () => {
+    const from = (ip: string) =>
+      postJson("/register", { client_name: "x", redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: "none" }, { "CF-Connecting-IP": ip });
+    expect((await from("192.0.2.1")).status).toBe(201);
+    await env.DB.prepare("UPDATE rate_limits SET count = ? WHERE key = 'register:192.0.2.1'").bind(REGISTER_LIMIT.count).run();
+    const limited = await from("192.0.2.1");
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ error: "temporarily_unavailable" });
+    expect((await from("192.0.2.2")).status).toBe(201);
+  });
 
   it("asks to sign in first, then shows the escaped client name and redirect host", async () => {
     const clientId = await register();

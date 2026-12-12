@@ -4,6 +4,7 @@ import { now, randomToken, sha256Hex } from "./util";
 
 export const SESSION_COOKIE = "__Host-session";
 const SESSION_MS = 30 * 24 * 3600 * 1000;
+const RECENT_MS = 10 * 60 * 1000;
 
 export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie") ?? "";
@@ -30,22 +31,36 @@ export async function createSession(db: D1Database, userId: string): Promise<str
   return cookie(SESSION_COOKIE, id, SESSION_MS / 1000);
 }
 
-export async function sessionUser(db: D1Database, request: Request): Promise<User | null> {
+async function liveSession(db: D1Database, request: Request): Promise<{ user_id: string; created_at: number } | null> {
   const id = getCookie(request, SESSION_COOKIE);
   if (!id || id.length > 100) return null;
-  const row = await db
-    .prepare("SELECT user_id, expires_at FROM sessions WHERE id_hash = ?")
-    .bind(await sha256Hex(id))
-    .first<{ user_id: string; expires_at: number }>();
-  if (!row || row.expires_at < now()) return null;
-  return getUser(db, row.user_id);
+  return db
+    .prepare("SELECT user_id, created_at FROM sessions WHERE id_hash = ? AND expires_at >= ?")
+    .bind(await sha256Hex(id), now())
+    .first();
 }
 
-/** Deletes the session and returns the Set-Cookie value that clears it. */
-export async function destroySession(db: D1Database, request: Request): Promise<string> {
+export async function sessionUser(db: D1Database, request: Request): Promise<User | null> {
+  const session = await liveSession(db, request);
+  return session && getUser(db, session.user_id);
+}
+
+/** Whether this browser signed in recently enough for an irreversible action (a session starts with a passkey). */
+export async function signedInRecently(db: D1Database, request: Request): Promise<boolean> {
+  const session = await liveSession(db, request);
+  return !!session && now() - session.created_at <= RECENT_MS;
+}
+
+/** The Set-Cookie value that clears the session cookie. */
+export const clearedSessionCookie = cookie(SESSION_COOKIE, "", 0);
+
+export async function destroySession(db: D1Database, request: Request): Promise<void> {
   const id = getCookie(request, SESSION_COOKIE);
   if (id) await db.prepare("DELETE FROM sessions WHERE id_hash = ?").bind(await sha256Hex(id)).run();
-  return cookie(SESSION_COOKIE, "", 0);
+}
+
+export async function destroyAllSessions(db: D1Database, userId: string): Promise<void> {
+  await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId).run();
 }
 
 /** CSRF guard for state-changing requests from the relay's pages: Origin must be the relay itself. */

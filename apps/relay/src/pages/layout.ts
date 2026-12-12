@@ -62,11 +62,16 @@ ${body}
   return new Response(html, { status: init.status ?? 200, headers });
 }
 
-export function messagePage(title: string, message: string, status = 200): Response {
-  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to ${NAME}</a></p>`, { status });
+export function messagePage(title: string, message: string, status = 200, headers?: HeadersInit): Response {
+  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to ${NAME}</a></p>`, { status, headers });
 }
 
-/** Passkey sign-in, plus sign-up when allowed. The script reloads the page once signed in. */
+/** Once signed in, the script opens `next`, or reloads the page (do not omit `next` on a POST's response). */
+export function signInButton(next?: string): string {
+  return `<button type="button" class="primary" data-action="login"${next ? ` data-next="${escapeHtml(next)}"` : ""}>Sign in with a passkey</button>`;
+}
+
+/** Passkey sign-in, plus sign-up when allowed. */
 export function signInBlock(signupOpen: boolean, intro: string): string {
   const signup = signupOpen
     ? `<section class="card">
@@ -78,7 +83,7 @@ export function signInBlock(signupOpen: boolean, intro: string): string {
     : "";
   return `<p>${escapeHtml(intro)}</p>
 <section class="card">
-<button type="button" class="primary" data-action="login">Sign in with a passkey</button>
+${signInButton()}
 </section>
 ${signup}`;
 }
@@ -89,7 +94,7 @@ export const STYLES = `
 @media (prefers-color-scheme: dark) { :root { --fg: #F4F1EC; --bg: #0E0F13; --card: #1A1C22; --muted: #a3a5ad; --accent: #FF7A45; --link: #FF7A45;
   --btn: #FF7A45; --btn-fg: #0E0F13; --danger: #ff6b6b; --ok: #4cc26f; --border: #2b2e36; --field: #0E0F13; } }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); overflow-wrap: anywhere; }
 a { color: var(--link); }
 main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 header.brand { margin: 0 0 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
@@ -106,6 +111,8 @@ h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; margin: 0 0 .5
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin: 0 0 1rem; }
 label { display: block; font-size: .9rem; color: var(--muted); margin: .25rem 0; }
 input { width: 100%; font: inherit; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--field); color: var(--fg); margin-bottom: .7rem; }
+label.check { display: flex; gap: .6rem; align-items: flex-start; font-size: 1rem; color: var(--fg); margin: 0 0 1rem; }
+label.check input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--accent); }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input.code-input { font: 700 1.9rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase; padding: 1rem .5rem; }
 button, .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font: inherit; font-weight: 600; padding: .7rem 1.2rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; min-height: 44px; }
@@ -130,9 +137,9 @@ ol.ai { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6re
 ol.ai li { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; }
 ol.ai strong { display: block; }
 .try { font-weight: 700; color: var(--accent); }
-ul.tvs { list-style: none; padding: 0; margin: 0; }
-ul.tvs li { border-top: 1px solid var(--border); padding: .75rem 0; }
-ul.tvs li:first-child { border-top: 0; }
+ul.list { list-style: none; padding: 0; margin: 0; }
+ul.list li { border-top: 1px solid var(--border); padding: .75rem 0; }
+ul.list li:first-child { border-top: 0; }
 ol.quick { padding-left: 1.2rem; margin: 0; } ol.quick li { margin: 0 0 .8rem; }
 table.plans { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 0 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
 table.plans th, table.plans td { text-align: left; padding: .6rem .8rem; border-top: 1px solid var(--border); }
@@ -180,11 +187,11 @@ export const SCRIPT = `
     await post(verifyUrl, { response: regJSON(cred) });
   }
   const actions = {
-    async login() {
+    async login(el) {
       const opts = await post("/auth/login/options");
       const cred = await navigator.credentials.get({ publicKey: request(opts) });
       await post("/auth/login/verify", { response: authJSON(cred) });
-      location.reload();
+      if (el.dataset.next) location.assign(el.dataset.next); else location.reload();
     },
     async signup() {
       const name = (document.getElementById("signup-name") || {}).value || "";

@@ -1,7 +1,7 @@
 // TV pairing (RFC 8628 device grant, adapted) and the TV's own endpoints: protocol/relay.md sections 1-2.
 import { cleanTvName, deleteTv, freeSlug, getUser, hit, rateLimit, verifyTvSecret } from "./db";
 import type { Env } from "./env";
-import { json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str } from "./util";
+import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str } from "./util";
 
 export const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
 export const PAIRING_TTL_S = 600;
@@ -33,10 +33,6 @@ export function normalizeUserCode(raw: unknown): string | null {
 
 export function formatUserCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
-
-function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
 }
 
 // POST /tv/init

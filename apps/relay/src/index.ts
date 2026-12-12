@@ -2,7 +2,7 @@
 // through the OAuth provider, `/mcp`.
 import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
-import { accountPage, renameAction, signOutAction, unpairAction } from "./pages/account";
+import { accountPage, deleteAccountAction, disconnectAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset, messagePage } from "./pages/layout";
@@ -29,7 +29,10 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/authorize": { GET: authorizePage, POST: authorizeAction },
   "/tvs/rename": { POST: renameAction },
   "/tvs/unpair": { POST: unpairAction },
+  "/apps/disconnect": { POST: disconnectAction },
   "/signout": { POST: signOutAction },
+  "/signout/everywhere": { POST: signOutEverywhereAction },
+  "/account/delete": { POST: deleteAccountAction },
   "/tv/init": { POST: tvInit },
   "/tv/token": { POST: tvToken },
   "/tv/unpair": { POST: tvUnpair },

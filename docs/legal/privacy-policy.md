@@ -1,6 +1,6 @@
 # {{NAME}} Privacy Policy (DRAFT)
 
-> DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-11
+> DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-12
 > (`apps/relay/migrations/0001_init.sql`, KV OAuth storage, Workers logs). Update with each schema change.
 
 Last updated: {{DATE}}. Contact: {{CONTACT_EMAIL}}.
@@ -20,7 +20,8 @@ assistant to your TV.
 | TV id, TV name, model, app/contract version, last-seen time; TV secret (hash only) | Link and reach your TV | Until you unlink the TV |
 | Pairing requests (code, TV model, hashed device code) | Link a new TV | 10 minutes |
 | Rate-limit counters (keyed by IP address or account id) | Prevent abuse | Up to 24 hours |
-| OAuth records for connected AI apps (client name and redirect address, hashed tokens, your account id and name) | Let your AI app reach your TVs | Until the grant expires or is revoked |
+| OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |
+| AI app registrations (name, redirect address; not linked to your account) | Let an AI app identify itself | Up to 90 days after last use |
 | Service logs (Cloudflare Workers observability): request URL and metadata, IP address, tool name, TV id, duration, result code | Operate, debug, secure the service | {{LOG_RETENTION}} |
 
 We do NOT store the content that flows through the relay: screen text, screenshots, the text you ask the AI to
@@ -48,10 +49,12 @@ Only to provide, secure and improve the service. No selling, no advertising, no 
 - Authorities when legally required.
 
 ## 7. Your choices and rights
-- Unlink a TV or sign out on the account page; unlink from the TV app.
-- Disconnect an AI app at the provider and {{on our account page}}.
-- Delete your account: {{in-app button / email {{CONTACT_EMAIL}}}}. We delete your account, passkeys, sessions,
-  TV links and OAuth grants within {{N}} days; logs expire on their own schedule.
+- Unlink a TV, or sign out (this browser or everywhere), on the account page; unlink from the TV app.
+- Disconnect an AI app on the account page. It can take about a minute to take effect everywhere. "Sign out
+  everywhere" disconnects all AI apps.
+- Delete your account with "Delete account" on the account page (you may have to sign in again first). We delete your
+  account, passkeys, sessions, TV links and AI app connections immediately; copies can remain readable in Cloudflare's
+  caches for about a minute. Rate-limit counters and logs expire on their own schedule.
 - Access, correction, portability and objection rights where your law provides them (GDPR, UK GDPR, CCPA):
   contact {{CONTACT_EMAIL}}.
 

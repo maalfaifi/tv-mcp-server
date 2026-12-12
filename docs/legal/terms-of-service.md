@@ -56,13 +56,15 @@ responsible for them and do not endorse them. Trademarks belong to their owners.
 The service is provided as is and may change, be interrupted, or end. Features may differ by TV model.
 
 ## 11. Termination
-You may stop at any time: unlink your TVs, uninstall the app, delete your account ({{how}}). We may suspend or
+You may stop at any time: unlink your TVs, uninstall the app, disconnect AI apps or delete your account on the account
+page. We may suspend or
 close accounts that break these terms, threaten security, or as required by law, with notice where reasonable.
 On termination we delete your data as described in the Privacy Policy.
 
 ## 12. Data deletion
 Unlinking a TV deletes its link and credentials on the relay. Deleting your account deletes your account,
-passkeys, sessions, TV links and AI app grants within {{N}} days. Uninstalling the TV app deletes its local data.
+passkeys, sessions, TV links and AI app connections immediately; a disconnected AI app can keep access for about a
+minute. Deletion cannot be undone. Uninstalling the TV app deletes its local data.
 
 ## 13. Disclaimers and liability
 To the extent law allows: no warranties (fitness, accuracy, uninterrupted service); not liable for indirect or

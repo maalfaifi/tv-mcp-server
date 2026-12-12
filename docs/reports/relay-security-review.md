@@ -24,16 +24,19 @@ The page says "not verified" and shows the host, but in small muted text. Fix: f
 `clientDomain`) show a red warning naming the redirect host as the destination, and do not render the
 self-claimed name as the heading (use the host); optionally allowlist redirect hosts of known AI clients
 (claude.ai, chatgpt.com, gemini/google) and require a typed confirmation otherwise; rate-limit `/register`.
+Fixed 2026-12-12: red warning + required checkbox for every remote app (DCR and CIMD), host as heading for DCR, `/register` 60/h/IP.
 
 H3. No way to see or revoke AI grants; grants never revoked. `src/pages/authorize.ts:85`
 (`revokeExistingGrants: false`), `src/pages/account.ts` (no grant list). A leaked/stolen OAuth token or a phished
 grant (H2) stays valid until refresh expiry; unpairing a TV or signing out does not touch it. Fix: account page
 "Connected apps" list via `OAUTH_PROVIDER.listUserGrants`/`revokeGrant`; "Sign out everywhere" (delete all
 sessions + grants); set explicit short `accessTokenTTL` and a refresh TTL.
+Fixed 2026-12-12: "Connected apps" + Disconnect, "Sign out everywhere"; access tokens 1 h, grants 90 days idle.
 
 H4. No account deletion. Nothing deletes `users` rows (cascade would remove passkeys, sessions, links) or the
 user's OAuth grants in KV. Needed for the privacy policy (GDPR/CCPA erasure). Fix: "Delete account" POST
 (sameOrigin + recent passkey re-auth): revoke grants, unpair each TV (DO `unpair()`), `DELETE FROM users`.
+Fixed 2026-12-12: "Delete account" on the account page, needs a sign-in from the last 10 minutes.
 
 ## Medium
 
