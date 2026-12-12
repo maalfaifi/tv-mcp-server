@@ -34,6 +34,19 @@ default_input_method  = com.google.android.inputmethod.latin/com.android.inputme
 enabled_input_methods = com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.katniss/com.google.android.voicesearch.ime.VoiceInputMethodService:com.google.android.tv.remote.service/.ImeBridgeService
 ```
 
+Xiaomi packages disabled 2026-12-12 with `pm disable-user --user 0` (PatchWall, analytics). HOME and the Inputs
+panel belong to `tvlauncher` and still work. Undo: `adb -s 192.168.8.102:5555 shell pm enable <package>`.
+
+```
+com.mitv.tvhome.atv
+com.miui.tv.analytics
+com.xiaomi.statistic
+```
+
+Disabling `com.google.android.tvrecommendations` does not remove the launcher's promoted rows (tried 2026-12-12, also
+across a reboot); re-enabled. It is the only notification listener, but the launcher's notifications panel says "No
+notifications" with it on or off, even after a test `cmd notification post`.
+
 Volume: the owner's music-stream level was 5 (6 on 2026-12-07, changed outside the suite).
 
 ## ADB and shell
