@@ -36,3 +36,9 @@ Index of the project's docs, grouped by what you want to do.
 
 - [App perception audit](reports/app-perception-audit.md): what real TV apps expose (2026-12-06)
 - [Live suite results](reports/live-suite-results.md): dated runs
+- [Relay security review](reports/relay-security-review.md): pre-launch findings (2026-12-11)
+
+## Legal (drafts, lawyer review)
+
+- [Privacy policy](legal/privacy-policy.md): draft, `{{NAME}}` tokens
+- [Terms of service](legal/terms-of-service.md): draft, `{{NAME}}` tokens
