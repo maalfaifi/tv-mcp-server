@@ -28,7 +28,7 @@ ${loopback}
 <button type="submit" name="decision" value="deny">Deny</button>
 </div>
 </form>
-<p class="muted">The TV still asks before purchases, sign-ins and settings changes. Disconnect any time in the app.</p>
+<p class="muted">Purchases, sign-ins and settings changes need an extra confirmation, but the AI agent gives it, not you. Disconnect any time in the app.</p>
 </section>`;
 }
 

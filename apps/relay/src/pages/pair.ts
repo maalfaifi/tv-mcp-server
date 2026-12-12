@@ -73,6 +73,6 @@ export async function pairAction(request: Request, env: Env): Promise<Response> 
     return messagePage("Not linked", "That code is wrong or has expired. Start again on the TV.", 404);
   }
   return decision === "approve"
-    ? messagePage("TV linked", "Your TV finishes linking in a few seconds. Next: add telly to your AI.")
+    ? messagePage("TV linked", "Your TV finishes linking in a few seconds. Next: add your MCP URL to your AI.")
     : messagePage("Not linked", "The TV was not linked.");
 }

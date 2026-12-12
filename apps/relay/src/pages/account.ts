@@ -6,13 +6,15 @@ import { signupAllowed } from "../passkeys";
 import { destroySession, sameOrigin, sessionUser } from "../sessions";
 import type { LinkStatus } from "../tvlink";
 import { escapeHtml } from "../util";
-import { messagePage, page, signInBlock, steps } from "./layout";
+import { BRAND } from "./brand";
+import { landingBody } from "./landing";
+import { messagePage, page, steps } from "./layout";
 
 type TvRow = Awaited<ReturnType<typeof listUserTvs>>[number];
 
 async function tvRows(env: Env, tvs: TvRow[]): Promise<string> {
   if (!tvs.length) {
-    return `<p class="muted">No TV yet. On your TV, open the telly app, turn on Remote control and scan the code.</p>`;
+    return `<p class="muted">No TV yet. On your TV, open the ${escapeHtml(BRAND.name)} app, turn on Remote control and scan the code.</p>`;
   }
   const items = await Promise.all(
     tvs.map(async (t) => {
@@ -51,26 +53,26 @@ const AI_STEPS = `<ol class="ai">
 export async function accountPage(request: Request, env: Env): Promise<Response> {
   const user = await sessionUser(env.DB, request);
   if (!user) {
-    return page("Welcome", `${steps(1)}<h1>Control your TV from your AI</h1>${signInBlock(await signupAllowed(env), "Ask Claude, ChatGPT or Gemini to work your Android TV, from anywhere.")}`);
+    return page("Welcome", landingBody(new URL(request.url).origin, await signupAllowed(env)));
   }
   const url = `${new URL(request.url).origin}/mcp`;
   const tvs = await listUserTvs(env.DB, user.id);
   const linked = tvs.length
     ? `<p><span class="pill on">● ${escapeHtml(tvs.length === 1 ? tvs[0]!.name : `${tvs.length} TVs`)} linked</span></p>`
     : "";
-  const connect = `<section class="card"><h2>Your telly link</h2>
+  const connect = `<section class="card"><h2>Your MCP URL</h2>
 <code class="url">${escapeHtml(url)}</code>
 <button type="button" class="primary" data-action="copy" data-copy="${escapeHtml(url)}">Copy</button>
 </section>
 ${AI_STEPS}`;
   const intro = tvs.length
-    ? `${steps(3)}${linked}<h1>Add telly to your AI</h1><p class="muted">Hi, ${escapeHtml(user.name)}. Paste this link into your AI app.</p>${connect}`
+    ? `${steps(3)}${linked}<h1>Add your TV to your AI</h1><p class="muted">Hi, ${escapeHtml(user.name)}. Paste this link into your AI app.</p>${connect}`
     : `${steps(2)}<h1>Hi, ${escapeHtml(user.name)}</h1><p>Next: link your TV.</p>`;
   return page(
-    tvs.length ? "Add telly to your AI" : "Your account",
+    tvs.length ? "Add your TV to your AI" : "Your account",
     `${intro}
 <section class="card"><h2>Your TVs</h2>${await tvRows(env, tvs)}</section>
-${tvs.length ? "" : `<details class="card"><summary>Add telly to your AI</summary>${connect}</details>`}
+${tvs.length ? "" : `<details class="card"><summary>Add your TV to your AI</summary>${connect}</details>`}
 <section class="card"><h2>Passkeys</h2>
 <p class="muted">Add a passkey on another device or password manager.</p>
 <button type="button" data-action="add-passkey">Add a passkey</button>

@@ -6,6 +6,8 @@ import { accountPage, renameAction, signOutAction, unpairAction } from "./pages/
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset, messagePage } from "./pages/layout";
+import { privacyPage, termsPage } from "./pages/legal";
+import { pricingPage } from "./pages/pricing";
 import { pairAction, pairPage } from "./pages/pair";
 import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
 import { addPasskeyOptions, addPasskeyVerify, loginOptions, loginVerify, signupOptions, signupVerify } from "./passkeys";
@@ -20,6 +22,9 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/": { GET: accountPage },
   "/app.js": { GET: () => asset("js") },
   "/app.css": { GET: () => asset("css") },
+  "/pricing": { GET: pricingPage },
+  "/privacy": { GET: privacyPage },
+  "/terms": { GET: termsPage },
   "/pair": { GET: pairPage, POST: pairAction },
   "/authorize": { GET: authorizePage, POST: authorizeAction },
   "/tvs/rename": { POST: renameAction },
