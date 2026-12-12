@@ -46,8 +46,8 @@ prompt. Later reconnects with the same key are silent. Network debugging must st
 
 ## Allow full access
 
-**Unlock full control**, a button on the server's screen, shown while the local ADB link is not connected. After a confirmation (Continue /
-Cancel) the server sets up the link itself with its AccessibilityService: `core/FullAccessSetup` (step machine),
+**Allow full access**, a button on the server's screen, shown while the local ADB link is not connected. After a
+confirmation (Continue / Cancel, on a page of its own) the server sets up the link itself with its AccessibilityService: `core/FullAccessSetup` (step machine),
 `core/FullAccessLabels` (matching), `core/FullAccessDevice` (find/click/scroll/open, implemented by
 `android/AndroidFullAccessDevice`), run by `android/FullAccessRunner` on its own thread with a screen wake lock
 (the prompt opens under the screensaver). Only that button starts it: it is not an MCP tool, and MCP or the relay
@@ -135,8 +135,9 @@ contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC
   `rpc_result` on up to 4 worker threads (32 queued; beyond that a JSON-RPC error "busy"); text `ping` every 30 s,
   no `pong` within 60 s → reconnect; reconnects back off 1, 2, 4 … 60 s (±25%). A 401, close code 4401 or
   `{"type":"unpaired"}` deletes the credentials and shows "Not paired".
-- **Status** on the screen: Not paired / Pairing / Connecting / Connected as <name> / Offline: <reason> / Off. Also
-  in logcat (`relay: …`, never the code or secret). `tv_info` does not show it: its `outputSchema` is strict
+- **Status** on the screen: Not paired / Connecting / Connected as <name> / Offline: <reason> / Off, and a pill:
+  Not paired, Getting a code, Waiting for your phone, Connecting, Ready, Offline, Remote control off. Also in
+  logcat (`relay: …`, never the code or secret). `tv_info` does not show it: its `outputSchema` is strict
   (`additionalProperties: false`), so the contract is unchanged.
 - **Turn off** keeps the pairing; **Unpair** (More options, press twice within 5 s) deletes it here and calls `/tv/unpair`.
 

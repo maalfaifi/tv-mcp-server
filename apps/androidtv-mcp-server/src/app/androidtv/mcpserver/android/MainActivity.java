@@ -2,17 +2,12 @@ package app.androidtv.mcpserver.android;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -34,32 +29,36 @@ import app.androidtv.mcpserver.core.relay.RelayPairing;
 import app.androidtv.mcpserver.core.relay.RelayStatus;
 
 /**
- * The server's own screen, branded "TV MCP", remote control first: the relay pairing code, address and QR code (A25),
- * then "New code" (pairs, or a fresh code while pairing; turns remote control on/off once paired), "Unlock full
- * control" and "More options". With a relay URL and no pairing, pairing starts once on open. More options reveals the
- * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh / Start-Stop
- * / New token, and Unpair. No relay URL: the local section shows expanded. Starts the service. "New token" replaces
- * the pairing token (protocol/README.md section 5) after a second press, then restarts a running server so the old
- * token stops working at once and every client must register again.
+ * The server's own screen, branded "TV MCP": state and actions; {@link TvUi} has the look. Starts the service.
  *
- * <p>"Unlock full control" (shown while the local ADB link is not connected): after a confirmation, the server turns
- * on Developer options and USB debugging and accepts the prompt for its own key ({@link FullAccessRunner}). Only this
- * button starts it. Unpair (second press within 5 s) deletes the pairing.
+ * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
+ * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
+ * open. Paired: the link's state and an example prompt. Then the buttons: "New code" (pairs, or a fresh code while
+ * pairing; turns remote control on/off once paired), "Allow full access" and "More options". More options reveals the
+ * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh /
+ * Start-Stop / New token, and Unpair. No relay URL: the local section starts open. "New token" replaces the pairing
+ * token (protocol/README.md section 5) after a second press, then restarts a running server so the old token stops
+ * working at once and every client must register again. Unpair (second press within 5 s) deletes the pairing.
+ *
+ * <p>"Allow full access" (shown while the local ADB link is not connected) has the screen to itself while it asks for
+ * confirmation and while it runs: the server then turns on Developer options and USB debugging and accepts the prompt
+ * for its own key ({@link FullAccessRunner}). Only this button starts it.
  */
 public final class MainActivity extends Activity {
     private static final int REFRESH_MS = 1000;
-    /** The second press of "New token" must come within this. */
+    /** The second press of "New token" or "Unpair" must come within this. */
     private static final int CONFIRM_MS = 5000;
     private static final int RESTART_DELAY_MS = 500;
-    private static final int QR_MODULE_PX = 10;
+    private static final int QR_MODULE_DP = 7;
+    /** What the website asks for after a scan (relay pages/pair.ts). */
+    private static final int CODE_TAIL = 4;
 
-    static final int INK = 0xFF0E0F13;
-    static final int PANEL = 0xFF1A1C22;
-    static final int SIGNAL = 0xFFFF7A45;
-    static final int PAPER = 0xFFF4F1EC;
-    static final int MUTED = 0xFFB8B4AD;
-    static final int MUTED2 = 0xFF8E8A83;
-    static final int GREEN = 0xFF4ADE80;
+    static final String FULL_ACCESS_CONFIRM = "Turns on Developer options and USB debugging so the server can use the "
+            + "TV's own ADB: all keys, screenshots, playback. Turn off any time in Settings → Device Preferences → "
+            + "Developer options.";
+
+    /** What the screen shows: everything, or full access asking for confirmation or running. */
+    private enum Page { HOME, CONFIRM, SETUP }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresher = new Runnable() {
@@ -70,6 +69,39 @@ public final class MainActivity extends Activity {
         }
     };
 
+    private TvUi ui;
+    private ScrollView scroll;
+    private TvUi.SignView pillSign;
+    private TextView pillText;
+
+    private Page page = Page.HOME;
+    private View home;
+    private View buttons;
+    private Button remoteButton;
+    private Button fullAccessButton;
+    private Button moreButton;
+
+    /** The relay base URL; null hides remote control. */
+    private String relayUrl;
+    private View pairingPanel;
+    private TextView codeHeadView;
+    private TextView codeTailView;
+    private TextView pairingDetailView;
+    private ImageView qrView;
+    private View linkPanel;
+    private TvUi.SignView linkSign;
+    private TextView linkTitleView;
+    private TextView linkDetailView;
+    private View promptCard;
+    private volatile String remoteNote;
+    /** Pairing starts by itself at most once per screen. */
+    private boolean autoPairTried;
+    /** The verification URI the QR code shows, to redraw only when the code changes. */
+    private String shownQr;
+    /** Whether the TV was paired at the last refresh, to move the focus when that changes; null until known. */
+    private Boolean shownPaired;
+
+    private View localSection;
     private TextView statusView;
     private TextView urlView;
     private TextView tokenView;
@@ -80,40 +112,23 @@ public final class MainActivity extends Activity {
     /** Uptime until which a press of "New token" replaces it; 0 when not armed. */
     private long tokenArmedUntil;
     private String tokenNote;
+    private View unpairCard;
+    private Button unpairButton;
+    private long unpairArmedUntil;
 
-    static final String FULL_ACCESS_CONFIRM = "Turns on Developer options and USB debugging so the server can use the "
-            + "TV's own ADB: all keys, screenshots, playback. Turn off any time in Settings → Device Preferences → "
-            + "Developer options.";
-
-    private View fullAccessSection;
-    private TextView fullAccessView;
-    private Button fullAccessButton;
-    private View fullAccessConfirm;
+    private View setupCard;
+    private TextView setupTitleView;
+    private TextView setupTextView;
+    private View confirmButtons;
     private Button fullAccessCancel;
     private Button fullAccessStop;
-    /** Text shown under the button when it cannot start (accessibility off, server stopped). */
+    private boolean confirming;
+    private boolean adbKicked;
+    /** Why full access cannot start (accessibility off, server stopped), or how its last run ended. */
+    private TextView fullAccessNoteView;
     private String fullAccessNote;
-
-    private ScrollView scroll;
-    /** The relay base URL; null hides the remote control section. */
-    private String relayUrl;
-    private View remoteSection;
-    private TextView statusPill;
-    private TextView remoteStatusView;
-    private TextView pairingUriView;
-    private TextView leadView;
-    private TextView pairingCodeView;
-    private ImageView qrView;
-    private Button remoteButton;
-    private Button unpairButton;
-    private Button moreButton;
-    private View localSection;
-    private long unpairArmedUntil;
-    private volatile String remoteNote;
-    /** Pairing starts by itself at most once per screen. */
-    private boolean autoPairTried;
-    /** The verification URI the QR code shows, to redraw only when the code changes. */
-    private String shownQr;
+    /** The note on screen, to scroll to a new one. */
+    private String shownNote = FullAccessRunner.state().text;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -124,7 +139,11 @@ public final class MainActivity extends Activity {
         } catch (IOException e) {
             relayUrl = null;
         }
+        ui = new TvUi(this);
         setContentView(buildLayout());
+        showLocal(relayUrl == null);
+        // With remote control, until the link's state is known: see refreshRemote.
+        (relayUrl == null ? refreshButton : moreButton).requestFocus();
     }
 
     @Override
@@ -140,164 +159,216 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
+    // Layout.
+
     private View buildLayout() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(56), dp(32), dp(56), dp(32));
-        col.setBackgroundColor(INK);
-
-        // Top row: mark + wordmark, status pill.
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(new MarkView(this), new LinearLayout.LayoutParams(dp(40), dp(40)));
-        TextView word = text("TV MCP", 34, Typeface.DEFAULT_BOLD, PAPER);
-        word.setPadding(dp(12), 0, 0, 0);
-        top.addView(word);
-        View spacer = new View(this);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        statusPill = text("", 20, Typeface.DEFAULT_BOLD, MUTED);
-        statusPill.setPadding(dp(18), dp(8), dp(18), dp(8));
-        statusPill.setBackground(pill(PANEL, 0, 0));
-        top.addView(statusPill);
-        col.addView(top);
-
-        remoteSection = buildRemoteSection();
-        remoteSection.setVisibility(relayUrl == null ? View.GONE : View.VISIBLE);
-        col.addView(remoteSection);
-
-        // Bottom buttons.
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(dp(12), dp(28), dp(12), dp(12)); // inset: the focus ring + 1.04 scale must not reach the parent's clip
-        buttons.setClipToPadding(false);
-        buttons.setClipChildren(false);
-        remoteButton = button("New code", true);
-        remoteButton.setOnClickListener(v -> remoteAction());
-        remoteButton.setVisibility(relayUrl == null ? View.GONE : View.VISIBLE);
-        fullAccessButton = button("Unlock full control", false);
-        fullAccessButton.setOnClickListener(v -> askFullAccess());
-        moreButton = button("More options", false);
-        moreButton.setOnClickListener(v -> toggleMore());
-        buttons.addView(remoteButton);
-        buttons.addView(fullAccessButton);
-        buttons.addView(moreButton);
-        col.addView(buttons);
-
-        fullAccessSection = buildFullAccessSection();
-        col.addView(fullAccessSection);
-
-        localSection = buildLocalSection();
-        localSection.setVisibility(relayUrl == null ? View.VISIBLE : View.GONE);
-        col.addView(localSection);
+        LinearLayout screen = ui.column();
+        screen.setPadding(ui.dp(TvUi.SAFE_X), ui.dp(TvUi.SAFE_Y), ui.dp(TvUi.SAFE_X), ui.dp(TvUi.SAFE_Y));
+        screen.addView(buildHeader());
+        home = buildHome();
+        screen.addView(home, ui.below(20));
+        setupCard = buildSetupCard();
+        setupCard.setVisibility(View.GONE);
+        screen.addView(setupCard, ui.below(32));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(INK);
-        scroll.addView(col);
-        if (relayUrl != null) remoteButton.requestFocus();
-        else refreshButton.requestFocus();
+        scroll.setBackgroundColor(TvUi.BG);
+        // Scrolling to the focused control keeps it clear of the faded edge, so inside the overscan margin.
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(ui.dp(TvUi.SAFE_Y));
+        scroll.addView(screen);
         return scroll;
     }
 
+    private View buildHeader() {
+        LinearLayout header = ui.row();
+        header.addView(new TvUi.MarkView(this), ui.square(36));
+        header.addView(ui.text("TV MCP", 24, TvUi.MEDIUM, TvUi.TEXT), ui.rest(12));
+        LinearLayout pill = ui.row();
+        pill.setBackground(ui.rounded(TvUi.SURFACE_2, 20));
+        pill.setPadding(ui.dp(14), ui.dp(6), ui.dp(18), ui.dp(6));
+        pillSign = new TvUi.SignView(this);
+        pill.addView(pillSign, ui.square(20));
+        pillText = ui.text("", 20, TvUi.MEDIUM, TvUi.TEXT);
+        pill.addView(pillText, ui.after(10));
+        header.addView(pill, ui.after(0));
+        return header;
+    }
+
+    private View buildHome() {
+        LinearLayout col = ui.column();
+        pairingPanel = buildPairingPanel();
+        pairingPanel.setVisibility(View.GONE);
+        col.addView(pairingPanel, ui.below(0));
+        linkPanel = buildLinkPanel();
+        linkPanel.setVisibility(relayUrl == null ? View.GONE : View.VISIBLE);
+        col.addView(linkPanel, ui.below(0));
+
+        LinearLayout row = ui.row();
+        remoteButton = ui.button("New code", TvUi.Role.MAIN, v -> remoteAction());
+        remoteButton.setVisibility(View.GONE);
+        fullAccessButton = ui.button("Allow full access", TvUi.Role.PLAIN, v -> askFullAccess());
+        moreButton = ui.button("", TvUi.Role.PLAIN, v -> toggleMore());
+        for (Button b : new Button[] {remoteButton, fullAccessButton, moreButton}) row.addView(b, buttonGap());
+        buttons = row;
+        col.addView(buttons, ui.below(20));
+
+        fullAccessNoteView = ui.text("", 20, TvUi.REGULAR, TvUi.TEXT);
+        fullAccessNoteView.setBackground(ui.rounded(TvUi.SURFACE, 24));
+        fullAccessNoteView.setPadding(ui.dp(24), ui.dp(16), ui.dp(24), ui.dp(16));
+        col.addView(fullAccessNoteView, ui.below(16));
+
+        localSection = buildLocalSection();
+        col.addView(localSection, ui.below(16));
+        return col;
+    }
+
+    /** Trailing, not leading: a hidden first button must not indent the row. */
+    private LinearLayout.LayoutParams buttonGap() {
+        LinearLayout.LayoutParams lp = ui.after(0);
+        lp.setMarginEnd(ui.dp(16));
+        return lp;
+    }
+
+    private View buildPairingPanel() {
+        LinearLayout words = ui.column();
+        words.addView(ui.text("Control this TV with your AI", 34, TvUi.MEDIUM, TvUi.TEXT));
+        words.addView(step("1", "Scan the code with your phone"), ui.below(16));
+        words.addView(step("2", "Sign in"), ui.below(10));
+        words.addView(step("3", "Type the last 4 letters shown here"), ui.below(10));
+
+        LinearLayout code = ui.row();
+        codeHeadView = ui.text("", 52, TvUi.MONO, TvUi.MUTED);
+        codeHeadView.setIncludeFontPadding(false);
+        code.addView(codeHeadView);
+        codeTailView = ui.chip("", 72, TvUi.MONO, 16);
+        codeTailView.setLetterSpacing(0.08f);
+        codeTailView.setPadding(ui.dp(18), ui.dp(2), ui.dp(12), ui.dp(2)); // the last letter carries its own spacing
+        code.addView(codeTailView, ui.after(10));
+        words.addView(code, ui.below(16));
+
+        pairingDetailView = ui.text("", 20, TvUi.REGULAR, TvUi.MUTED);
+        words.addView(pairingDetailView, ui.below(10));
+
+        LinearLayout panel = ui.row();
+        panel.addView(words, ui.rest(0));
+        qrView = ui.qrCard();
+        qrView.setContentDescription("QR code to pair this TV");
+        panel.addView(qrView, ui.after(32));
+        return panel;
+    }
+
+    private View step(String number, String text) {
+        LinearLayout row = ui.row();
+        row.addView(ui.chip(number, 18, TvUi.MEDIUM, 14), ui.square(28));
+        row.addView(ui.text(text, 22, TvUi.REGULAR, TvUi.TEXT), ui.rest(14));
+        return row;
+    }
+
+    private View buildLinkPanel() {
+        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 28);
+        LinearLayout state = ui.row();
+        linkSign = new TvUi.SignView(this);
+        state.addView(linkSign, ui.square(56));
+        LinearLayout words = ui.column();
+        linkTitleView = ui.text("", 38, TvUi.MEDIUM, TvUi.TEXT);
+        words.addView(linkTitleView);
+        linkDetailView = ui.text("", 20, TvUi.REGULAR, TvUi.MUTED);
+        words.addView(linkDetailView, ui.below(2));
+        state.addView(words, ui.rest(20));
+        card.addView(state, ui.below(0));
+
+        LinearLayout prompt = ui.card(ui.column(), TvUi.SURFACE_2, 20);
+        prompt.addView(ui.text("Ask Claude, ChatGPT or Gemini", 20, TvUi.REGULAR, TvUi.MUTED));
+        prompt.addView(ui.text("\u201cPlay lofi on YouTube.\u201d", 30, TvUi.MEDIUM, TvUi.PRIMARY), ui.below(2));
+        promptCard = prompt;
+        card.addView(promptCard, ui.below(24));
+        return card;
+    }
+
     private View buildLocalSection() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(28), dp(20), dp(28), dp(24));
-        col.setBackground(rounded(PANEL, dp(20)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(24);
-        col.setLayoutParams(lp);
+        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 24);
+        card.addView(ui.text("Local network", 24, TvUi.MEDIUM, TvUi.TEXT));
+        card.addView(ui.text("For Claude Code on a computer on this Wi-Fi: run the command there once.", 20,
+                TvUi.REGULAR, TvUi.MUTED), ui.below(2));
+        statusView = detail(card, "Server", TvUi.REGULAR, 20);
+        urlView = detail(card, "Address", TvUi.MONO, 20);
+        tokenView = detail(card, "Token", TvUi.MONO, 20);
+        tokenView.setTextColor(TvUi.PRIMARY);
+        commandView = detail(card, "Command", TvUi.MONO, 18);
 
-        col.addView(text("Local network (Claude Code on this Wi-Fi)", 26, Typeface.DEFAULT_BOLD, PAPER));
-        statusView = text("", 22, Typeface.DEFAULT, MUTED);
-        col.addView(statusView);
-
-        col.addView(label("MCP endpoint"));
-        urlView = text("", 24, Typeface.MONOSPACE, PAPER);
-        col.addView(urlView);
-
-        col.addView(label("Pairing token"));
-        tokenView = text("", 26, Typeface.create(Typeface.MONOSPACE, Typeface.BOLD), SIGNAL);
-        col.addView(tokenView);
-
-        col.addView(label("Register in Claude Code on your computer"));
-        commandView = text("", 18, Typeface.MONOSPACE, PAPER);
-        col.addView(commandView);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(dp(12), dp(20), dp(12), dp(12)); // inset: the focus ring + 1.04 scale must not reach the parent's clip
-        buttons.setClipToPadding(false);
-        buttons.setClipChildren(false);
-        refreshButton = button("Refresh", false);
-        refreshButton.setOnClickListener(v -> refresh());
-        toggleButton = button("", false);
-        toggleButton.setOnClickListener(v -> {
+        LinearLayout row = ui.row();
+        refreshButton = ui.button("Refresh", TvUi.Role.PLAIN, v -> refresh());
+        toggleButton = ui.button("", TvUi.Role.PLAIN, v -> {
             if (McpServerService.status().running) McpServerService.stop(this);
             else McpServerService.start(this);
             handler.postDelayed(this::refresh, 300);
         });
-        tokenButton = button("", false);
-        tokenButton.setOnClickListener(v -> newToken());
-        unpairButton = button("Unpair", false);
-        unpairButton.setOnClickListener(v -> unpair());
-        unpairButton.setVisibility(View.GONE);
-        buttons.addView(refreshButton);
-        buttons.addView(toggleButton);
-        buttons.addView(tokenButton);
-        buttons.addView(unpairButton);
-        col.addView(buttons);
-        return col;
+        tokenButton = ui.button("", TvUi.Role.RISKY, v -> newToken());
+        for (Button b : new Button[] {refreshButton, toggleButton, tokenButton}) row.addView(b, buttonGap());
+        card.addView(row, ui.below(16));
+
+        LinearLayout unpair = ui.card(ui.row(), TvUi.SURFACE, 20);
+        unpair.addView(ui.text("Unpair: your AI can no longer reach this TV.", 20, TvUi.REGULAR, TvUi.TEXT), ui.rest(4));
+        unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
+        unpair.addView(unpairButton, ui.after(16));
+        unpairCard = unpair;
+
+        LinearLayout section = ui.column();
+        section.addView(card, ui.below(0));
+        section.addView(unpairCard, ui.below(16));
+        return section;
     }
+
+    /** Adds a "label  value" line and returns the value's view. */
+    private TextView detail(LinearLayout card, String label, Typeface face, int sp) {
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.TOP);
+        TextView name = ui.text(label, 20, TvUi.REGULAR, TvUi.MUTED);
+        name.setWidth(ui.dp(112));
+        row.addView(name);
+        TextView value = ui.text("", sp, face, TvUi.TEXT);
+        row.addView(value, ui.rest(0));
+        card.addView(row, ui.below(8));
+        return value;
+    }
+
+    private View buildSetupCard() {
+        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 32);
+        setupTitleView = ui.text("", 34, TvUi.MEDIUM, TvUi.TEXT);
+        card.addView(setupTitleView);
+        setupTextView = ui.text("", 24, TvUi.REGULAR, TvUi.MUTED);
+        card.addView(setupTextView, ui.below(12));
+
+        LinearLayout choices = ui.row();
+        choices.addView(ui.button("Continue", TvUi.Role.MAIN, v -> startFullAccess()), buttonGap());
+        fullAccessCancel = ui.button("Cancel", TvUi.Role.PLAIN, v -> closeFullAccessConfirm());
+        choices.addView(fullAccessCancel);
+        confirmButtons = choices;
+        card.addView(confirmButtons, ui.below(28));
+        fullAccessStop = ui.button("Cancel setup", TvUi.Role.PLAIN, v -> FullAccessRunner.cancel());
+        LinearLayout.LayoutParams lp = ui.after(0);
+        lp.topMargin = ui.dp(28);
+        card.addView(fullAccessStop, lp);
+        return card;
+    }
+
+    // More options.
 
     private void toggleMore() {
         boolean show = localSection.getVisibility() != View.VISIBLE;
+        showLocal(show);
+        // The buttons stay in view at the top, with the focus on "Fewer options".
+        scroll.post(() -> scroll.smoothScrollTo(0, show ? home.getTop() + buttons.getTop() - ui.dp(TvUi.SAFE_Y) : 0));
+    }
+
+    private void showLocal(boolean show) {
         localSection.setVisibility(show ? View.VISIBLE : View.GONE);
         moreButton.setText(show ? "Fewer options" : "More options");
-        if (show) scroll.post(() -> scroll.smoothScrollTo(0, localSection.getTop()));
-        else scroll.post(() -> scroll.smoothScrollTo(0, 0));
     }
 
-    private View buildFullAccessSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.setPadding(0, dp(16), 0, 0);
-        fullAccessView = text("", 22, Typeface.DEFAULT, MUTED);
-        section.addView(fullAccessView);
-
-        fullAccessStop = button("Cancel setup", false);
-        fullAccessStop.setOnClickListener(v -> FullAccessRunner.cancel());
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(dp(12), dp(12), dp(12), dp(12)); // inset: the focus ring + 1.04 scale must not reach the parent's clip
-        buttons.setClipToPadding(false);
-        buttons.setClipChildren(false);
-        buttons.addView(fullAccessStop);
-        section.addView(buttons);
-
-        LinearLayout confirm = new LinearLayout(this);
-        confirm.setOrientation(LinearLayout.VERTICAL);
-        confirm.setPadding(0, dp(8), 0, 0);
-        confirm.addView(text(FULL_ACCESS_CONFIRM, 22, Typeface.DEFAULT, PAPER));
-        LinearLayout choices = new LinearLayout(this);
-        choices.setOrientation(LinearLayout.HORIZONTAL);
-        choices.setPadding(dp(12), dp(12), dp(12), dp(12)); // inset: the focus ring + 1.04 scale must not reach the parent's clip
-        choices.setClipToPadding(false);
-        choices.setClipChildren(false);
-        Button go = button("Continue", true);
-        go.setOnClickListener(v -> startFullAccess());
-        fullAccessCancel = button("Cancel", false);
-        fullAccessCancel.setOnClickListener(v -> closeFullAccessConfirm());
-        choices.addView(go);
-        choices.addView(fullAccessCancel);
-        confirm.addView(choices);
-        confirm.setVisibility(View.GONE);
-        fullAccessConfirm = confirm;
-        section.addView(confirm);
-        return section;
-    }
+    // Full access.
 
     /** The button: explains what is missing, else asks for confirmation (Cancel focused). */
     private void askFullAccess() {
@@ -307,30 +378,26 @@ public final class MainActivity extends Activity {
         } else if (!McpServerService.status().running) {
             fullAccessNote = "Start the server first.";
         } else {
-            fullAccessConfirm.setVisibility(View.VISIBLE);
-            fullAccessCancel.requestFocus();
+            confirming = true;
         }
         refresh();
     }
 
     private void closeFullAccessConfirm() {
-        fullAccessConfirm.setVisibility(View.GONE);
-        fullAccessButton.setVisibility(View.VISIBLE);
-        fullAccessButton.requestFocus();
+        confirming = false;
         refresh();
     }
 
     private void startFullAccess() {
-        fullAccessConfirm.setVisibility(View.GONE);
+        confirming = false;
         fullAccessNote = null;
         FullAccessRunner.start(this);
         refresh();
-        fullAccessStop.requestFocus();
     }
 
     @Override
     public void onBackPressed() {
-        if (fullAccessConfirm.getVisibility() == View.VISIBLE) {
+        if (confirming) {
             closeFullAccessConfirm();
         } else if (FullAccessRunner.running()) {
             FullAccessRunner.cancel();
@@ -339,10 +406,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private boolean adbKicked;
-
     private void refreshFullAccess(LocalAdb.Status adb) {
-        // Full access granted earlier: the link connects lazily, so connect once per visit (else "Unlock" shows
+        // Full access granted earlier: the link connects lazily, so connect once per visit (else "Allow" shows
         // wrongly). Only when USB debugging is on, so this never brings up a prompt the user did not start.
         LocalAdbLink link = McpServerService.localAdb();
         if (!adbKicked && link != null && android.provider.Settings.Global.getInt(getContentResolver(),
@@ -353,50 +418,53 @@ public final class MainActivity extends Activity {
         FullAccessRunner.State st = FullAccessRunner.state();
         boolean running = FullAccessRunner.running();
         boolean connected = adb != null && adb.connected();
-        boolean confirming = fullAccessConfirm.getVisibility() == View.VISIBLE;
-        String text = fullAccessNote != null ? fullAccessNote : st.text;
-        fullAccessSection.setVisibility(running || confirming || text != null ? View.VISIBLE : View.GONE);
-        fullAccessView.setText(text == null ? "" : text);
-        fullAccessView.setVisibility(text == null ? View.GONE : View.VISIBLE);
         boolean busy = adb != null && LocalAdb.CONNECTING.equals(adb.state);
-        boolean showButton = !running && !connected && !busy && !confirming;
-        if (!showButton && fullAccessButton.hasFocus()) {
-            if (running) fullAccessStop.requestFocus();
-            else moreButton.requestFocus();
-        }
+        boolean showButton = !running && !connected && !busy;
+        if (!showButton && fullAccessButton.hasFocus()) moreButton.requestFocus();
         fullAccessButton.setVisibility(showButton ? View.VISIBLE : View.GONE);
-        fullAccessStop.setVisibility(running ? View.VISIBLE : View.GONE);
+
+        if (running) setupTextView.setText(st.text);
+        Page next = confirming ? Page.CONFIRM : running ? Page.SETUP : Page.HOME;
+        if (next != page) showPage(next);
+
+        String note = running ? null : fullAccessNote != null ? fullAccessNote : st.text;
+        fullAccessNoteView.setText(note);
+        fullAccessNoteView.setVisibility(note == null ? View.GONE : View.VISIBLE);
+        if (note != null && !note.equals(shownNote)) {
+            scroll.post(() -> fullAccessNoteView.requestRectangleOnScreen(
+                    new Rect(0, 0, fullAccessNoteView.getWidth(), fullAccessNoteView.getHeight())));
+        }
+        shownNote = note;
     }
 
-    private View buildRemoteSection() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.HORIZONTAL);
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(0, dp(24), 0, 0);
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(0, 0, dp(40), 0);
-        TextView h1 = text("Control this TV\nwith your AI.", 52, Typeface.DEFAULT_BOLD, PAPER);
-        h1.setLineSpacing(0, 1.0f);
-        words.addView(h1);
-        TextView lead = leadView = text("Scan with your phone. Then ask Claude, ChatGPT or Gemini to play something.", 24,
-                Typeface.DEFAULT, MUTED);
-        lead.setPadding(0, dp(12), 0, 0);
-        words.addView(lead);
-        pairingUriView = text("", 22, Typeface.DEFAULT, MUTED2);
-        pairingUriView.setPadding(0, dp(20), 0, 0);
-        words.addView(pairingUriView);
-        pairingCodeView = text("", 64, Typeface.create(Typeface.MONOSPACE, Typeface.BOLD), SIGNAL);
-        pairingCodeView.setLetterSpacing(0.12f);
-        words.addView(pairingCodeView);
-        remoteStatusView = text("", 20, Typeface.DEFAULT, MUTED2);
-        words.addView(remoteStatusView);
-        panel.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qrView = new ImageView(this);
-        qrView.setVisibility(View.GONE);
-        panel.addView(qrView);
-        return panel;
+    /** Shows a page and puts the focus on its safe choice. */
+    private void showPage(Page next) {
+        page = next;
+        home.setVisibility(next == Page.HOME ? View.VISIBLE : View.GONE);
+        setupCard.setVisibility(next == Page.HOME ? View.GONE : View.VISIBLE);
+        confirmButtons.setVisibility(next == Page.CONFIRM ? View.VISIBLE : View.GONE);
+        fullAccessStop.setVisibility(next == Page.SETUP ? View.VISIBLE : View.GONE);
+        switch (next) {
+            case CONFIRM:
+                setupTitleView.setText("Allow full access?");
+                setupTextView.setText(FULL_ACCESS_CONFIRM);
+                fullAccessCancel.requestFocus();
+                break;
+            case SETUP:
+                setupTitleView.setText("Setting up full access");
+                fullAccessStop.requestFocus();
+                break;
+            default:
+                optionalAction().requestFocus();
+        }
     }
+
+    /** What is left to do once remote control works: full access, else nothing that changes anything. */
+    private Button optionalAction() {
+        return fullAccessButton.getVisibility() == View.VISIBLE ? fullAccessButton : moreButton;
+    }
+
+    // Remote control.
 
     /**
      * The primary button. Not paired or pairing: turn on (a fresh code while pairing: off, then on again). Paired:
@@ -437,7 +505,7 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 link.unpair();
-                remoteNote = "Unpaired. Turn remote control on to pair again.";
+                remoteNote = "Unpaired. Press New code to pair again.";
             } catch (IOException e) {
                 remoteNote = "Could not unpair: " + e.getMessage();
             }
@@ -451,8 +519,8 @@ public final class MainActivity extends Activity {
 
     private void refreshRemote() {
         if (relayUrl == null) {
-            McpServerService.Status st = McpServerService.status();
-            setPill(st.running ? "● Local network" : "Offline", st.running ? GREEN : MUTED2);
+            boolean running = McpServerService.status().running;
+            setPill(running ? TvUi.Sign.READY : TvUi.Sign.OFF, running ? "On your local network" : "Server not running");
             return;
         }
         RelayLink link = McpServerService.relay();
@@ -469,79 +537,117 @@ public final class MainActivity extends Activity {
                 }
             }
         }
-        if (s == null) setPill("Offline", MUTED2);
-        else if (s.state == RelayStatus.State.CONNECTED) setPill("● Linked", GREEN);
-        else if (s.state == RelayStatus.State.OFFLINE) setPill("Offline", MUTED2);
-        else if (s.state == RelayStatus.State.CONNECTING) setPill("● Connecting", MUTED);
-        else if (s.state == RelayStatus.State.OFF) setPill("● Remote off", MUTED);
-        else setPill("● Not linked yet", SIGNAL);
+        boolean paired = s != null && s.name != null;
+        String note = remoteNote == null ? "" : "\n" + remoteNote;
+        pairingPanel.setVisibility(s != null && !paired ? View.VISIBLE : View.GONE);
+        linkPanel.setVisibility(s == null || paired ? View.VISIBLE : View.GONE);
+        if (s == null) {
+            showLink(TvUi.Sign.OFF, "Server not running", "Server not running",
+                    "Remote control needs it: More options, then Start server." + note);
+        } else if (paired) {
+            showPaired(s, note);
+        } else {
+            showPairing(s, note);
+        }
 
-        String note = remoteNote;
-        remoteStatusView.setText((s == null ? "Start the server to use remote control" : s.text())
-                + (note == null ? "" : "\n" + note));
-        remoteButton.setEnabled(s != null);
-        String label;
-        if (s == null || s.state == RelayStatus.State.NOT_PAIRED || s.state == RelayStatus.State.PAIRING) label = "New code";
-        else label = remoteOn(s) ? "Turn off remote control" : "Turn on remote control";
-        remoteButton.setText(label);
-        unpairButton.setVisibility(s != null && s.name != null ? View.VISIBLE : View.GONE);
+        remoteButton.setVisibility(s == null ? View.GONE : View.VISIBLE);
+        if (s != null) {
+            boolean turnsOff = paired && remoteOn(s);
+            remoteButton.setText(!paired ? "New code" : turnsOff ? "Turn off remote control" : "Turn on remote control");
+            ui.setRole(remoteButton, turnsOff ? TvUi.Role.PLAIN : TvUi.Role.MAIN);
+            // First look, or just paired: the main action, never "Turn off" under a thumb about to press OK.
+            if (page == Page.HOME && (shownPaired == null || (paired != shownPaired && remoteButton.hasFocus()))) {
+                (turnsOff ? optionalAction() : remoteButton).requestFocus();
+            }
+            if (page == Page.HOME) shownPaired = paired;
+        }
+        unpairCard.setVisibility(paired ? View.VISIBLE : View.GONE);
         boolean armed = android.os.SystemClock.uptimeMillis() <= unpairArmedUntil;
         unpairButton.setText(armed ? "Press again: unpair this TV" : "Unpair");
+        ui.setRole(unpairButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
+    }
 
-        RelayPairing.Code code = s == null ? null : s.code;
+    private void showPaired(RelayStatus s, String note) {
+        String detail = s.text() + note;
+        switch (s.state) {
+            case CONNECTED:
+                showLink(TvUi.Sign.READY, "Ready", s.name + " is ready", detail);
+                break;
+            case CONNECTING:
+                showLink(TvUi.Sign.WAITING, "Connecting", "Connecting\u2026", detail);
+                break;
+            case OFF:
+                showLink(TvUi.Sign.OFF, "Remote control off", "Remote control is off", detail);
+                break;
+            default:
+                showLink(TvUi.Sign.PROBLEM, "Offline", s.name + " is offline", detail);
+        }
+    }
+
+    private void showLink(TvUi.Sign sign, String pill, String title, String detail) {
+        setPill(sign, pill);
+        linkSign.show(sign);
+        linkTitleView.setText(title);
+        linkDetailView.setText(detail);
+        promptCard.setVisibility(sign == TvUi.Sign.READY ? View.VISIBLE : View.GONE);
+    }
+
+    private void showPairing(RelayStatus s, String note) {
+        RelayPairing.Code code = s.code;
+        if (s.state == RelayStatus.State.PAIRING) {
+            setPill(TvUi.Sign.WAITING, code == null ? "Getting a code" : "Waiting for your phone");
+        } else {
+            setPill(TvUi.Sign.OFF, "Not paired");
+        }
+        String letters = code == null ? "····-····" : code.userCode;
+        int tail = Math.max(0, letters.length() - CODE_TAIL);
+        codeHeadView.setText(letters.substring(0, tail));
+        codeTailView.setText(letters.substring(tail));
+        pairingDetailView.setText((code == null ? s.text()
+                : "Or open " + host(code.verificationUri) + " and type the whole code.") + note);
         if (code == null) {
             shownQr = null;
             qrView.setVisibility(View.GONE);
-            boolean linked = s != null && s.name != null;
-            leadView.setText(linked ? "Ready. Ask Claude, ChatGPT or Gemini to play something."
-                    : "Scan with your phone. Then ask Claude, ChatGPT or Gemini to play something.");
-            pairingUriView.setText(linked ? "Linked as " + s.name + ". Try: \u201cPlay lofi on YouTube.\u201d"
-                    : "Or open " + host(relayUrl) + " and enter");
-            pairingCodeView.setText(s != null && s.name != null ? "" : "····-····");
-            pairingCodeView.setVisibility(s != null && s.name != null ? View.GONE : View.VISIBLE);
             return;
         }
-        pairingCodeView.setVisibility(View.VISIBLE);
-        leadView.setText("Scan with your phone. Then ask Claude, ChatGPT or Gemini to play something.");
         if (code.verificationUriComplete.equals(shownQr)) return;
         shownQr = code.verificationUriComplete;
-        pairingUriView.setText("Or open " + host(code.verificationUri) + " and enter");
-        pairingCodeView.setText(code.userCode);
         try {
-            qrView.setImageBitmap(qrBitmap(code.verificationUriComplete));
+            qrView.setImageBitmap(qrBitmap(code.verificationUriComplete, ui.dp(QR_MODULE_DP)));
             qrView.setVisibility(View.VISIBLE);
         } catch (IllegalArgumentException e) {
             qrView.setVisibility(View.GONE); // too long for a QR code: the typed code still works
         }
     }
 
-    private void setPill(String s, int color) {
-        statusPill.setText(s);
-        statusPill.setTextColor(color);
+    private void setPill(TvUi.Sign sign, String text) {
+        pillSign.show(sign);
+        pillText.setText(text);
     }
 
     /** "https://host/path" -> "host/path" for the screen. */
     private static String host(String url) {
-        if (url == null) return "";
         String h = url.replaceFirst("^https?://", "");
         return h.endsWith("/") ? h.substring(0, h.length() - 1) : h;
     }
 
-    /** Dark modules on white with the 4-module quiet zone, {@link #QR_MODULE_PX} pixels per module. */
-    private static Bitmap qrBitmap(String text) {
+    /** Dark modules on white with the 4-module quiet zone, {@code px} pixels per module. */
+    private static Bitmap qrBitmap(String text, int px) {
         QrCode q = QrCode.encode(text.getBytes(StandardCharsets.UTF_8));
-        int side = (q.size + 8) * QR_MODULE_PX;
+        int side = (q.size + 8) * px;
         int[] pixels = new int[side * side];
         for (int y = 0; y < side; y++) {
             for (int x = 0; x < side; x++) {
-                int mx = x / QR_MODULE_PX - 4;
-                int my = y / QR_MODULE_PX - 4;
+                int mx = x / px - 4;
+                int my = y / px - 4;
                 boolean dark = mx >= 0 && my >= 0 && mx < q.size && my < q.size && q.get(mx, my);
                 pixels[y * side + x] = dark ? Color.BLACK : Color.WHITE;
             }
         }
         return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888);
     }
+
+    // Local network.
 
     /** First press arms, a second press within {@link #CONFIRM_MS} replaces the token and restarts the server. */
     private void newToken() {
@@ -580,105 +686,17 @@ public final class MainActivity extends Activity {
         }
         String state = s.running ? "Running" : s.error != null ? "Failed: " + s.error : "Stopped";
         LocalAdb.Status adb = McpServerService.localAdbStatus();
-        statusView.setText("Server: " + state + (ip == null ? "  (no network)" : "")
-                + (adb == null ? "" : "\nLocal ADB (keys, screenshots): " + adb.state));
+        statusView.setText(state + (ip == null ? " (no network)" : "")
+                + (adb == null ? "" : " · Local ADB (keys, screenshots): " + adb.state)
+                + (tokenNote == null ? "" : "\n" + tokenNote));
         urlView.setText(Pairing.url(host, McpServerService.PORT));
         tokenView.setText(token);
         commandView.setText(Pairing.claudeCommand(host, McpServerService.PORT, token));
         toggleButton.setText(s.running ? "Stop server" : "Start server");
         boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
         tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
-        if (tokenNote != null) statusView.append("\n" + tokenNote);
+        ui.setRole(tokenButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
         refreshFullAccess(adb);
         refreshRemote();
-    }
-
-    private TextView label(String s) {
-        TextView t = text(s, 18, Typeface.DEFAULT, MUTED2);
-        t.setPadding(0, dp(16), 0, dp(4));
-        return t;
-    }
-
-    private TextView text(String s, int sp, Typeface face, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTypeface(face);
-        t.setTextColor(color);
-        t.setGravity(Gravity.START);
-        return t;
-    }
-
-    /** Pill button: Signal fill + Ink text (primary) or panel fill + Paper text; focused: 4px stroke, scale 1.04. */
-    private Button button(String label, boolean primary) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(primary ? INK : PAPER);
-        b.setStateListAnimator(null);
-        b.setPadding(dp(28), dp(12), dp(28), dp(12));
-        int fill = primary ? SIGNAL : PANEL;
-        // A Signal stroke on a Signal fill would not show: the primary's focus ring is Paper.
-        int ring = primary ? PAPER : SIGNAL;
-        StateListDrawable bg = new StateListDrawable();
-        GradientDrawable[] states = {pill(fill, 4, ring), pill(fill, 4, ring), pill(fill, 0, 0)};
-        bg.addState(new int[] {android.R.attr.state_focused}, states[0]);
-        bg.addState(new int[] {android.R.attr.state_pressed}, states[1]);
-        bg.addState(new int[] {}, states[2]);
-        b.setBackground(bg);
-        // A 999dp radius with a stroke draws clipped on API 29: use exactly half the height.
-        b.addOnLayoutChangeListener((v, l, t, r, bo, ol, ot, or, ob) -> {
-            for (GradientDrawable d : states) d.setCornerRadius((bo - t) / 2f);
-        });
-        b.setOnFocusChangeListener((v, has) -> {
-            float k = has ? 1.04f : 1f;
-            v.animate().scaleX(k).scaleY(k).setDuration(120).start();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(16);
-        b.setLayoutParams(lp);
-        return b;
-    }
-
-    private GradientDrawable pill(int fill, int strokePx, int strokeColor) {
-        GradientDrawable d = rounded(fill, dp(999));
-        if (strokePx > 0) d.setStroke(strokePx, strokeColor);
-        return d;
-    }
-
-    private static GradientDrawable rounded(int fill, float radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(radius);
-        return d;
-    }
-
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    /** The brand mark: a Signal rounded-rect screen with three Ink dots. */
-    private static final class MarkView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF box = new RectF();
-
-        MarkView(android.content.Context c) {
-            super(c);
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
-            box.set(0, h * 0.1f, w, h * 0.9f);
-            paint.setColor(SIGNAL);
-            canvas.drawRoundRect(box, w * 0.22f, w * 0.22f, paint);
-            paint.setColor(INK);
-            float r = w * 0.075f;
-            for (int i = -1; i <= 1; i++) canvas.drawCircle(w / 2 + i * w * 0.22f, h / 2, r, paint);
-        }
     }
 }

@@ -40,5 +40,7 @@ computer's adb key included, which then needs its own prompt accepted again.
 
 ## The server's screen
 
-Shows status, the LAN URL, the token with the exact `claude mcp add` line, **New token** (press twice),
-**Allow full access** (while the local ADB link is not connected) and the remote control section (relay pairing).
+Remote control first: the pairing code and QR code, or once paired **Ready** with an example prompt. Below:
+**Turn on/off remote control**, **Allow full access** (while the local ADB link is not connected) and **More
+options**: server status, the LAN URL, the token with the exact `claude mcp add` line, **Stop server**, **New
+token** and **Unpair** (these two: press twice).

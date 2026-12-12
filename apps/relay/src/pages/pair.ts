@@ -6,7 +6,10 @@ import { decidePairing, formatUserCode, lookupPairing, normalizeUserCode, normal
 import { signupAllowed } from "../passkeys";
 import { sameOrigin, sessionUser } from "../sessions";
 import { escapeHtml, now } from "../util";
-import { messagePage, page, securityHeaders, signInBlock, steps } from "./layout";
+import { signInBlock, steps, warning } from "./components";
+import { icon } from "./icons";
+import { securityHeaders } from "./security";
+import { messagePage, page } from "./shell";
 
 const TITLE = "Link your TV";
 const HEAD = (at: 1 | 2) => `${steps(at)}<h1>${TITLE}</h1>`;
@@ -24,15 +27,15 @@ function codePage(first: string | null, error?: string, status = 200): Response 
   const intro = first ? "Your TV shows a code that starts like this. Type its last 4 letters." : "Enter the code shown on your TV.";
   return page(
     TITLE,
-    `${HEAD(2)}<p>${intro}</p>
+    `${HEAD(2)}<p class="lead">${intro}</p>
+${error ? warning(escapeHtml(error)) : ""}
 <section class="card">
-${error ? `<p class="pill warn">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/pair">
 ${field}
-<button type="submit" class="primary">Continue</button>
+<button type="submit" class="primary full">Continue</button>
 </form>
-<p class="muted">No TV in front of you showing this code? <a href="/">Cancel</a></p>
-</section>`,
+</section>
+<p class="after">No TV in front of you showing this code? <a href="/">Cancel</a></p>`,
     { status },
   );
 }
@@ -46,22 +49,22 @@ function reviewPage(p: Pairing, userName: string): Response {
   return page(
     TITLE,
     `${HEAD(2)}
-<section class="card warn"><strong>Link only a TV you are looking at right now.</strong>
-If someone sent you this link or code, stop and press Not my TV. A stranger's TV would receive what your AI sends and could mislead it.</section>
+${warning(`<strong>Link only a TV you are looking at right now.</strong>
+<p>If someone sent you this link or code, stop and press Not my TV. A stranger's TV would receive what your AI sends and could mislead it.</p>`)}
 <section class="card">
 <p class="code">${escapeHtml(formatUserCode(p.user_code))}</p>
-<p><strong>${escapeHtml(p.model ?? "Unknown model")}</strong>, pairing started ${startedAgo(p.created_at)}.</p>
+<div class="who">${icon("tv")}<div><strong>${escapeHtml(p.model ?? "Unknown model")}</strong><p class="muted">Pairing started ${startedAgo(p.created_at)}</p></div></div>
 <form method="post" action="/pair">
 <input type="hidden" name="code" value="${escapeHtml(p.user_code)}">
 <label for="name">TV name</label>
 <input id="name" name="name" value="Living Room" maxlength="40" required>
-<div class="row">
+<div class="choice">
 <button type="submit" name="decision" value="approve" class="primary">Link TV</button>
 <button type="submit" name="decision" value="deny" formnovalidate>Not my TV</button>
 </div>
 </form>
-<p class="muted">Linking lets the AI apps you add to ${escapeHtml(userName)}'s account control this TV.</p>
-</section>`,
+</section>
+<p class="after">Linking lets the AI apps you add to ${escapeHtml(userName)}'s account control this TV.</p>`,
   );
 }
 
@@ -103,6 +106,9 @@ export async function pairAction(request: Request, env: Env): Promise<Response> 
     return messagePage("Not linked", "That code is wrong or has expired. Start again on the TV.", 404);
   }
   return decision === "approve"
-    ? messagePage("TV linked", "Your TV finishes linking in a few seconds. Next: add your MCP URL to your AI.")
+    ? messagePage("TV linked", "Your TV finishes linking in a few seconds. Next: add your MCP URL to your AI.", 200, {
+        icon: "check",
+        action: { href: "/", label: "Add to your AI" },
+      })
     : messagePage("Not linked", "The TV was not linked.");
 }

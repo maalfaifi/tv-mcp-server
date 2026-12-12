@@ -2,21 +2,31 @@
 import { FREE_CALLS_PER_DAY } from "../plans";
 import { escapeHtml } from "../util";
 import { PRO_PRICE } from "./brand";
-import { page } from "./layout";
+import { page } from "./shell";
+
+function planCard(name: string, price: string, callsPerDay: string, action: string): string {
+  const facts = [
+    ["Relay calls per day", callsPerDay],
+    ["TVs and AI apps", "Unlimited"],
+    ["LAN use (no relay)", "Unlimited"],
+  ];
+  return `<section class="card plan">
+<h2>${name}</h2>
+<p class="price">${escapeHtml(price)}</p>
+<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+${action}
+</section>`;
+}
 
 export function pricingPage(): Response {
   return page(
     "Pricing",
-    `<h1>Pricing</h1>
-<p>The TV server is free. Plans cover use of the hosted relay.</p>
-<table class="plans">
-<thead><tr><th scope="col"></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
-<tbody>
-<tr><th scope="row">Price</th><td>Free</td><td>${escapeHtml(PRO_PRICE)}</td></tr>
-<tr><th scope="row">Relay calls per day</th><td>${FREE_CALLS_PER_DAY}</td><td>Unlimited</td></tr>
-<tr><th scope="row">TVs and AI apps</th><td>Unlimited</td><td>Unlimited</td></tr>
-<tr><th scope="row">LAN use (no relay)</th><td>Unlimited</td><td>Unlimited</td></tr>
-</tbody></table>
-<section class="card"><h2>Have a code?</h2><p><a href="/#plan">Redeem it on your account page</a></p></section>`,
+    `<div class="intro"><h1>Pricing</h1>
+<p class="lead">The TV server is free. Plans cover use of the hosted relay.</p></div>
+<div class="two plans">
+${planCard("Free", "Free", String(FREE_CALLS_PER_DAY), `<a class="btn primary" href="/#start">Get started</a>`)}
+${planCard("Pro", PRO_PRICE, "Unlimited", `<a class="btn" href="/#plan">Redeem a code</a>`)}
+</div>`,
+    { layout: "wide", at: "pricing" },
   );
 }

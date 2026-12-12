@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BRAND } from "../src/pages/brand";
+import { BRAND, PRO_PRICE } from "../src/pages/brand";
 import { FREE_CALLS_PER_DAY } from "../src/plans";
-import { createUser, fetchRelay } from "./helpers";
+import { connectTv, createUser, fetchRelay, getAccessToken, pairTv } from "./helpers";
 
 describe("public pages", () => {
   it("landing shows quick start, risks, APK link and brand", async () => {
@@ -14,8 +14,16 @@ describe("public pages", () => {
 
   it("pricing shows the daily limit and links to the account page's redeem form", async () => {
     const html = await (await fetchRelay("/pricing")).text();
-    expect(html).toContain(`<th scope="row">Relay calls per day</th><td>${FREE_CALLS_PER_DAY}</td><td>Unlimited</td>`);
-    expect(html).toContain('<th scope="row">TVs and AI apps</th><td>Unlimited</td><td>Unlimited</td>');
+    const [free, pro] = [...html.matchAll(/<section class="card plan">.*?<\/section>/gs)].map((m) => m[0]) as [string, string];
+    expect(free).toContain("<h2>Free</h2>");
+    expect(free).toContain(`<dt>Relay calls per day</dt><dd>${FREE_CALLS_PER_DAY}</dd>`);
+    expect(pro).toContain("<h2>Pro</h2>");
+    expect(pro).toContain(PRO_PRICE);
+    expect(pro).toContain("<dt>Relay calls per day</dt><dd>Unlimited</dd>");
+    for (const plan of [free, pro]) {
+      expect(plan).toContain("<dt>TVs and AI apps</dt><dd>Unlimited</dd>");
+      expect(plan).toContain("<dt>LAN use (no relay)</dt><dd>Unlimited</dd>");
+    }
     expect(html).not.toContain("being finalized");
     expect(html).not.toContain("<form");
     expect(html).toContain('href="/#plan"');
@@ -25,11 +33,71 @@ describe("public pages", () => {
     expect(await (await fetchRelay("/", { headers: { Cookie: cookie } })).text()).toMatch(/id="plan".*action="\/plan\/redeem"/s);
   });
 
+  it("landing keeps every risk statement", async () => {
+    const html = await (await fetchRelay("/")).text();
+    const risks = /id="risks".*?<\/section>/s.exec(html)![0].replace(/<[^>]+>/g, "");
+    for (const s of [
+      "accessibility service to read the screen and send input. That lets it see whatever the TV shows.",
+      "ADB power mode turns on USB debugging for more control. Off by default; not recommended",
+      "Sideload only. Not on Google Play. Install only from this site.",
+      "Purchases and sign-outs need an extra confirmation, but the AI agent gives it, not you. Assume an agent can do anything you could do with the remote.",
+    ]) {
+      expect(risks).toContain(s);
+    }
+  });
+
   it("no public page carries a placeholder", async () => {
     for (const p of ["/", "/pricing", "/privacy", "/terms"]) {
       const res = await fetchRelay(p);
       expect(res.status).toBe(200);
       expect(await res.text()).not.toMatch(/coming soon|TBA|\{\{/i);
+    }
+  });
+});
+
+describe("account page", () => {
+  const home = async (cookie: string) => (await fetchRelay("/", { headers: { Cookie: cookie } })).text();
+
+  it("leads with the next step: link a TV, then add the MCP URL, then nothing", async () => {
+    const user = await createUser();
+    const next = (html: string) => /<section class="card next"><h2>(.*?)<\/h2>/.exec(html)?.[1];
+    expect(next(await home(user.cookie))).toBe("Link your TV");
+    const tv = await pairTv(user);
+    expect(next(await home(user.cookie))).toBe("Add your TV to your AI");
+    expect(await home(user.cookie)).toContain("Offline</span>");
+    await connectTv(tv);
+    expect(await home(user.cookie)).toContain("Online</span>");
+    await getAccessToken(user);
+    const done = await home(user.cookie);
+    expect(next(done)).toBeUndefined();
+    expect(done).toContain('data-copy="https://relay.example/mcp"');
+  });
+
+  it("links to each of its sections", async () => {
+    const html = await home((await createUser()).cookie);
+    for (const id of ["tvs", "apps", "plan", "security"]) {
+      expect(html).toContain(`href="#${id}"`);
+      expect(html).toContain(`<section id="${id}"`);
+    }
+  });
+
+  it("shows a Free user's calls as a progress bar", async () => {
+    expect(await home((await createUser()).cookie)).toContain(`<progress max="${FREE_CALLS_PER_DAY}" value="0" aria-labelledby="usage">`);
+  });
+});
+
+describe("every page", () => {
+  it("links versioned assets and has nothing inline that the CSP blocks", async () => {
+    const { cookie } = await createUser();
+    for (const [path, headers] of [["/", {}], ["/", { Cookie: cookie }], ["/pricing", {}], ["/privacy", {}], ["/terms", {}], ["/pair", { Cookie: cookie }], ["/nope", {}]] as const) {
+      const res = await fetchRelay(path, { headers });
+      const html = await res.text();
+      expect(res.headers.get("Content-Security-Policy")).toBe(
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+      );
+      expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=|<script(?! src="\/app\.js\?v=[0-9a-f]+" defer>)/);
+      const css = /<link rel="stylesheet" href="(\/app\.css\?v=[0-9a-f]+)">/.exec(html)![1]!;
+      expect((await fetchRelay(css)).headers.get("Content-Type")).toContain("text/css");
     }
   });
 });

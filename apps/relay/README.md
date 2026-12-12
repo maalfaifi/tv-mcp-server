@@ -19,8 +19,9 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
 - Consent: every app on a remote host gets a red warning and a required "I started this connection" checkbox. A
   self-registered app (DCR: Gemini) is named by its redirect host, a Client ID Metadata Document app (Claude,
   ChatGPT) by name + domain. No host is exempt: a domain proves who publishes an app, not that its name is honest.
-- Pages: `/` (account: TVs, rename, unpair, connected apps, plan and redeem form, add passkey, connector URL, sign out, sign out
-  everywhere, delete account), `/pair` (link a TV by its code), `/authorize` (consent). Deleting needs a sign-in from
+- Pages: `/` signed out (landing) or signed in (account: next step, then TVs, AI apps with the MCP URL, Plan with the
+  redeem form, Security with passkeys, sign out, sign out everywhere, delete account), `/pair` (link a TV by its
+  code), `/authorize` (consent), `/pricing`, `/privacy`, `/terms`. Deleting needs a sign-in from
   the last 10 minutes. Revoked tokens can work for about a minute more elsewhere (KV is eventually consistent).
   Sign-in = passkeys (WebAuthn, user verification required). Per IP: 10 sign-up starts per day, 60 sign-in starts per
   hour, then 429.
@@ -52,7 +53,10 @@ keep tool name, `tv_id`, duration and outcome only.
 | `src/grants.ts` | The user's OAuth grants: connected apps, revoking |
 | `src/passkeys.ts`, `src/sessions.ts` | WebAuthn ceremonies, cookie sessions, Origin check |
 | `src/db.ts` | D1 queries, slugs, rate limits |
-| `src/pages/` | Server-rendered pages, the pages' script and stylesheet |
+| `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy and terms); `brand.ts`: name, tagline, price |
+| `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame and message page; shared pieces; our mark and icons |
+| `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet (design variables on top), script, their versioned URLs |
+| `src/pages/security.ts` | Security headers (CSP: nothing inline, SVG included) |
 | `src/generated/tools.json` | Output of `protocol/bundle.py` (committed; `npm run gen` refreshes it) |
 | `scripts/coupons.mjs` | Owner tool: coupons and Pro grants |
 | `migrations/` | D1 schema |

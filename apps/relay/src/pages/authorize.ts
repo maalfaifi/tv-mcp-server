@@ -6,7 +6,9 @@ import { appIdentity } from "../grants";
 import { signupAllowed } from "../passkeys";
 import { sameOrigin, sessionUser } from "../sessions";
 import { escapeHtml } from "../util";
-import { messagePage, page, securityHeaders, signInBlock, steps } from "./layout";
+import { iconList, signInBlock, steps, warning } from "./components";
+import { securityHeaders } from "./security";
+import { messagePage, page } from "./shell";
 
 export const GRANTED_SCOPES = ["tv"];
 
@@ -28,32 +30,35 @@ function consentBody(d: ConsentDescription, handle: string, userName: string): s
     : unknown
       ? `It calls itself "${name}"; that name is not verified.`
       : "This app registered itself; its name is not verified.";
-  const warning = remote
-    ? `<section class="card warn"><strong>Allow gives ${host} control of your TVs: it can see the screen, press buttons and type.</strong>
-Continue only if you just started this connection yourself. If someone sent you here, press Deny.</section>`
-    : "";
-  const loopback = d.redirectIsLoopback
-    ? `<p class="pill warn">This sends access to an app on a computer (${host}). Continue only if you just started connecting from it.</p>`
-    : "";
+  const caution = remote
+    ? `<strong>Allow gives ${host} control of your TVs: it can see the screen, press buttons and type.</strong>
+<p>Continue only if you just started this connection yourself. If someone sent you here, press Deny.</p>`
+    : `<strong>This sends access to an app on a computer (${host}).</strong>
+<p>Continue only if you just started connecting from it.</p>`;
   const vouch = remote
     ? `<label class="check"><input type="checkbox" name="started" value="yes" required><span>I started this connection from <strong>${host}</strong></span></label>`
     : "";
   return `${steps(3)}<h1>Connect ${title}?</h1>
-${warning}
+${warning(caution)}
 <section class="card">
-<p><strong>${title}</strong> wants to use the TVs of ${escapeHtml(userName)}'s account: see the screen, press buttons, open apps and type.</p>
+<p><strong>${title}</strong> wants to use the TVs of ${escapeHtml(userName)}'s account:</p>
+${iconList([
+  ["eye", "See the screen"],
+  ["remote", "Press buttons"],
+  ["open", "Open apps"],
+  ["keyboard", "Type"],
+])}
 <p>${origin} Access goes to <strong>${host}</strong>.</p>
-${loopback}
 <form method="post" action="/authorize">
 <input type="hidden" name="handle" value="${escapeHtml(handle)}">
 ${vouch}
-<div class="row">
+<div class="choice">
 <button type="submit" name="decision" value="approve" class="primary">Allow</button>
 <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
 </div>
 </form>
-<p class="muted">Purchases, sign-ins and settings changes need an extra confirmation, but the AI agent gives it, not you. Disconnect any time on this site's account page.</p>
-</section>`;
+</section>
+<p class="after">Purchases, sign-ins and settings changes need an extra confirmation, but the AI agent gives it, not you. Disconnect any time on this site's account page.</p>`;
 }
 
 function renderError(error: unknown): Response {
