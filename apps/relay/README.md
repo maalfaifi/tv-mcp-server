@@ -13,6 +13,10 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
   (`protocol/bundle.py`) with an optional `tv` argument, plus `list_tvs`. Tool errors: `tv-offline`,
   `contract-mismatch`, `unknown-tv`, `timeout`, `plan-limit`. `initialize` ignores the `MCP-Protocol-Version` header (Gemini sends
   `2025-11-25`); ChatGPT's first request sends `2026-07-28`, gets 400, then falls back to `2025-06-18`.
+- IR remotes (A26): accounts that link a Tuya cloud project on the account page (`#ir`) also get `ir_remotes`,
+  `ir_send`, `ir_channel`, `ir_ac`, which the relay runs against Tuya's IR Control Hub API. Off unless the Worker
+  secret `TUYA_KEY_SECRET` is set (`wrangler secret put TUYA_KEY_SECRET`, 32+ random characters); it seals the stored
+  Access Secrets, so changing it makes users enter their keys again.
 - OAuth (`@cloudflare/workers-oauth-provider`): `/register` (DCR), `/authorize` (our consent page), `/token`
   (PKCE, refresh), Client ID Metadata Documents, RFC 9728 metadata under `/.well-known/`. `/register` allows 60
   registrations per hour per IP, then 429. Access tokens last 1 hour; a grant ends 90 days after its last refresh.
@@ -34,7 +38,7 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
 - TV endpoints: `POST /tv/init`, `POST /tv/token`, `POST /tv/unpair`, `GET /tv/connect` (WebSocket).
 - `TvLink` Durable Object (SQLite-backed, one per `tv_id`) holds the TV's socket (hibernation API).
 - D1: users, passkeys, sessions, WebAuthn challenges, tvs, user_tvs, pairings, rate limits, coupons, coupon
-  redemptions, subscriptions (`migrations/`). KV `OAUTH_KV`: OAuth clients, grants, tokens (hashed by the library).
+  redemptions, subscriptions, Tuya links (`migrations/`). KV `OAUTH_KV`: OAuth clients, grants, tokens (hashed by the library).
 
 Sign-up: the first account ever may register; after that only with `ALLOW_SIGNUP` = `"true"`
 (`wrangler.jsonc` `vars`). Secrets at rest are SHA-256 hashes (device codes, device secrets, session ids). Logs
@@ -57,6 +61,7 @@ keep tool name, `tv_id`, duration and outcome only.
 | `src/grants.ts` | The user's OAuth grants: connected apps, revoking |
 | `src/passkeys.ts`, `src/sessions.ts` | WebAuthn ceremonies, cookie sessions, Origin check |
 | `src/db.ts` | D1 queries, slugs, rate limits |
+| `src/tuya.ts`, `src/tuya-link.ts`, `src/ir.ts` | Tuya cloud client (signing, IR API); a user's sealed Tuya keys; the IR tools |
 | `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy and terms); `brand.ts`: name, tagline, prices, support and refund rule |
 | `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame and message page; shared pieces; our mark and icons |
 | `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet (design variables on top), script, their versioned URLs |

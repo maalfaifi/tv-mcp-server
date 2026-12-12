@@ -18,6 +18,8 @@ export default defineConfig(async () => {
             PAYPAL_CLIENT_ID: "",
             PAYPAL_CLIENT_SECRET: "",
             PAYPAL_WEBHOOK_ID: "",
+            // IR remotes on, so the account page and tools can be tested (test/ir.test.ts).
+            TUYA_KEY_SECRET: "test-only-tuya-sealing-key-0123456789",
           },
         },
       }),

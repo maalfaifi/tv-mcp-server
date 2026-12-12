@@ -55,7 +55,7 @@ button:active, .btn:active { background: color-mix(in srgb, var(--primary) 16%, 
 .full { width: 100%; }
 button:disabled { opacity: .6; cursor: default; }
 label, .label { display: block; margin-bottom: 8px; font-size: .9375rem; font-weight: 500; }
-input { width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--muted); border-radius: var(--r-field); background: var(--surface); color: var(--text); font: inherit; }
+input, select { width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--muted); border-radius: var(--r-field); background: var(--surface); color: var(--text); font: inherit; }
 input::placeholder { color: var(--muted); opacity: 1; }
 input:focus-visible { outline-offset: -1px; }
 input.code-input { min-height: 72px; font: 600 1.75rem/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .15em; text-align: center; text-transform: uppercase; }
@@ -196,6 +196,10 @@ progress::-moz-progress-bar { border-radius: 4px; background: var(--primary); }
 .part p + form { margin-top: 16px; }
 .subscribe { display: grid; justify-items: start; gap: 16px; }
 .subscribe .check { width: 100%; }
+.ir-steps { display: grid; gap: 8px; margin-bottom: 16px; padding-left: 20px; list-style: decimal; }
+.ir-form { display: grid; gap: 8px; }
+.ir-form label { margin: 8px 0 0; }
+.ir-form button { justify-self: start; margin-top: 8px; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .setting > div { flex: 1 1 16rem; min-width: 0; }
 
