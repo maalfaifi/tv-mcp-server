@@ -19,8 +19,8 @@ export function priceLabel(plan: Plan): string {
 /** Whole percent saved by paying yearly, rounded down. */
 export const YEARLY_SAVING = Math.floor(100 * (1 - PRICES.yearly / (12 * PRICES.monthly)));
 
-/** Shown next to every paid offer. The owner has not decided: live sales stay closed while either is null. */
+/** Shown next to every paid offer. Live sales stay closed while either is null. */
 export const SALES: { supportEmail: string | null; refundRule: string | null } = {
-  supportEmail: null,
-  refundRule: null, // one sentence, e.g. "Full refund within 14 days of the first payment."
+  supportEmail: "muhamad.alfaifi@gmail.com",
+  refundRule: "Full refund within 14 days of your first payment.",
 };

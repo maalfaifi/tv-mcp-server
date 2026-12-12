@@ -44,6 +44,7 @@ let signed: boolean;
 let logged: string[];
 
 beforeEach(() => {
+  SALES.supportEmail = SALES.refundRule = null;
   remotes = new Map();
   requests = [];
   broken = {};
@@ -77,7 +78,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  SALES.supportEmail = SALES.refundRule = null;
 });
 
 const sent = (part: string) => requests.filter((r) => r.url.includes(part));

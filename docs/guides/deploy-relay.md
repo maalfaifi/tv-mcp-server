@@ -41,7 +41,7 @@ the deployed relay: test money would buy real Pro.
 
 ### Go live
 
-1. Decide `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
+1. Check `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
 2. Migration: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
 3. With the live app's `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in the environment (not on the command line):
    `node scripts/paypal-setup.mjs --live --webhook https://remote-tv.wild-fire-burn.link`.
