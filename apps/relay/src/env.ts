@@ -17,6 +17,9 @@ export interface Env {
   PAYPAL_CLIENT_ID?: string;
   PAYPAL_CLIENT_SECRET?: string;
   PAYPAL_WEBHOOK_ID?: string;
+  /** Encrypts the Tuya Access Secrets users store for IR remotes (src/tuya-link.ts); blank = IR remotes off. Changing
+   * it makes the stored secrets unreadable: users then enter them again. */
+  TUYA_KEY_SECRET?: string;
   /** Injected by OAuthProvider into the default handler's env. */
   OAUTH_PROVIDER: OAuthHelpers;
 }

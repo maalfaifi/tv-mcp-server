@@ -12,6 +12,7 @@ import { BRAND } from "./brand";
 import { shortDate, signInButton, steps } from "./components";
 import { seeOther, signedInForm } from "./forms";
 import { icon, type IconName } from "./icons";
+import { irSection } from "./ir";
 import { landingBody } from "./landing";
 import { paypalDown, planSection } from "./plan";
 import { messagePage, page } from "./shell";
@@ -101,14 +102,19 @@ ${connectGuide(mcpUrl, true)}
 </section>`;
 }
 
-const SECTIONS: [id: string, name: string, IconName][] = [
+type Section = [id: string, name: string, IconName];
+
+const SECTIONS: Section[] = [
   ["tvs", "TVs", "tv"],
   ["apps", "AI apps", "ai"],
   ["plan", "Plan", "gauge"],
   ["security", "Security", "shield"],
 ];
+/** Only on a relay that offers IR remotes (pages/ir.ts), before Security. */
+const IR_SECTION: Section = ["ir", "IR remotes", "remote"];
 
-const SECTION_NAV = `<nav class="rail" aria-label="Account">${SECTIONS.map(([id, name, i]) => `<a href="#${id}">${icon(i)}${name}</a>`).join("")}</nav>`;
+const sectionNav = (sections: Section[]) =>
+  `<nav class="rail" aria-label="Account">${sections.map(([id, name, i]) => `<a href="#${id}">${icon(i)}${name}</a>`).join("")}</nav>`;
 
 /** One row of Security: what it does, and its button. */
 const setting = (title: string, text: string, control: string): string =>
@@ -135,11 +141,13 @@ export async function accountPage(request: Request, env: Env): Promise<Response>
   if (!user) return page("Welcome", landingBody(origin, await signupAllowed(env)), { layout: "wide", at: "landing" });
 
   const mcpUrl = `${origin}/mcp`;
-  const [tvs, apps, plan] = await Promise.all([
+  const [tvs, apps, plan, ir] = await Promise.all([
     listUserTvs(env.DB, user.id),
     connectedApps(env.OAUTH_PROVIDER, user.id),
     planSection(env, user),
+    irSection(env, user),
   ]);
+  const sections = ir ? [...SECTIONS.slice(0, 3), IR_SECTION, ...SECTIONS.slice(3)] : SECTIONS;
   // While adding an AI app is the next step, the guide is up there; otherwise it waits here.
   const guide =
     tvs.length && !apps.length
@@ -148,13 +156,14 @@ export async function accountPage(request: Request, env: Env): Promise<Response>
   return page(
     "Your account",
     `<div class="account">
-${SECTION_NAV}
+${sectionNav(sections)}
 <div class="sections">
 <h1>Hi, ${escapeHtml(user.name)}</h1>
 ${nextStep(host, mcpUrl, tvs.length > 0, apps.length > 0)}
 <section id="tvs"><h2>TVs</h2><div class="card">${await tvList(env, tvs)}${tvs.length ? `<p class="add"><a class="btn" href="/pair">Link another TV</a></p>` : ""}</div></section>
 <section id="apps"><h2>AI apps</h2><div class="card">${appList(apps)}${guide}</div></section>
 <section id="plan"><h2>Plan</h2><div class="card">${plan}</div></section>
+${ir ? `<section id="ir"><h2>IR remotes</h2><div class="card">${ir}</div></section>` : ""}
 <section id="security"><h2>Security</h2><div class="card">${security(user)}</div></section>
 </div>
 </div>`,

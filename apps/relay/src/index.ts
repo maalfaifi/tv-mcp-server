@@ -7,6 +7,7 @@ import { accountPage, deleteAccountAction, disconnectAction, renameAction, signO
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset } from "./pages/assets";
+import { irLinkAction, irUnlinkAction } from "./pages/ir";
 import { privacyPage, termsPage } from "./pages/legal";
 import { cancelAction, redeemAction, returnAction, subscribeAction } from "./pages/plan";
 import { pricingPage } from "./pages/pricing";
@@ -39,6 +40,8 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/plan/subscribe": { POST: subscribeAction },
   "/plan/return": { GET: returnAction },
   "/plan/cancel": { POST: cancelAction },
+  "/ir/link": { POST: irLinkAction },
+  "/ir/unlink": { POST: irUnlinkAction },
   "/paypal/webhook": { POST: paypalWebhook },
   "/signout": { POST: signOutAction },
   "/signout/everywhere": { POST: signOutEverywhereAction },

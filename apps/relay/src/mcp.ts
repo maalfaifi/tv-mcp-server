@@ -1,9 +1,12 @@
 // The relay's MCP endpoint: stateless Streamable HTTP with JSON responses (protocol/README.md section 3),
-// serving the TV contract's tools plus `list_tvs`, and forwarding tool calls to the chosen TV's TvLink.
+// serving the TV contract's tools plus `list_tvs`, and forwarding tool calls to the chosen TV's TvLink. Accounts with a
+// linked Tuya IR hub also get the IR tools (ir.ts), which the relay runs itself.
 import rawBundle from "./generated/tools.json";
 import { getUser, listUserTvs, type UserTv } from "./db";
 import type { AuthProps, Env } from "./env";
+import { IR_SENDING, IR_TOOL_NAMES, IR_TOOLS, irKeys, irToolCall } from "./ir";
 import { callsToday, FREE_CALLS_PER_DAY, resetsIn, takeCall } from "./plans";
+import { getTuyaLink, irConfigured } from "./tuya-link";
 import type { CallOutcome, LinkStatus } from "./tvlink";
 import { json } from "./util";
 
@@ -62,6 +65,11 @@ export const TOOLS: Json[] = [
   }),
   LIST_TVS_TOOL,
 ];
+
+/** TOOLS, plus the IR tools when this relay offers them and the account linked a Tuya project. */
+export async function toolsFor(env: Env, userId: string): Promise<Json[]> {
+  return irConfigured(env) && (await getTuyaLink(env.DB, userId)) ? [...TOOLS, ...IR_TOOLS] : TOOLS;
+}
 
 function rpcResult(id: RpcId, result: unknown): Response {
   return json({ jsonrpc: "2.0", id, result });
@@ -148,13 +156,33 @@ async function planLimit(env: Env, userId: string, origin: string): Promise<Json
   );
 }
 
+/** An IR tool: the relay calls Tuya itself. Sending ones count against the Free limit like TV tools. */
+async function irCall(env: Env, userId: string, origin: string, name: string, args: Json): Promise<Json> {
+  const linked = await irKeys(env, userId, origin);
+  if (!linked.ok) return linked.result;
+  if (IR_SENDING.has(name)) {
+    const user = await getUser(env.DB, userId);
+    if (!user) return toolError("ir-not-linked", "This account no longer exists.");
+    if (!(await takeCall(env.DB, user))) {
+      log({ tool: name, ms: 0, outcome: "plan-limit" });
+      return planLimit(env, userId, origin);
+    }
+  }
+  const started = Date.now();
+  const result = await irToolCall(linked.keys, userId, origin, name, args);
+  const error = (result.structuredContent as Json | undefined)?.error as Json | undefined;
+  log({ tool: name, ms: Date.now() - started, outcome: error ? error.code : "ok" });
+  return result;
+}
+
 async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id: RpcId): Promise<Response> {
   const params = (msg.params ?? {}) as Json;
   const name = params.name;
   if (typeof name !== "string") return rpcError(id, -32602, "params.name is required");
   if (name === "list_tvs") return rpcResult(id, await listTvs(env, userId));
-  if (!TV_TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? { ...(params.arguments as Json) } : {};
+  if (IR_TOOL_NAMES.has(name) && irConfigured(env)) return rpcResult(id, await irCall(env, userId, origin, name, args));
+  if (!TV_TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const [user, tvs] = await Promise.all([getUser(env.DB, userId), listUserTvs(env.DB, userId)]);
   const resolved = resolveTv(user ? tvs : [], args.tv); // no user = just deleted, its TVs are gone too
   if (!resolved.ok) return rpcResult(id, resolved.result);
@@ -231,7 +259,7 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: TOOLS });
+      return rpcResult(id, { tools: await toolsFor(env, props.userId) });
     case "tools/call":
       return toolsCall(env, props.userId, new URL(request.url).origin, msg, id);
     default:

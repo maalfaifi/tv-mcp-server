@@ -28,11 +28,12 @@ ${section(
     "<strong>AI apps:</strong> name, web address and connection date, until you disconnect the app or it goes unused for 90 days.",
     "<strong>Plan:</strong> when Pro ends and which codes you redeemed. A redeemed code stays counted after you delete your account, without your account on it.",
     "<strong>Subscription, if you buy one:</strong> PayPal's subscription id, plan, status and the date you paid until, until you delete the account. PayPal takes the payment; we never get your card or bank details.",
+    "<strong>IR remotes, if you link a Tuya project:</strong> its Access ID, data center and Access Secret, the secret encrypted, until you unlink it or delete the account.",
     "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours; a daily clean-up then removes them.",
     "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days. Also the subscription id, if a payment arrives for a deleted account.",
   ]),
 )}
-${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
+${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
 ${section("On the TV", `<p>The app reads the screen only when your AI asks, through Android's accessibility service. It keeps its access keys on the TV.</p>`)}
 ${section("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}
 ${contact()}`;

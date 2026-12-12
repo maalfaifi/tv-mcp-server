@@ -90,3 +90,9 @@ relay tool `list_tvs`. Calls to an offline TV: tool error `tv-offline`. TV contr
 the relay's bundle: tool error `contract-mismatch`. Account over its daily relay calls: tool error `plan-limit`, not
 retryable, `details` = `{"limit": 100, "resets_at": "<ISO 8601>"}`; the call never reaches the TV
 ([plans](../docs/architecture/subscriptions-proposal.md)).
+
+IR remotes (A26): an account that linked a Tuya (Smart Life) cloud project on the account page also gets the relay
+tools `ir_remotes`, `ir_send`, `ir_channel` and `ir_ac`. The relay runs them itself against Tuya's IR Control Hub API,
+so they never reach the TV and work while it is off. They have no `tv` argument. Sending ones count against the daily
+limit like TV tools. Tool errors: `ir-not-linked`, `ir-unknown-remote`, `ir-unknown-key`, `ir-use-ac`, `ir-not-ac`,
+`ir-offline` (retryable), `ir-permission`, `ir-unreachable` (retryable), `ir-error` (`details.tuya_code`).
