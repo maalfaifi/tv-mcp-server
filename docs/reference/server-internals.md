@@ -46,7 +46,7 @@ prompt. Later reconnects with the same key are silent. Network debugging must st
 
 ## Allow full access
 
-**Unlock full control**, a button on the server's screen ("telly" home), shown while the local ADB link is not connected. After a confirmation (Continue /
+**Unlock full control**, a button on the server's screen, shown while the local ADB link is not connected. After a confirmation (Continue /
 Cancel) the server sets up the link itself with its AccessibilityService: `core/FullAccessSetup` (step machine),
 `core/FullAccessLabels` (matching), `core/FullAccessDevice` (find/click/scroll/open, implemented by
 `android/AndroidFullAccessDevice`), run by `android/FullAccessRunner` on its own thread with a screen wake lock
@@ -146,4 +146,3 @@ contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC
   not classified (arrows are never flagged, spec section 9.2). Only CENTER, `tv_select`, `tv_type` submit and links
   are commit actions.
 - Launcher "Remove from favorites" is not covered by the safety floor.
-- `android:debuggable="true"` is for development only (it allows `run-as`).

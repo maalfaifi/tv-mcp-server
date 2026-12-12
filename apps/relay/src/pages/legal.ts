@@ -1,0 +1,66 @@
+// /privacy and /terms: short and factual, the published text. Longer drafts for a lawyer: docs/legal/.
+// Keep the tables true: change them with every change to what the relay stores.
+import { escapeHtml } from "../util";
+import { BRAND } from "./brand";
+import { page } from "./layout";
+
+const NAME = escapeHtml(BRAND.name);
+const UPDATED = `<p class="muted">Last updated 12 December 2026.</p>`;
+
+const card = (title: string, body: string) => `<section class="card"><h2>${title}</h2>${body}</section>`;
+const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
+
+const PRIVACY = `<h1>Privacy</h1>${UPDATED}
+${card(
+  "Not stored",
+  `<p>What goes through the relay: screen text, screenshots, text your AI types, links and results. It passes through memory to connect your AI app and your TV.</p>
+<p>Your AI app receives it too, under its own provider's policy. Screens can show personal things, such as names and messages.</p>`,
+)}
+${card(
+  "Stored",
+  list([
+    "<strong>Account:</strong> the name you enter, passkey public keys and sign-in sessions, until you delete the account. Sessions end after 30 days. We never get your fingerprint or face.",
+    "<strong>TVs:</strong> name, model, app version and when it last connected, until you unlink the TV.",
+    "<strong>AI apps:</strong> name, web address and connection date, until you disconnect the app or it goes unused for 90 days.",
+    "<strong>Plan:</strong> when Pro ends and which codes you redeemed. A redeemed code stays counted after you delete your account, without your account on it.",
+    "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours; a daily clean-up then removes them.",
+    "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days.",
+  ]),
+)}
+${card("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
+${card("On the TV", `<p>The app reads the screen only when your AI asks, through Android's accessibility service. It keeps its access keys on the TV.</p>`)}
+${card("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}`;
+
+const TERMS = `<h1>Terms</h1>${UPDATED}
+<p>By using the ${NAME} app or relay, you agree to this.</p>
+${card(
+  "AI acts on your TV",
+  list([
+    "AI makes mistakes, and text on the screen can mislead it. You are responsible for what it does on your TV.",
+    "Purchases, sign-outs and settings changes need an extra confirmation, but the AI gives it, not you, and some can be missed. Set purchase PINs in your TV's apps.",
+    "Connect only AI apps you trust, and only TVs you own or may control.",
+  ]),
+)}
+${card(
+  "The TV app",
+  list([
+    "It is installed from this site, not from Google Play.",
+    "The accessibility permission lets it read the screen and act in any app.",
+    "Full control also turns on USB debugging (ADB). Leave it off unless you know what that allows.",
+  ]),
+)}
+${card(
+  "Fair use",
+  `<p>Do not reach other people's TVs or accounts, attack or overload the relay, create accounts to get around limits, or break the law or the rules of the apps on your TV. Accounts that do may be closed.</p>`,
+)}
+${card(
+  "Plans and codes",
+  `<p>Free has a daily limit of relay calls, shown under <a href="/pricing">pricing</a>; calls that fail on the TV count. Pro has no daily limit. A code works once per account, has no cash value and may expire. Deleting your account ends your Pro.</p>`,
+)}
+${card(
+  "No guarantee",
+  `<p>This is an early service, provided as is. It can change, break or end. As far as the law allows, we are not liable for what an AI does on your TV, including purchases. Rights the law gives you stay yours.</p>`,
+)}`;
+
+export const privacyPage = () => page("Privacy", PRIVACY);
+export const termsPage = () => page("Terms", TERMS);

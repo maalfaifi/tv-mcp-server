@@ -22,7 +22,7 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  *
  * <pre>
  * adb shell am broadcast -n app.androidtv.mcpserver/.android.DumpReceiver --es name launcher
- * adb shell run-as app.androidtv.mcpserver cat files/dumps/launcher.json
+ * adb shell run-as app.androidtv.mcpserver cat files/dumps/launcher.json   # debug build only
  * </pre>
  *
  * Also a navigation knob for measurements: {@code --es nav_skip accessibility[,predicted]} makes tv_focus and

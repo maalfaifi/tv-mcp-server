@@ -1,9 +1,8 @@
 // TV pairing (RFC 8628 device grant, adapted) and the TV's own endpoints: protocol/relay.md sections 1-2.
 import { cleanTvName, deleteTv, freeSlug, getUser, hit, rateLimit, verifyTvSecret } from "./db";
 import type { Env } from "./env";
-import { json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str } from "./util";
+import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToken, readJsonObject, sha256Hex, str, USER_CODE_ALPHABET } from "./util";
 
-export const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
 export const PAIRING_TTL_S = 600;
 export const POLL_INTERVAL_S = 3;
 const INIT_LIMIT = { count: 10, windowMs: 3600_000 }; // per IP
@@ -24,19 +23,20 @@ export interface Pairing {
   denied: number;
 }
 
-/** `bcdf-ghjk`, `BCDFGHJK` → `BCDFGHJK`; null if it cannot be a user code. */
-export function normalizeUserCode(raw: unknown): string | null {
+function normalizeCode(raw: unknown, length: number): string | null {
   if (typeof raw !== "string") return null;
   const code = raw.toUpperCase().replace(/[\s-]/g, "");
-  return code.length === 8 && [...code].every((c) => USER_CODE_ALPHABET.includes(c)) ? code : null;
+  return code.length === length && [...code].every((c) => USER_CODE_ALPHABET.includes(c)) ? code : null;
 }
+
+/** `bcdf-ghjk`, `BCDFGHJK` → `BCDFGHJK`; null if it cannot be a user code. */
+export const normalizeUserCode = (raw: unknown) => normalizeCode(raw, 8);
+
+/** The same for one half of a user code (4 letters). */
+export const normalizeUserCodeHalf = (raw: unknown) => normalizeCode(raw, 4);
 
 export function formatUserCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
-
-function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
 }
 
 // POST /tv/init
@@ -46,10 +46,6 @@ export async function tvInit(request: Request, env: Env): Promise<Response> {
   }
   const body = (await readJsonObject(request)) ?? {};
   const t = now();
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM pairings WHERE expires_at < ?").bind(t),
-    env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(t - 24 * 3600_000),
-  ]);
   const deviceCode = randomToken(32);
   let userCode = "";
   for (let attempt = 0; ; attempt++) {

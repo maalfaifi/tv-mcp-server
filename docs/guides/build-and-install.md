@@ -14,7 +14,16 @@ apps/androidtv-mcp-server/build.sh                                              
 TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link apps/androidtv-mcp-server/build.sh   # with the relay
 ```
 
-Output: `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`.
+### Release and debug builds
+
+| Build | Command | Output in `apps/androidtv-mcp-server/build/` |
+|---|---|---|
+| Release (default) | as above | `androidtv-mcp-server.apk`, not debuggable (`build.sh` fails otherwise); the one the relay serves |
+| Debug | `TVMCP_DEBUG=1` in front | `androidtv-mcp-server-debug.apk`, `android:debuggable`; never hand it out |
+
+A debuggable app lets anyone with ADB to the TV read its private files (token, relay credentials) through `run-as`
+or attach a debugger. The debug build is for `run-as` and the [tools that need it](debugging.md). Same package and
+signing key: either installs over the other and keeps the data.
 
 Steps: `protocol/bundle.py` → `assets/tools.json`; `TVMCP_RELAY_URL` → `assets/relay_url`; aapt2 compile/link
 (versionName from `protocol/VERSION`, versionCode `major*10000 + minor*100 + patch`); javac (`-source/-target 8`
@@ -30,13 +39,13 @@ adb -s 192.168.8.102:5555 install -r apps/androidtv-mcp-server/build/androidtv-m
 adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity
 ```
 
-The activity starts the foreground service and shows status, the LAN URL, the token and the registration line. The
-service also starts on boot and after an `install -r` update, and keeps running after leaving the activity.
+The activity starts the foreground service and shows status; the LAN URL, the token and the registration line are
+under **More options** (already open in a build without a relay URL). The service also starts on boot and after an
+`install -r` update, and keeps running after leaving the activity.
 Reinstalls with the same signing key keep the token and the local ADB key (reconnects are silent); an uninstall
 clears both and the accessibility and keyboard entries.
 
-Token over adb (debuggable build): `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`.
-Then [register it in Claude Code](../getting-started/connect-claude-code-lan.md).
+Then [get the token and register it in Claude Code](../getting-started/connect-claude-code-lan.md).
 
 ## Accessibility service
 

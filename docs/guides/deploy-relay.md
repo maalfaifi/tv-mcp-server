@@ -12,9 +12,12 @@ Set up, deploy and update the Cloudflare Worker relay in `apps/relay/`. Developm
 
 ```
 cd apps/relay
+npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only, always BEFORE the deploy
 npm run deploy
-npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only
 ```
+
+Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. Remote D1 has
+`0002_plans.sql` since 2026-12-12.
 
 ## TV APK at `/apk`
 

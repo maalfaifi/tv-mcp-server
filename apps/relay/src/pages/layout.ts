@@ -1,5 +1,8 @@
 // Page shell, security headers and the shared static assets (script + stylesheet) of the relay's pages.
 import { escapeHtml } from "../util";
+import { BRAND } from "./brand";
+
+const NAME = escapeHtml(BRAND.name);
 
 const CSP = [
   "default-src 'none'",
@@ -41,27 +44,34 @@ export function page(title: string, body: string, init: { status?: number; heade
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · telly</title>
+<title>${escapeHtml(title)} · ${NAME}</title>
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <main>
-<header class="brand"><a href="/" aria-label="telly home">${MARK}<span>telly</span></a></header>
+<header class="brand"><a href="/" aria-label="${NAME} home">${MARK}<span>${NAME}</span></a>
+<nav aria-label="Site"><a href="/#start">Quick start</a><a href="/pricing">Pricing</a><a href="/">Account</a></nav></header>
 ${body}
 <p id="status" role="status" aria-live="polite"></p>
 </main>
+<footer><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/apk">APK</a></footer>
 </body>
 </html>`;
   return new Response(html, { status: init.status ?? 200, headers });
 }
 
-export function messagePage(title: string, message: string, status = 200): Response {
-  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to telly</a></p>`, { status });
+export function messagePage(title: string, message: string, status = 200, headers?: HeadersInit): Response {
+  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="/">Back to ${NAME}</a></p>`, { status, headers });
 }
 
-/** Passkey sign-in, plus sign-up when allowed. The script reloads the page once signed in. */
+/** Once signed in, the script opens `next`, or reloads the page (do not omit `next` on a POST's response). */
+export function signInButton(next?: string): string {
+  return `<button type="button" class="primary" data-action="login"${next ? ` data-next="${escapeHtml(next)}"` : ""}>Sign in with a passkey</button>`;
+}
+
+/** Passkey sign-in, plus sign-up when allowed. */
 export function signInBlock(signupOpen: boolean, intro: string): string {
   const signup = signupOpen
     ? `<section class="card">
@@ -73,7 +83,7 @@ export function signInBlock(signupOpen: boolean, intro: string): string {
     : "";
   return `<p>${escapeHtml(intro)}</p>
 <section class="card">
-<button type="button" class="primary" data-action="login">Sign in with a passkey</button>
+${signInButton()}
 </section>
 ${signup}`;
 }
@@ -84,21 +94,31 @@ export const STYLES = `
 @media (prefers-color-scheme: dark) { :root { --fg: #F4F1EC; --bg: #0E0F13; --card: #1A1C22; --muted: #a3a5ad; --accent: #FF7A45; --link: #FF7A45;
   --btn: #FF7A45; --btn-fg: #0E0F13; --danger: #ff6b6b; --ok: #4cc26f; --border: #2b2e36; --field: #0E0F13; } }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); overflow-wrap: anywhere; }
 a { color: var(--link); }
 main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-header.brand { margin: 0 0 1.5rem; }
-header.brand a { display: inline-flex; align-items: center; gap: .5rem; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 1.5rem; letter-spacing: -.03em; }
+header.brand { margin: 0 0 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+footer { display: flex; gap: 1rem; font-size: .9rem; max-width: 34rem; margin: 0 auto; padding: 0 1rem 2rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+footer a { color: var(--muted); }
+header nav { display: flex; margin: 0 -.3rem; }
+header nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .3rem; font-size: .95rem; font-weight: 500; color: var(--muted); text-decoration: none; border-radius: 8px; }
+header nav a:hover, header nav a:focus-visible { color: var(--fg); text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 30rem) { header nav { gap: .75rem; } }
+header.brand > a { display: inline-flex; align-items: center; gap: .5rem; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 1.5rem; letter-spacing: -.03em; }
 header.brand svg { width: 32px; height: 32px; }
 h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; margin: .5rem 0 1rem; }
 h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; margin: 0 0 .5rem; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin: 0 0 1rem; }
 label { display: block; font-size: .9rem; color: var(--muted); margin: .25rem 0; }
 input { width: 100%; font: inherit; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--field); color: var(--fg); margin-bottom: .7rem; }
+label.check { display: flex; gap: .6rem; align-items: flex-start; font-size: 1rem; color: var(--fg); margin: 0 0 1rem; }
+label.check input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--accent); }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input.code-input { font: 700 1.9rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase; padding: 1rem .5rem; }
-button { font: inherit; font-weight: 600; padding: .7rem 1.2rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; min-height: 44px; }
-button.primary { background: var(--btn); border-color: var(--btn); color: var(--btn-fg); width: 100%; min-height: 52px; }
+button, .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font: inherit; font-weight: 600; padding: .7rem 1.2rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; min-height: 44px; }
+button.primary, a.btn.primary { background: var(--btn); border-color: var(--btn); color: var(--btn-fg); min-height: 52px; }
+button.primary { width: 100%; }
+@media (max-width: 30rem) { a.btn.primary { width: 100%; } }
 button:disabled { opacity: .6; cursor: default; }
 button.danger { color: var(--danger); }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
@@ -117,9 +137,15 @@ ol.ai { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6re
 ol.ai li { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; }
 ol.ai strong { display: block; }
 .try { font-weight: 700; color: var(--accent); }
-ul.tvs { list-style: none; padding: 0; margin: 0; }
-ul.tvs li { border-top: 1px solid var(--border); padding: .75rem 0; }
-ul.tvs li:first-child { border-top: 0; }
+ul.list { list-style: none; padding: 0; margin: 0; }
+ul.list li { border-top: 1px solid var(--border); padding: .75rem 0; }
+ul.list li:first-child { border-top: 0; }
+ol.quick { padding-left: 1.2rem; margin: 0; } ol.quick li { margin: 0 0 .8rem; }
+table.plans { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 0 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+table.plans th, table.plans td { text-align: left; padding: .6rem .8rem; border-top: 1px solid var(--border); }
+table.plans thead th { border-top: 0; }
+table.plans caption { caption-side: bottom; text-align: left; padding-top: .4rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 #status { color: var(--muted); min-height: 1.5em; }
 form.inline { display: inline; }
 `;
@@ -161,11 +187,11 @@ export const SCRIPT = `
     await post(verifyUrl, { response: regJSON(cred) });
   }
   const actions = {
-    async login() {
+    async login(el) {
       const opts = await post("/auth/login/options");
       const cred = await navigator.credentials.get({ publicKey: request(opts) });
       await post("/auth/login/verify", { response: authJSON(cred) });
-      location.reload();
+      if (el.dataset.next) location.assign(el.dataset.next); else location.reload();
     },
     async signup() {
       const name = (document.getElementById("signup-name") || {}).value || "";

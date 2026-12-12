@@ -1,8 +1,9 @@
 // The relay's MCP endpoint: stateless Streamable HTTP with JSON responses (protocol/README.md section 3),
 // serving the TV contract's tools plus `list_tvs`, and forwarding tool calls to the chosen TV's TvLink.
 import rawBundle from "./generated/tools.json";
-import { listUserTvs, type UserTv } from "./db";
+import { getUser, listUserTvs, type UserTv } from "./db";
 import type { AuthProps, Env } from "./env";
+import { callsToday, FREE_CALLS_PER_DAY, resetsIn, takeCall } from "./plans";
 import type { CallOutcome, LinkStatus } from "./tvlink";
 import { json } from "./util";
 
@@ -30,7 +31,8 @@ You reach the TV through a relay, from outside the home. Every tool takes an opt
 name from \`list_tvs\`. Omit it when the account has one TV. When a call fails with \`tv-offline\`, the TV is off,
 asleep or offline: tell the user, do not retry in a loop. \`contract-mismatch\` means the TV app and the relay
 need updating to the same version. A dropped connection or \`timeout\` leaves the outcome unknown: call
-\`snapshot\` before anything else.
+\`snapshot\` before anything else. \`plan-limit\` means the account used up its free calls for the day: stop calling
+TV tools and pass the message on to the user.
 `;
 
 export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
@@ -136,15 +138,30 @@ function log(entry: Json): void {
   console.log(JSON.stringify({ event: "tool_call", ...entry }));
 }
 
-async function toolsCall(env: Env, userId: string, msg: Json, id: RpcId): Promise<Response> {
+/** The tool error at the Free limit: `origin` is the relay's own address, where the user can redeem a code. */
+async function planLimit(env: Env, userId: string, origin: string): Promise<Json> {
+  const { resetsAt } = await callsToday(env.DB, userId);
+  return toolError(
+    "plan-limit",
+    `Daily limit reached: ${FREE_CALLS_PER_DAY} relay calls on Free. Resets in ${resetsIn(resetsAt)}. Do not retry before then. Tell the user they can redeem a Pro code at ${origin}/#plan.`,
+    { limit: FREE_CALLS_PER_DAY, resets_at: new Date(resetsAt).toISOString() },
+  );
+}
+
+async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id: RpcId): Promise<Response> {
   const params = (msg.params ?? {}) as Json;
   const name = params.name;
   if (typeof name !== "string") return rpcError(id, -32602, "params.name is required");
   if (name === "list_tvs") return rpcResult(id, await listTvs(env, userId));
   if (!TV_TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? { ...(params.arguments as Json) } : {};
-  const resolved = resolveTv(await listUserTvs(env.DB, userId), args.tv);
+  const [user, tvs] = await Promise.all([getUser(env.DB, userId), listUserTvs(env.DB, userId)]);
+  const resolved = resolveTv(user ? tvs : [], args.tv); // no user = just deleted, its TVs are gone too
   if (!resolved.ok) return rpcResult(id, resolved.result);
+  if (!(await takeCall(env.DB, user!))) {
+    log({ tool: name, tv_id: resolved.tv.tv_id, ms: 0, outcome: "plan-limit" });
+    return rpcResult(id, await planLimit(env, userId, origin));
+  }
   delete args.tv;
   const forwarded = { ...msg, params: { ...params, arguments: args } };
   const started = Date.now();
@@ -216,7 +233,7 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
     case "tools/list":
       return rpcResult(id, { tools: TOOLS });
     case "tools/call":
-      return toolsCall(env, props.userId, msg, id);
+      return toolsCall(env, props.userId, new URL(request.url).origin, msg, id);
     default:
       return rpcError(id, -32601, `Method not found: ${String(msg.method).slice(0, 60)}`);
   }

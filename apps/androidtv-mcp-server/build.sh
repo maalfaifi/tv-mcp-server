@@ -1,5 +1,8 @@
 #!/bin/sh
-# Builds build/androidtv-mcp-server.apk without Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
+# Builds the APK without Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
+#   default        release, not debuggable: build/androidtv-mcp-server.apk (the only one the relay serves)
+#   TVMCP_DEBUG=1  dev, debuggable (run-as, relay knobs): build/androidtv-mcp-server-debug.apk
+# Same package and signing key, so either installs over the other.
 #
 # Inputs (override with env vars; nothing is downloaded or installed):
 #   TVMCP_JDK          JDK 17 bin dir           (default /opt/homebrew/opt/openjdk@17/bin)
@@ -19,7 +22,11 @@ BT="$SDK/android-14"
 JAR="$SDK/android-10/android.jar"
 KEYSTORE=${TVMCP_KEYSTORE:-$HOME/.android-keys/tvmcp-debug.keystore}
 OUT="$HERE/build/apk"
-APK="$HERE/build/androidtv-mcp-server.apk"
+if [ "${TVMCP_DEBUG:-}" = 1 ]; then
+    VARIANT=debug APK="$HERE/build/androidtv-mcp-server-debug.apk" DEBUG_FLAG=--debug-mode
+else
+    VARIANT=release APK="$HERE/build/androidtv-mcp-server.apk" DEBUG_FLAG=
+fi
 
 fail() { echo "build.sh: $*" >&2; exit 1; }
 need() { [ -e "$1" ] || fail "missing $1 ($2)"; }
@@ -55,9 +62,9 @@ esac
 echo "==> relay URL: ${RELAY_URL:-none}"
 printf '%s' "$RELAY_URL" > "$OUT/assets/relay_url"
 
-echo "==> aapt2"
+echo "==> aapt2 ($VARIANT)"
 "$BT/aapt2" compile --dir "$HERE/res" -o "$OUT/res.zip"
-"$BT/aapt2" link -o "$OUT/base.apk" --manifest "$HERE/AndroidManifest.xml" -I "$JAR" \
+"$BT/aapt2" link -o "$OUT/base.apk" --manifest "$HERE/AndroidManifest.xml" -I "$JAR" $DEBUG_FLAG \
     --min-sdk-version 26 --target-sdk-version 34 \
     --version-code "$VERSION_CODE" --version-name "$VERSION" \
     --java "$OUT/gen" -A "$OUT/assets" "$OUT/res.zip"
@@ -82,7 +89,14 @@ if [ ! -f "$KEYSTORE" ]; then
     "$JDK/keytool" -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android -alias tvmcp \
         -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=TV MCP server debug" >/dev/null
 fi
-PATH="$JDK:$PATH" "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-    --out "$APK" "$OUT/aligned.apk"
-PATH="$JDK:$PATH" "$BT/apksigner" verify "$APK"
-echo "==> $APK ($(wc -c < "$APK" | tr -d ' ') bytes, version $VERSION / $VERSION_CODE)"
+PATH="$JDK:$PATH" "$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+    --out "$OUT/signed.apk" "$OUT/aligned.apk"
+PATH="$JDK:$PATH" "$BT/apksigner" verify "$OUT/signed.apk"
+
+# Checked before it gets its final name, so a debuggable APK never sits under the release one.
+BADGING=$("$BT/aapt2" dump badging "$OUT/signed.apk") || fail "aapt2 dump badging failed"
+case "$VARIANT:$BADGING" in
+    release:*application-debuggable*) fail "release APK is debuggable" ;;
+esac
+mv -f "$OUT/signed.apk" "$APK"
+echo "==> $APK ($VARIANT, $(wc -c < "$APK" | tr -d ' ') bytes, version $VERSION / $VERSION_CODE)"

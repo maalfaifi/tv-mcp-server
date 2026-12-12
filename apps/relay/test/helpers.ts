@@ -150,7 +150,7 @@ export async function getAccessToken(user: { cookie: string }): Promise<{ access
   const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
   if (!handle) throw new Error(`no consent handle: ${page.status} ${html.slice(0, 300)}`);
   const cookies = [user.cookie, ...cookiesOf(page)].join("; ");
-  const approve = await postForm("/authorize", { handle: handle.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))), decision: "approve" }, { Cookie: cookies });
+  const approve = await postForm("/authorize", { handle: handle.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))), decision: "approve", started: "yes" }, { Cookie: cookies });
   if (approve.status !== 302) throw new Error(`approve ${approve.status} ${await approve.text()}`);
   const location = new URL(approve.headers.get("Location")!);
   const code = location.searchParams.get("code");

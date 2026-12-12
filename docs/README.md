@@ -30,9 +30,16 @@ Index of the project's docs, grouped by what you want to do.
 - [Decisions](architecture/decisions.md): A1-A25, the agreed architecture
 - [Input paths](architecture/input-paths.md): ADB vs accessibility, and the rejected TV remote route
 - [Remote relay](architecture/remote-relay.md): relay design
+- [Plans: Free / Pro via coupons](architecture/subscriptions-proposal.md): daily limit, coupons, rollout
 - [Archive: architecture draft v0.1](architecture/archive/architecture-draft.md): superseded background
 
 ## Reports
 
 - [App perception audit](reports/app-perception-audit.md): what real TV apps expose (2026-12-06)
 - [Live suite results](reports/live-suite-results.md): dated runs
+- [Relay security review](reports/relay-security-review.md): pre-launch findings (2026-12-11)
+
+## Legal (drafts, lawyer review)
+
+- [Privacy policy](legal/privacy-policy.md): draft, `{{NAME}}` tokens
+- [Terms of service](legal/terms-of-service.md): draft, `{{NAME}}` tokens

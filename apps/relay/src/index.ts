@@ -1,11 +1,14 @@
 // tvmcp relay Worker (A25): routes the TV endpoints (protocol/relay.md), the account/pairing/consent pages and,
 // through the OAuth provider, `/mcp`.
+import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
-import { accountPage, renameAction, signOutAction, unpairAction } from "./pages/account";
+import { accountPage, deleteAccountAction, disconnectAction, redeemAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset, messagePage } from "./pages/layout";
+import { privacyPage, termsPage } from "./pages/legal";
+import { pricingPage } from "./pages/pricing";
 import { pairAction, pairPage } from "./pages/pair";
 import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
 import { addPasskeyOptions, addPasskeyVerify, loginOptions, loginVerify, signupOptions, signupVerify } from "./passkeys";
@@ -20,11 +23,18 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/": { GET: accountPage },
   "/app.js": { GET: () => asset("js") },
   "/app.css": { GET: () => asset("css") },
+  "/pricing": { GET: pricingPage },
+  "/privacy": { GET: privacyPage },
+  "/terms": { GET: termsPage },
   "/pair": { GET: pairPage, POST: pairAction },
   "/authorize": { GET: authorizePage, POST: authorizeAction },
   "/tvs/rename": { POST: renameAction },
   "/tvs/unpair": { POST: unpairAction },
+  "/apps/disconnect": { POST: disconnectAction },
+  "/plan/redeem": { POST: redeemAction },
   "/signout": { POST: signOutAction },
+  "/signout/everywhere": { POST: signOutEverywhereAction },
+  "/account/delete": { POST: deleteAccountAction },
   "/tv/init": { POST: tvInit },
   "/tv/token": { POST: tvToken },
   "/tv/unpair": { POST: tvUnpair },
@@ -69,5 +79,8 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     return oauthProvider(url.origin, app).fetch(request, env, ctx);
+  },
+  async scheduled(_controller, env) {
+    await deleteExpired(env.DB);
   },
 } satisfies ExportedHandler<Env>;

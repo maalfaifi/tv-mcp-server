@@ -162,7 +162,7 @@ The server registers `_tvmcp._tcp` (Android `NsdManager`). Instance name = the T
 
 - On first start the server creates a token: 32 bytes from `SecureRandom`, base64url without padding (43 chars).
   It is shown on the TV in the server's own screen and, for development, readable over ADB with
-  `adb shell run-as <server-package> cat files/auth_token` (debuggable builds only).
+  `adb shell run-as <server-package> cat files/auth_token` (debug builds only; release builds are not debuggable).
 - Every HTTP request MUST carry `Authorization: Bearer <token>`. Missing or wrong → HTTP **401** with
   `WWW-Authenticate: Bearer realm="tvmcp"` and no JSON-RPC body. Compare in constant time.
 - Requests with an `Origin` header → HTTP 403 (DNS-rebinding guard; no browser talks to the server directly:

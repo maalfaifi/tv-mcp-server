@@ -13,6 +13,9 @@ export function randomToken(n = 32): string {
   return base64url(crypto.getRandomValues(new Uint8Array(n)));
 }
 
+/** For codes people read and type (pairing, coupons): no vowels, digits or look-alikes. */
+export const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
+
 /** `len` characters drawn uniformly from `alphabet` (rejection sampling, no modulo bias). */
 export function randomString(alphabet: string, len: number): string {
   const limit = 256 - (256 % alphabet.length);
@@ -36,6 +39,16 @@ export function timingSafeEqual(a: string, b: string): boolean {
   const bb = enc.encode(b);
   if (ab.byteLength !== bb.byteLength) return false;
   return crypto.subtle.timingSafeEqual(ab, bb);
+}
+
+/** The caller's address for rate limits. IPv6 counts per /64: one connection owns all of it and can rotate inside. */
+export function clientIp(request: Request): string {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head = [], tail = []] = ip.toLowerCase().split("::").map((part) => part.split(":").filter(Boolean));
+  const zeros = Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"); // what "::" stands for
+  const groups = [...head, ...zeros, ...tail].slice(0, 4);
+  return `${groups.map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
 export function now(): number {

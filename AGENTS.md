@@ -36,10 +36,12 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md; results in
   docs/reports/live-suite-results.md.
 - Build: `apps/androidtv-mcp-server/build.sh` (relay: `TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link`)
-  → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`. Details: docs/guides/build-and-install.md.
+  → `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` (release). `TVMCP_DEBUG=1` → debuggable
+  `androidtv-mcp-server-debug.apk`, dev only. Details: docs/guides/build-and-install.md.
 - Install/start (only with the owner's OK): `adb -s 192.168.8.102:5555 install -r apps/androidtv-mcp-server/build/androidtv-mcp-server.apk`,
   then `adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity`.
-- Token: `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`. Endpoint
+- Token: on the TV, server's screen → More options. Debug build only:
+  `adb -s 192.168.8.102:5555 shell run-as app.androidtv.mcpserver cat files/auth_token`. Endpoint
   `http://192.168.8.102:8765/mcp`.
 - Debug (node dumps, `DumpReceiver` knobs, logcat): docs/guides/debugging.md.
 
@@ -59,8 +61,11 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Not yet on the TV: the two-path (no-ADB) work and "Allow full access" in the working tree.
 - Earlier, with the removed Python prototype: perception on the launcher, the D-pad navigator (row-first moves,
   fixed-focus carousels, focusable-first relocate, loop guard) and "Open YouTube" end to end verified.
-- Relay at `https://remote-tv.wild-fire-burn.link` (custom domain since 2026-12-08; workers.dev off; D1/KV cleared then, no account or pairing yet: the first account created there becomes the
-  owner; `ALLOW_SIGNUP` true since 2026-12-08 so friends can register). Before the move, working end to end: Claude iPhone custom connector (Sign in now +
+- Relay live at `https://remote-tv.wild-fire-burn.link`, deployed 2026-12-12: Free 100 calls/day, Pro unlimited by
+  coupon (docs/architecture/subscriptions-proposal.md), review findings H1-H4 fixed, M1-M2 fixed but not
+  deployed, M3-M4 open (docs/reports/relay-security-review.md). Real users on it, sign-up open: migrate before deploy, don't clear D1/KV.
+  Working name "TV MCP" (`src/pages/brand.ts`; TV screen in `MainActivity`). An existing Claude connection worked after
+  the deploy; new connects and passkey sign-in not re-tested. Before the move, working end to end: Claude iPhone custom connector (Sign in now +
   Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
   (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
 

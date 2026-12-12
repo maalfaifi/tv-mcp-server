@@ -11,6 +11,8 @@
   // Public address (passkey rpID = this host). Cloudflare creates the DNS record and certificate on deploy.
   "routes": [{ "pattern": "remote-tv.wild-fire-burn.link", "custom_domain": true }],
   "workers_dev": false,
+  // Daily clean-up of expired rows (src/cleanup.ts), 03:17 UTC.
+  "triggers": { "crons": ["17 3 * * *"] },
   // Static files (the TV APK, `npm run deploy` copies it in). Served only through the Worker (`/apk`): it runs first.
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
   "vars": {
