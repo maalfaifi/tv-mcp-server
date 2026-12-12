@@ -18,3 +18,5 @@ node_modules/
 .vscode/
 # Marketing drafts (local only)
 marketing/
+# Agent skills (paused, local only)
+/skills/
