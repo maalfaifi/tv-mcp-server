@@ -1,4 +1,6 @@
 // Our mark and line icons, drawn for this site (24 px grid, 1.75 px round strokes). All decorative: text says the same.
+import { MARK_COLOURS } from "../generated/tokens";
+
 const PATHS = {
   ai: '<path d="M6 4.5h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-5.5L8 20.5v-4H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"/><path d="M8.5 10.5h7"/>',
   alert: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 16.8v.01"/>',
@@ -28,5 +30,5 @@ const mark = (body: string, dots: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="7" width="40" height="29" rx="9" fill="${body}"/><g fill="${dots}"><circle cx="15" cy="21.5" r="3"/><circle cx="24" cy="21.5" r="3"/><circle cx="33" cy="21.5" r="3"/></g><rect x="16" y="39" width="16" height="4" rx="2" fill="${body}"/></svg>`;
 
 export const MARK = mark("var(--primary)", "var(--on-primary)");
-/** An image cannot read the page's variables: the light theme's colours, readable on light and dark tabs. */
-export const FAVICON = `data:image/svg+xml,${encodeURIComponent(mark("#006A60", "#FFFFFF"))}`;
+/** The light theme's colours: readable on light and dark tabs. */
+export const FAVICON = `data:image/svg+xml,${encodeURIComponent(mark(MARK_COLOURS.body, MARK_COLOURS.dots))}`;

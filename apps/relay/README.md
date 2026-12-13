@@ -65,9 +65,10 @@ keep tool name, `tv_id`, duration and outcome only.
 | `src/tuya.ts`, `src/tuya-link.ts`, `src/ir.ts` | Tuya cloud client (signing, IR API); a user's sealed Tuya keys; the IR tools |
 | `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy and terms); `brand.ts`: name, tagline, prices, support and refund rule |
 | `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame and message page; shared pieces; our mark and icons |
-| `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet (design variables on top), script, their versioned URLs |
+| `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet ([frosted glass](../../docs/reference/design-language.md); one `GLASS` list of panes), script, their versioned URLs |
 | `src/pages/security.ts` | Security headers (CSP: nothing inline, SVG included) |
 | `src/generated/tools.json` | Output of `protocol/bundle.py` (committed; `npm run gen` refreshes it) |
+| `src/generated/tokens.ts` | Colours and glass: output of `design/generate.py` from `design/tokens.json` (committed) |
 | `scripts/coupons.mjs` | Owner tool: coupons and Pro grants |
 | `scripts/paypal-setup.mjs` | Owner tool: product, plans and webhook in PayPal |
 | `migrations/` | D1 schema |

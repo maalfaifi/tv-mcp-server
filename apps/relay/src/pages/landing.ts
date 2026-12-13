@@ -6,21 +6,26 @@ import { icon, type IconName } from "./icons";
 
 const NAME = escapeHtml(BRAND.name);
 
-/** Decoration only: a TV playing something, and the prompt that asked for it. */
+/** Decoration only: a glass TV playing something, and the prompt that asked for it. */
 const HERO_ART = `<svg class="hero-art" viewBox="0 0 560 420" aria-hidden="true">
-<rect y="48" width="560" height="372" rx="56" fill="var(--primary-container)"/>
-<rect x="72" y="84" width="416" height="248" rx="32" fill="var(--primary)"/>
-<rect x="84" y="96" width="392" height="224" rx="22" fill="var(--surface)"/>
-<rect x="220" y="352" width="120" height="14" rx="7" fill="var(--primary)"/>
-<rect x="110" y="128" width="184" height="112" rx="20" fill="none" stroke="var(--primary)" stroke-width="4"/>
-<rect x="118" y="136" width="168" height="96" rx="14" fill="var(--primary-container)"/>
-<path d="M192 164v40l32-20z" fill="var(--on-primary-container)" stroke="var(--on-primary-container)" stroke-width="6" stroke-linejoin="round"/>
-<g fill="var(--surface-2)"><rect x="314" y="136" width="136" height="44" rx="12"/><rect x="314" y="188" width="136" height="44" rx="12"/><rect x="118" y="284" width="332" height="8" rx="4"/></g>
-<rect x="118" y="284" width="132" height="8" rx="4" fill="var(--primary)"/>
-<circle cx="250" cy="288" r="9" fill="var(--primary)"/>
-<rect x="118" y="256" width="96" height="10" rx="5" fill="var(--outline)"/>
-<path d="M214 8h302a36 36 0 0 1 36 36v26a10 10 0 0 1-10 10H214a36 36 0 0 1 0-72z" fill="var(--text)"/>
-<text x="365" y="53" text-anchor="middle" font-size="26" font-weight="500" fill="var(--bg)">Play lofi on YouTube</text>
+<defs>
+<linearGradient id="art-edge" x2="0" y2="1"><stop stop-color="var(--glass-edge)"/><stop offset="1" stop-color="var(--glass-edge-low)"/></linearGradient>
+<radialGradient id="art-glow" cx=".15" cy=".1" r="1"><stop stop-color="var(--primary-container)"/><stop offset="1" stop-color="var(--primary-container)" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="205" y="376" width="150" height="16" rx="8" fill="var(--primary)"/>
+<rect x="33" y="57" width="494" height="302" rx="40" fill="var(--glass)" stroke="url(#art-edge)" stroke-width="2"/>
+<rect x="50" y="74" width="460" height="268" rx="26" fill="var(--surface)"/>
+<rect x="50" y="74" width="460" height="268" rx="26" fill="url(#art-glow)"/>
+<rect x="82" y="122" width="212" height="132" rx="22" fill="none" stroke="var(--primary)" stroke-width="4"/>
+<rect x="91" y="131" width="194" height="114" rx="15" fill="var(--glass-raised)"/>
+<path d="M176 166v44l36-22z" fill="var(--primary)" stroke="var(--primary)" stroke-width="7" stroke-linejoin="round"/>
+<g fill="var(--glass-raised)" stroke="url(#art-edge)"><rect x="318" y="122" width="160" height="60" rx="16"/><rect x="318" y="194" width="160" height="60" rx="16"/></g>
+<rect x="82" y="300" width="396" height="8" rx="4" fill="var(--outline)"/>
+<rect x="82" y="300" width="150" height="8" rx="4" fill="var(--primary)"/>
+<circle cx="232" cy="304" r="10" fill="var(--primary)"/>
+<rect x="82" y="274" width="110" height="10" rx="5" fill="var(--outline)"/>
+<path d="M222 8h302a36 36 0 0 1 36 36v26a10 10 0 0 1-10 10H222a36 36 0 0 1 0-72z" fill="var(--primary)"/>
+<text x="373" y="53" text-anchor="middle" font-size="26" font-weight="500" fill="var(--on-primary)">Play lofi on YouTube</text>
 </svg>`;
 
 const ABILITIES: [IconName, title: string, text: string][] = [
@@ -59,7 +64,7 @@ ${HERO_ART}
 
 <section class="block">
 <h2>What your agent can do</h2>
-<ul class="tiles">${ABILITIES.map(([name, title, text]) => `<li>${icon(name)}<h3>${title}</h3><p>${text}</p></li>`).join("")}</ul>
+<ul class="tiles">${ABILITIES.map(([name, title, text]) => `<li class="card">${icon(name)}<h3>${title}</h3><p>${text}</p></li>`).join("")}</ul>
 </section>
 
 <section class="block">

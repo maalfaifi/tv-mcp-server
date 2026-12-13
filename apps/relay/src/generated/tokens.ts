@@ -12,7 +12,6 @@ export const TOKENS_CSS = `:root {
   --glass-sheen: rgb(255 255 255 / 45%);
   --glass-shadow: rgb(0 56 47 / 12%);
   --surface: #FFFFFF;
-  --surface-2: #E9F1EE;
   --text: #171D1B;
   --muted: #45504D;
   --outline: rgb(0 56 47 / 18%);
@@ -40,7 +39,6 @@ export const TOKENS_CSS = `:root {
     --glass-sheen: rgb(228 255 249 / 7%);
     --glass-shadow: rgb(0 0 0 / 32%);
     --surface: #17201D;
-    --surface-2: #212B28;
     --text: #DEE4E1;
     --muted: #BAC5C1;
     --outline: rgb(228 255 249 / 16%);
