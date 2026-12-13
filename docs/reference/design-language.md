@@ -41,7 +41,7 @@ white mask (Android tints it).
 
 ## How each app draws it
 
-- **Website**: `backdrop-filter` on a few large panes only, never on list rows. Without support for it, or with
+- **Website**: `backdrop-filter` on bars and cards only, never on rows inside one. Without support for it, or with
   `prefers-reduced-transparency`, panes are `surface`. Follows the system's light or dark theme.
 - **TV app**: dark only. The backdrop is drawn once into a small bitmap, the window's background. Panes are plain
   translucent tints with the sheen and the edge: the glows are so soft that blurring them would not show.

@@ -53,6 +53,7 @@ button:active, .btn:active { background: color-mix(in srgb, currentColor 14%, tr
 button:disabled { opacity: .6; cursor: default; }
 label, .label { display: block; margin-bottom: 8px; font-size: .9375rem; font-weight: 500; }
 input, select { width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--muted); border-radius: var(--r-field); background: var(--glass-raised); color: var(--text); font: inherit; }
+option { background: var(--surface); } /* the popup list has no glass behind it */
 input::placeholder { color: var(--muted); opacity: 1; }
 input:focus-visible { outline-offset: -1px; }
 input.code-input { min-height: 72px; font: 600 1.75rem/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .15em; text-align: center; text-transform: uppercase; }
@@ -124,7 +125,7 @@ footer { color: var(--muted); font-size: .9375rem; }
 .hero-art { width: 100%; max-width: 36rem; height: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
 .actions .btn { min-height: 56px; padding: 8px 32px; }
-.actions .btn:not(.primary) { background: var(--glass); } /* on the backdrop, where the raised tint is too light for its text */
+.actions .btn:not(.primary, :active) { background: var(--glass); } /* on the backdrop, where the raised tint is too light for its text */
 .block { margin-top: 64px; }
 .block > h2 { margin-bottom: 24px; font-size: 1.75rem; }
 .block > .lead { margin: -16px 0 24px; }

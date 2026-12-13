@@ -105,10 +105,11 @@ describe("every page", () => {
 });
 
 describe("the stylesheet", () => {
-  it("takes every colour from design/tokens.json and names no unknown variable", () => {
+  it("takes every colour from design/tokens.json; it and the drawings name no unknown variable", async () => {
     const own = STYLES.replace(TOKENS_CSS, "");
+    const landing = await (await fetchRelay("/")).text(); // has the mark and the hero art
     expect(own).not.toBe(STYLES);
     expect(own).not.toMatch(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])|\b(rgb|hsl|oklch)a?\(/i);
-    for (const [, name] of own.matchAll(/var\((--[\w-]+)/g)) expect(TOKENS_CSS).toContain(`${name}:`);
+    for (const [, name] of (own + landing).matchAll(/var\((--[\w-]+)/g)) expect(TOKENS_CSS).toContain(`${name}:`);
   });
 });

@@ -66,6 +66,7 @@ class TokensTest(unittest.TestCase):
                 self.assert_readable(theme, names, ["glass"])
                 self.assert_readable(theme, names, ["glass", "glass-sheen"])
                 self.assert_readable(theme, names, ["glass", "glass-raised"])
+                self.assert_readable(theme, names, ["glass", "glass-sheen", "glass-raised"])
 
     def test_solid_pairs_are_readable(self):
         pairs = [("text", "surface"), ("muted", "surface"), ("on-primary", "primary"),

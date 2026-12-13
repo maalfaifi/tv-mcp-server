@@ -52,7 +52,7 @@ capabilities, device notes) and architecture (decisions, input paths, relay).
 scripts/test.sh
 ```
 
-Runs every offline suite: the protocol contract tests, the server's Java core tests on the Mac JVM and its contract
+Runs every offline suite: the protocol contract tests, the design token checks, the server's Java core tests on the Mac JVM and its contract
 check against `protocol/`, and the relay's tests (Node, in workerd; `npm ci` on first run). No TV or API key is
 needed. Exits non-zero on any failure.
 

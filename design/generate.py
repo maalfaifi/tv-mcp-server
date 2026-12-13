@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Turns tokens.json into each app's colours. The outputs are committed, so the apps build without this script.
+design/tests fails if one is out of date.
 
-  python3 design/generate.py           write them
-  python3 design/generate.py --check   exit 1 if one is out of date (scripts/test.sh)
+  python3 design/generate.py
 """
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +27,7 @@ def parse(value):
 
 def css_colour(value):
     r, g, b, a = parse(value)
-    return value if a == 1 else f"rgb({r} {g} {b} / {round(a * 100)}%)"
+    return value[:7] if a == 1 else f"rgb({r} {g} {b} / {round(a * 100)}%)"
 
 
 def argb(value):
@@ -99,16 +98,12 @@ OUTPUTS = {
 
 
 def stale():
+    """The outputs that no longer match tokens.json."""
     tokens = load()
     return [p for p, make in OUTPUTS.items() if not (ROOT / p).is_file() or (ROOT / p).read_text() != make(tokens)]
 
 
 def main():
-    if "--check" in sys.argv[1:]:
-        old = stale()
-        if old:
-            sys.exit("out of date, run python3 design/generate.py: " + ", ".join(old))
-        return
     tokens = load()
     for path, make in OUTPUTS.items():
         (ROOT / path).write_text(make(tokens))
