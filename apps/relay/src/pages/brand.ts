@@ -1,6 +1,6 @@
 // Brand and launch constants: rename or reprice here only. No imports: scripts/paypal-setup.mjs runs this in Node.
 export const BRAND = {
-  name: "TV MCP",
+  name: "AskRemote",
   tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
 } as const;
 

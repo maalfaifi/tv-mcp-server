@@ -311,7 +311,7 @@ public final class FocusTools {
     static final Set<String> OPEN_LABELS = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList("open", "فتح")));
 
     /**
-     * Android TV Home quirk, seen on the MiTV with the TV MCP Server accessibility service on: a short press on a
+     * Android TV Home quirk, seen on the MiTV with the AskRemote accessibility service on: a short press on a
      * card (CENTER, ENTER or ACTION_CLICK alike) opens the card's context menu (Open, Move, Remove from
      * favorites) with Open focused, instead of opening the app. When a press on a launcher card produced
      * exactly that (a new launcher popup window whose focused element is the first item of its menu and is

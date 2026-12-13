@@ -494,7 +494,7 @@ Message guidance (the message is written for the model and says what to do next)
 - `focus-failed`: "Focus stopped at [9] after RIGHT (dead end); the target [14] is in another row. Try UP first,
   or use tv_key."
 - `action-unsupported` (opaque): "This app exposes no usable elements. Request a screenshot and use tv_key."
-- `permission-missing`: "The TV MCP Server accessibility service is off. Tell the user to enable it on the TV."
+- `permission-missing`: "The AskRemote accessibility service is off. Tell the user to enable it on the TV."
 - `device-busy`: "Another action is running. Wait for it, then retry."
 - `needs-confirmation`: "This looks like a purchase. Show the user the summary and ask. Only if they say yes,
   call tv_select again with the same ref and confirmed: true."

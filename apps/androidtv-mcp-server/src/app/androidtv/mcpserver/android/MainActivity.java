@@ -30,7 +30,7 @@ import app.androidtv.mcpserver.core.relay.RelayPairing;
 import app.androidtv.mcpserver.core.relay.RelayStatus;
 
 /**
- * The server's own screen, branded "TV MCP": state and actions; {@link TvUi} has the look. Starts the service.
+ * The server's own screen, branded "AskRemote": state and actions; {@link TvUi} has the look. Starts the service.
  *
  * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
  * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
@@ -198,7 +198,7 @@ public final class MainActivity extends Activity {
     private View buildHeader() {
         LinearLayout header = ui.row();
         header.addView(new TvUi.MarkView(this), ui.square(36));
-        header.addView(ui.text("TV MCP", 24, TvUi.MEDIUM, Tokens.TEXT), ui.rest(12));
+        header.addView(ui.text("AskRemote", 24, TvUi.MEDIUM, Tokens.TEXT), ui.rest(12));
         LinearLayout pill = ui.pill();
         pillSign = new TvUi.SignView(this);
         pill.addView(pillSign, ui.square(20));

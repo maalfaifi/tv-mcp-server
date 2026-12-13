@@ -70,9 +70,9 @@ public final class TvState {
     static final long STILL_QUIET_MS = 600;
     static final long STILL_MAX_MS = 6000;
     static final long TOP_CHECK_MS = 300;
-    static final String ACCESSIBILITY_OFF = "The TV MCP Server accessibility service is off, so the server cannot read "
+    static final String ACCESSIBILITY_OFF = "The AskRemote accessibility service is off, so the server cannot read "
             + "the screen or act. Tell the user to enable it on the TV: Settings > Device Preferences > "
-            + "Accessibility > TV MCP Server. Then call tv_info to check.";
+            + "Accessibility > AskRemote. Then call tv_info to check.";
 
     public final Device device;
     /** The server's own ADB link (its status for tv_info), or null in builds without one. */

@@ -71,7 +71,7 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 - Choosing a profile or account ("Who's watching?") is always the user's choice: ask them.
 - Never type passwords or PINs (refused); ask the user to enter them with the remote. There is no power or
   sleep key: the TV must stay on for you to reach it.
-- The TV MCP app's own screen is the user's alone: you cannot act on it (refused). Leave it with `tv_back` or
+- The AskRemote app's own screen is the user's alone: you cannot act on it (refused). Leave it with `tv_back` or
   `tv_home`, or ask the user.
 - Errors say what to do next. Do not blindly retry an error with `committed: true`: something may already have
   happened, so look first.
