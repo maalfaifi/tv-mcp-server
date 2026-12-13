@@ -31,7 +31,7 @@
         android:banner="@drawable/banner"
         android:icon="@drawable/banner"
         android:allowBackup="false"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/Theme.TvMcp">
 
         <activity android:name=".android.MainActivity" android:exported="true">
             <intent-filter>

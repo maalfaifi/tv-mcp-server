@@ -20,6 +20,8 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - `protocol/`: `tv_*` contract 0.3.1 (JSON Schema tools, spec protocol/README.md, relay wire protocol/relay.md).
   Wire names bare (`snapshot`); text for models/humans keeps `tv_snapshot`. `protocol/guide.md` is served to models
   as MCP instructions (keep path). `python3 protocol/bundle.py` emits the tools/list the server serves.
+- `design/`: brand tokens (frosted glass, green), only source of colours; `python3 design/generate.py` writes each app's
+  copy. Rules: docs/reference/design-language.md.
 - `apps/androidtv-mcp-server/`: the server, `app.androidtv.mcpserver`, Java no-Gradle. `core/` (pure Java, Mac JVM
   tests; `core/adb/` ADB client, `core/relay/` relay client), `android/`, `shell/` (KeyServer). README there.
   How it works: docs/reference/server-internals.md. Two input paths (ADB / accessibility, `core/Backends`):
@@ -31,7 +33,7 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   docs/reports/app-perception-audit.md.
 
 ## Build, test, install
-- Tests: `scripts/test.sh` from the repo root (21 protocol contract tests + 415 Java tests + 6 contract checks +
+- Tests: `scripts/test.sh` from the repo root (21 protocol contract tests + 4 design tests + 421 Java tests + 6 contract checks +
   relay tests, all passing). Server alone: `apps/androidtv-mcp-server/test.sh`.
 - Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md; results in
   docs/reports/live-suite-results.md.
@@ -46,8 +48,8 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Debug (node dumps, `DumpReceiver` knobs, logcat): docs/guides/debugging.md.
 
 ## Current state
-- TV: Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb key revoked 2026-12-08
-  (re-accept after Allow full access). "No route to host" = TV asleep: wake it, retry.
+- TV: Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb key
+  works again since 2026-12-13. "No route to host" = TV asleep: wake it, retry.
 - Wiped 2026-12-08 for a fresh-user test: app uninstalled, USB debugging authorizations revoked (incl. this Mac),
   USB debugging and Developer options off. Fresh path: Downloader → `remote-tv.wild-fire-burn.link/apk` → install →
   pair → "Allow full access" → link Gemini.
@@ -71,6 +73,11 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   the deploy; new connects and passkey sign-in not re-tested. Before the move, working end to end: Claude iPhone custom connector (Sign in now +
   Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
   (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
+
+- Frosted glass brand since 2026-12-13: relay site, TV app (installed), banner. Pending: a look at the TV app's own
+  screen by eye (FLAG_SECURE: no screenshots).
+- macOS: if `adb connect` says "No route to host" while `nc -z 192.168.8.102 5555` works, the running adb server is
+  blocked, not the TV: `ANDROID_ADB_SERVER_PORT=5038 adb connect ...` starts another.
 
 ## Next steps
 1. Done: contract 0.3.0 (A9, A24); server stages 1-4 (A5-A7, A19); Claude Code connected (A22); milestone 1 exit

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BRAND, PRO_PRICE } from "../src/pages/brand";
+import { STYLES } from "../src/pages/styles";
 import { FREE_CALLS_PER_DAY } from "../src/plans";
+import { TOKENS_CSS } from "../src/generated/tokens";
 import { connectTv, createUser, fetchRelay, getAccessToken, pairTv } from "./helpers";
 
 describe("public pages", () => {
@@ -99,5 +101,15 @@ describe("every page", () => {
       const css = /<link rel="stylesheet" href="(\/app\.css\?v=[0-9a-f]+)">/.exec(html)![1]!;
       expect((await fetchRelay(css)).headers.get("Content-Type")).toContain("text/css");
     }
+  });
+});
+
+describe("the stylesheet", () => {
+  it("takes every colour from design/tokens.json; it and the drawings name no unknown variable", async () => {
+    const own = STYLES.replace(TOKENS_CSS, "");
+    const landing = await (await fetchRelay("/")).text(); // has the mark and the hero art
+    expect(own).not.toBe(STYLES);
+    expect(own).not.toMatch(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])|\b(rgb|hsl|oklch)a?\(/i);
+    for (const [, name] of (own + landing).matchAll(/var\((--[\w-]+)/g)) expect(TOKENS_CSS).toContain(`${name}:`);
   });
 });

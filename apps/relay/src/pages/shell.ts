@@ -18,7 +18,7 @@ interface PageInit {
 
 function topBar(at: PageInit["at"]): string {
   const here = (p: PageInit["at"]) => (p === at ? ' aria-current="page"' : "");
-  const account = at === "landing" ? `<a class="btn tonal" href="/#plan">Sign in</a>` : `<a class="btn tonal" href="/"${here("account")}>Account</a>`;
+  const account = at === "landing" ? `<a class="btn" href="/#plan">Sign in</a>` : `<a class="btn" href="/"${here("account")}>Account</a>`;
   return `<header class="bar">
 <a class="brand" href="/" aria-label="${NAME} home">${MARK}<span>${NAME}</span></a>
 <nav aria-label="Site"><a class="setup-link" href="/#start">Set up</a><a href="/pricing"${here("pricing")}>Pricing</a>${account}</nav>
