@@ -20,6 +20,8 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - `protocol/`: `tv_*` contract 0.3.1 (JSON Schema tools, spec protocol/README.md, relay wire protocol/relay.md).
   Wire names bare (`snapshot`); text for models/humans keeps `tv_snapshot`. `protocol/guide.md` is served to models
   as MCP instructions (keep path). `python3 protocol/bundle.py` emits the tools/list the server serves.
+- `design/`: brand tokens (frosted glass, green), only source of colours; `python3 design/generate.py` writes each app's
+  copy. Rules: docs/reference/design-language.md.
 - `apps/androidtv-mcp-server/`: the server, `app.androidtv.mcpserver`, Java no-Gradle. `core/` (pure Java, Mac JVM
   tests; `core/adb/` ADB client, `core/relay/` relay client), `android/`, `shell/` (KeyServer). README there.
   How it works: docs/reference/server-internals.md. Two input paths (ADB / accessibility, `core/Backends`):

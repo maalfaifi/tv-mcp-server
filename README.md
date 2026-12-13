@@ -34,6 +34,7 @@ asks for confirmation before purchases, sign-in/out and settings changes. More: 
 |---|---|---|
 | [`docs/`](docs/README.md) | | Documentation |
 | [`protocol/`](protocol/README.md) | contract 0.3.1 | Language-neutral `tv_*` tool contract: MCP tool definitions (JSON Schema), the model's operating guide, examples, contract tests |
+| [`design/`](docs/reference/design-language.md) | | The brand: colour and glass tokens, generated into each app |
 | [`apps/androidtv-mcp-server/`](apps/androidtv-mcp-server/README.md) | all 16 tools | The on-TV MCP server (Java, no-Gradle `build.sh`) |
 | [`apps/relay/`](apps/relay/README.md) | deployed | Cloudflare Worker relay (A25): chat apps drive a paired TV from anywhere |
 | [`scripts/`](scripts/) | | `test.sh` (every offline suite), `live-suite.sh` (the live task suite on a real TV) |

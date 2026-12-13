@@ -21,6 +21,7 @@ Index of the project's docs, grouped by what you want to do.
 - [Relay wire contract](../protocol/relay.md): TV ↔ relay
 - [Model's operating guide](../protocol/guide.md): served to models as MCP instructions
 - [Capabilities by input path](reference/capabilities.md): each tool with and without USB debugging, per Android version
+- [Design language](reference/design-language.md): frosted glass, the shared colour tokens, rules
 - [Server internals](reference/server-internals.md): how the server implements each area
 - [Device notes: Xiaomi MiTV](reference/device-notes.md): measurements, quirks, values to restore
 
