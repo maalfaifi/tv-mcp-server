@@ -5,7 +5,9 @@ Set up, deploy and update the Cloudflare Worker relay in `apps/relay/`. Developm
 
 ## Current deployment
 
-`https://remote-tv.wild-fire-burn.link` (custom domain, `routes` in `wrangler.jsonc`, since 2026-12-08; `workers_dev` off). First deployed 2026-12-07 on workers.dev. D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
+~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`; `workers_dev` off). The old
+address, up since 2026-12-08, still works: same Worker, accounts and TVs, so paired TVs and connected apps keep using it.
+A passkey only works on the domain where it was created: accounts made on the old one sign in there. First deployed 2026-12-07 on workers.dev. D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
 `wrangler.jsonc`. D1/KV were cleared on the move: the first account created on the new address becomes the owner. `ALLOW_SIGNUP` is `"true"` (since 2026-12-08: friends register their own accounts).
 
 ## Update
@@ -44,7 +46,10 @@ the deployed relay: test money would buy real Pro.
 1. Check `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
 2. Migration: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
 3. With the live app's `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in the environment (not on the command line):
-   `node scripts/paypal-setup.mjs --live --webhook https://remote-tv.wild-fire-burn.link`.
+   `node scripts/paypal-setup.mjs --live --webhook https://askremote.app`.
+   The live webhook was made for ~~`https://remote-tv.wild-fire-burn.link`~~ and keeps working there. Plans are
+   found by name, brand included: a rerun after the rename to AskRemote makes new plans and, for the new address, a
+   new webhook, so set all the printed ids.
 4. Secrets: `npx wrangler secret put` for `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and the printed
    `PAYPAL_WEBHOOK_ID`. Each one takes effect at once; nothing is on sale yet.
 5. Put the printed `PAYPAL_ENV`, `PAYPAL_PLAN_MONTHLY` and `PAYPAL_PLAN_YEARLY` in `wrangler.jsonc` `vars`.

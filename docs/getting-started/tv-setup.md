@@ -5,15 +5,15 @@ Install the server app on the TV and give it what it needs. Then connect a clien
 
 ## 1. Install the app
 
-Sideload the APK, `app.androidtv.mcpserver` (label **TV MCP Server**). Without a computer: in the TV's
-**Downloader** app enter `<relay host>/apk` (for example `remote-tv.wild-fire-burn.link/apk`) and install
+Sideload the APK, `app.androidtv.mcpserver` (label **AskRemote**). Without a computer: in the TV's
+**Downloader** app enter `<relay host>/apk` (for example ~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk`) and install
 ([how the relay serves it](../guides/deploy-relay.md#tv-apk-at-apk)). Developers build and install it with adb:
 [build and install](../guides/build-and-install.md). Open it once: it starts the server, which keeps running in
 the background and starts again on boot.
 
 ## 2. Turn on its accessibility service
 
-Settings → Device Preferences → Accessibility → **TV MCP Server** → on. The server reads the screen and acts on it
+Settings → Device Preferences → Accessibility → **AskRemote** → on. The server reads the screen and acts on it
 through this service; without it, tree and action tools answer `permission-missing`.
 
 ## 3. Optional: USB debugging

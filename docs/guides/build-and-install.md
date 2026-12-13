@@ -10,9 +10,11 @@ Needs only what is already installed (nothing is downloaded): Homebrew `openjdk@
 platform 29), `python3`, `zip`. Never reinstall toolchains that already exist.
 
 ```
-apps/androidtv-mcp-server/build.sh                                                  # LAN only
-TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link apps/androidtv-mcp-server/build.sh   # with the relay
+apps/androidtv-mcp-server/build.sh                                         # LAN only
+TVMCP_RELAY_URL=https://askremote.app apps/androidtv-mcp-server/build.sh   # with the relay
 ```
+
+Relay URL: ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app`.
 
 ### Release and debug builds
 
@@ -49,7 +51,7 @@ Then [get the token and register it in Claude Code](../getting-started/connect-c
 
 ## Accessibility service
 
-On the TV (Settings → Device Preferences → Accessibility → TV MCP Server) or over adb. Append to the existing list
+On the TV (Settings → Device Preferences → Accessibility → AskRemote) or over adb. Append to the existing list
 rather than overwrite it, and note the old value:
 
 ```
