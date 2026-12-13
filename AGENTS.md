@@ -74,7 +74,7 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
   (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
 
-- AskRemote name and relay URL: in the APK at `/apk` since 2026-12-13, not yet installed on the TV. Passkeys stay on the
+- AskRemote name and relay URL: in the APK at `/apk` and on the TV since 2026-12-13. Passkeys stay on the
   domain they were made on (docs/guides/deploy-relay.md).
 - Frosted glass brand since 2026-12-13: relay site, TV app (installed), banner. Pending: a look at the TV app's own
   screen by eye (FLAG_SECURE: no screenshots).
