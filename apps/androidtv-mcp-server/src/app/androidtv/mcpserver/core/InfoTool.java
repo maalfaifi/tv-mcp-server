@@ -127,8 +127,8 @@ public final class InfoTool implements Tool {
             sb.append("Foreground app: ").append(Render.appLine((Map<String, Object>) now.json.get("app")))
                     .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree).append(").");
         } else {
-            sb.append("Foreground app: unknown. The TV MCP Server accessibility service is off: tell the user to enable it "
-                    + "on the TV (Settings > Device Preferences > Accessibility > TV MCP Server).");
+            sb.append("Foreground app: unknown. The AskRemote accessibility service is off: tell the user to enable it "
+                    + "on the TV (Settings > Device Preferences > Accessibility > AskRemote).");
         }
         return sb.toString();
     }

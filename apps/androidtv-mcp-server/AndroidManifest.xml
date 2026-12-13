@@ -27,7 +27,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="TV MCP Server"
+        android:label="AskRemote"
         android:banner="@drawable/banner"
         android:icon="@drawable/banner"
         android:allowBackup="false"

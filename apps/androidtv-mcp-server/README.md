@@ -4,7 +4,7 @@ Developer README for `apps/androidtv-mcp-server`: what is where, how to build, t
 
 ## Purpose
 
-A sideloaded Android TV app, `app.androidtv.mcpserver` (label **TV MCP Server**), that runs the `tv_*` MCP server on
+A sideloaded Android TV app, `app.androidtv.mcpserver` (label **AskRemote**), that runs the `tv_*` MCP server on
 the TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contract in
 [`protocol/README.md`](../../protocol/README.md), plus an optional outbound link to the
 [remote relay](../../docs/architecture/remote-relay.md). Java, no Gradle, no third-party libraries (decision A19).

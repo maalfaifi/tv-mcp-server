@@ -15,7 +15,7 @@ import java.util.Set;
 public final class OwnScreen {
     private OwnScreen() {}
 
-    public static final String MESSAGE = "The TV MCP app's own screen is in front. Agents cannot act on it. Call "
+    public static final String MESSAGE = "The AskRemote app's own screen is in front. Agents cannot act on it. Call "
             + "tv_back or tv_home to leave it, or ask the user.";
 
     /** tv_key keys allowed there: they leave it or only change volume or playback. */

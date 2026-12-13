@@ -94,7 +94,7 @@ public final class FullAccessSetup {
     static final String BY_HAND_USB = "Turn on USB debugging by hand: Settings → Device Preferences → Developer options "
             + "→ USB debugging → OK.";
     public static final String BY_HAND_ACCESSIBILITY = "Turn on the accessibility service first: Settings → Device "
-            + "Preferences → Accessibility → TV MCP Server → on.";
+            + "Preferences → Accessibility → AskRemote → on.";
 
     private final FullAccessDevice device;
     private final LocalAdb link;

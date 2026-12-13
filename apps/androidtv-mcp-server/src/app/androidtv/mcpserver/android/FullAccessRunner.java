@@ -86,7 +86,7 @@ final class FullAccessRunner {
         final String message = r.message;
         if (r.outcome == FullAccessSetup.Outcome.PROMPT_LEFT_TO_USER) {
             // The prompt stays in front: say it there, the server's screen shows it again later.
-            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app, "TV MCP Server: " + message,
+            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app, "AskRemote: " + message,
                     Toast.LENGTH_LONG).show());
         }
         synchronized (FullAccessRunner.class) {
