@@ -26,12 +26,13 @@ white mask (Android tints it).
 3. **Raised** (`glass-raised`): what sits on a pane: fields, chips, quiet buttons. A plain tint, never a second blur.
 4. **Solid**: the main action (`primary`), warnings (`error-container`), and the focused control on TV.
 
-`surface` and `surface-2` are the opaque stand-ins for glass, where blur is missing or the person asked for less
-transparency.
+`surface` is the opaque stand-in for glass, where blur is missing or the person asked for less transparency.
 
 ## Rules
 
 - Glass never sits on glass. One pane, then raised tints on it.
+- Straight on the backdrop, `glass-raised` carries only `text`: `muted`, `primary` and `error` are too dim there. Use
+  `glass` under those.
 - Meaning never depends on glass or colour alone: signs differ in shape, buttons say what they do.
 - Warnings are solid, so they stand out from the glass.
 - Text is at least 4.5:1 wherever the glows fall; `design/tests` checks every overlap.

@@ -13,7 +13,6 @@ final class Tokens {
     static final int GLASS_SHEEN = 0x12E4FFF9;
     static final int GLASS_SHADOW = 0x52000000;
     static final int SURFACE = 0xFF17201D;
-    static final int SURFACE_2 = 0xFF212B28;
     static final int TEXT = 0xFFDEE4E1;
     static final int MUTED = 0xFFBAC5C1;
     static final int OUTLINE = 0x29E4FFF9;
