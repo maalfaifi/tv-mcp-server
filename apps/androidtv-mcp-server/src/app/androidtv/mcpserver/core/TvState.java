@@ -124,8 +124,12 @@ public final class TvState {
         return l;
     }
 
-    /** A screenshot now; unavailable (never an exception) when the path has none or it failed. */
+    /**
+     * A screenshot now; unavailable (never an exception) when the path has none or it failed; blocked, without
+     * capturing, while the server's own screen is in front ({@link OwnScreen}).
+     */
     public ScreenCapture.Shot shoot(int maxSide, boolean png) {
+        if (device.ownScreen() != null) return ScreenCapture.Shot.blocked();
         try {
             return paths.screenshots().take(maxSide, png);
         } catch (IOException e) {
@@ -154,6 +158,7 @@ public final class TvState {
         o.appLabel = device::appLabel;
         o.screenshots = screenshots;
         o.keys = keys;
+        o.ownScreen = device.ownScreen();
         String imeId = device.imeId();
         o.ownImePackage = imeId == null ? null : imeId.substring(0, Math.max(0, imeId.indexOf('/')));
         return o;
@@ -364,9 +369,17 @@ public final class TvState {
     public static final class Run {
         public Snapshot before;
         public String action;
+        /** May run while the server's own screen is in front ({@link OwnScreen}); refused there by default. */
+        boolean ownScreenOk;
 
         public Run(String action) {
             this.action = action;
+        }
+
+        /** For actions that leave the server's own screen or press nothing on it. */
+        public Run allowOnOwnScreen() {
+            ownScreenOk = true;
+            return this;
         }
     }
 
@@ -386,13 +399,19 @@ public final class TvState {
      */
     public ToolResult action(String action, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
             Extra extra) throws Exception {
-        return action(new Run(action), null, r -> act.run(), settle, screenshot, notDone, extra);
+        return action(new Run(action), act, settle, screenshot, notDone, extra);
+    }
+
+    public ToolResult action(Run run, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
+            Extra extra) throws Exception {
+        return action(run, null, r -> act.run(), settle, screenshot, notDone, extra);
     }
 
     /**
      * The action flow with a check that runs inside the one-action gate on the fresh before-state, so what was
      * checked is what is acted on. A {@link Failure} thrown by act with {@code observe} set (keys were sent)
-     * comes back with the change summary of what happened.
+     * comes back with the change summary of what happened. While the server's own screen is in front, a run not
+     * marked {@link Run#allowOnOwnScreen()} is refused before anything else ({@link OwnScreen}).
      */
     public ToolResult action(Run run, Check pre, Step act, Settle settle, boolean screenshot,
             Supplier<ToolResult> notDone, Extra extra) throws Exception {
@@ -401,6 +420,7 @@ public final class TvState {
             return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
         }
         try {
+            if (!run.ownScreenOk && device.ownScreen() != null) return OwnScreen.refused();
             try {
                 run.before = snapshot();
             } catch (Failure f) {

@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -43,6 +44,9 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * <p>"Allow full access" (shown while the local ADB link is not connected) has the screen to itself while it asks for
  * confirmation and while it runs: the server then turns on Developer options and USB debugging and accepts the prompt
  * for its own key ({@link FullAccessRunner}). Only this button starts it.
+ *
+ * <p>Agents never see or act on this screen: its window is secure (FLAG_SECURE: no screenshots), and while it is
+ * resumed {@link #inFront()} makes the server refuse actions on it (core OwnScreen).
  */
 public final class MainActivity extends Activity {
     private static final int REFRESH_MS = 1000;
@@ -56,6 +60,13 @@ public final class MainActivity extends Activity {
     static final String FULL_ACCESS_CONFIRM = "Turns on Developer options and USB debugging so the server can use the "
             + "TV's own ADB: all keys, screenshots, playback. Turn off any time in Settings → Device Preferences → "
             + "Developer options.";
+
+    /** True between onResume and onPause: this screen is in front (read by the server's threads). */
+    private static volatile boolean resumed;
+
+    static boolean inFront() {
+        return resumed;
+    }
 
     /** What the screen shows: everything, or full access asking for confirmation or running. */
     private enum Page { HOME, CONFIRM, SETUP }
@@ -133,6 +144,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); // the token is on screen: no screenshots
         McpServerService.start(this);
         try {
             relayUrl = McpServerService.relayUrl(this);
@@ -149,12 +161,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         handler.post(refresher);
         adbKicked = false;
     }
 
     @Override
     protected void onPause() {
+        resumed = false;
         handler.removeCallbacks(refresher);
         super.onPause();
     }

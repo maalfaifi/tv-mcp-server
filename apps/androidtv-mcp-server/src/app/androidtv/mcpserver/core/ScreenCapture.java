@@ -61,6 +61,11 @@ public final class ScreenCapture {
             return new Shot("unavailable", null, 0, 0, null, 0, 0);
         }
 
+        /** A secure window: no pixels. */
+        static Shot blocked() {
+            return new Shot("blocked", null, 0, 0, null, 0, 0);
+        }
+
         /** $defs/Capture. */
         public java.util.Map<String, Object> json() {
             boolean ok = "ok".equals(status);

@@ -49,6 +49,11 @@ public final class SnapshotBuilder {
         public String ownImePackage;
         /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */
         public String captureStatus;
+        /**
+         * The server's package while its own screen is in front ({@link Device#ownScreen()}), else null. Then the
+         * snapshot names it as the app and lists nothing: other windows' events and nodes would be stale.
+         */
+        public String ownScreen;
     }
 
     // --------------------------------------------------------------------------------------- internals
@@ -123,10 +128,10 @@ public final class SnapshotBuilder {
         // 0. Split PINs (one digit per box) are masked before anything reads a box.
         for (UiScreen.Window w : screen.windows) UiNode.markSplitPins(w.root);
         // 1. Windows, top-most first.
-        List<UiScreen.Window> ws = new ArrayList<>(screen.windows);
+        List<UiScreen.Window> ws = opt.ownScreen != null ? new ArrayList<>() : new ArrayList<>(screen.windows);
         ws.sort((a, b) -> Integer.compare(b.layer, a.layer));
         UiScreen.Window fg = foregroundWindow(ws);
-        String pkg = fg != null && fg.packageName != null ? fg.packageName
+        String pkg = opt.ownScreen != null ? opt.ownScreen : fg != null && fg.packageName != null ? fg.packageName
                 : screen.eventPackage != null ? screen.eventPackage : "";
         for (UiScreen.Window w : ws) {
             Win win = new Win();
@@ -978,6 +983,7 @@ public final class SnapshotBuilder {
     }
 
     private String hint(String tree, El focus) {
+        if (opt.ownScreen != null) return OwnScreen.MESSAGE;
         String capture = registry.capture();
         String sight = opt.keys && "blocked".equals(capture)
                 ? "screenshots are blocked here (a secure app), so navigate blind with tv_key"

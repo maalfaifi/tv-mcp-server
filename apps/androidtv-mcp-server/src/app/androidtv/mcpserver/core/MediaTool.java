@@ -50,7 +50,7 @@ public final class MediaTool implements Tool {
         Media media = tv.paths.media();
         String action = "Media " + cmd + (seconds != null ? " " + seconds + " s" : "");
         final Media.Sent[] sent = new Media.Sent[1];
-        return tv.action(new TvState.Run(action), run -> media.check(cmd, seconds), run -> {
+        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> media.check(cmd, seconds), run -> {
             String before = run.before.playback == null ? null : (String) run.before.playback.get("state");
             try {
                 sent[0] = media.send(cmd, seconds, before);

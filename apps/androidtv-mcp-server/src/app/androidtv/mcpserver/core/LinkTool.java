@@ -72,7 +72,7 @@ public final class LinkTool implements Tool {
             tv.confirmations.issue(key, new Confirmations.Pending(epoch, 0, uri, handler, now));
             return needsConfirmation(flag, handler, epoch);
         };
-        return tv.action(new TvState.Run("Opened link in " + handler), gate, run -> {
+        return tv.action(new TvState.Run("Opened link in " + handler).allowOnOwnScreen(), gate, run -> {
             tv.device.openLink(uri, handler);
             return true;
         }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),

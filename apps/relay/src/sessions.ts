@@ -4,7 +4,9 @@ import { now, randomToken, sha256Hex } from "./util";
 
 export const SESSION_COOKIE = "__Host-session";
 const SESSION_MS = 30 * 24 * 3600 * 1000;
-const RECENT_MS = 10 * 60 * 1000;
+/** Sensitive steps (delete account, add/remove a passkey, approve an AI app) need a sign-in this recent. */
+export const RECENT_MINUTES = 10;
+const RECENT_MS = RECENT_MINUTES * 60 * 1000;
 
 export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie") ?? "";
@@ -44,7 +46,7 @@ export async function sessionUser(db: D1Database, request: Request): Promise<Use
   return session && getUser(db, session.user_id);
 }
 
-/** Whether this browser signed in recently enough for an irreversible action (a session starts with a passkey). */
+/** Whether this browser signed in within RECENT_MINUTES (a session starts with a passkey). */
 export async function signedInRecently(db: D1Database, request: Request): Promise<boolean> {
   const session = await liveSession(db, request);
   return !!session && now() - session.created_at <= RECENT_MS;
@@ -56,6 +58,12 @@ export const clearedSessionCookie = cookie(SESSION_COOKIE, "", 0);
 export async function destroySession(db: D1Database, request: Request): Promise<void> {
   const id = getCookie(request, SESSION_COOKIE);
   if (id) await db.prepare("DELETE FROM sessions WHERE id_hash = ?").bind(await sha256Hex(id)).run();
+}
+
+/** Signs out the user's other browsers; this one stays signed in. */
+export async function destroyOtherSessions(db: D1Database, userId: string, request: Request): Promise<void> {
+  const id = getCookie(request, SESSION_COOKIE) ?? "";
+  await db.prepare("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?").bind(userId, await sha256Hex(id)).run();
 }
 
 export async function destroyAllSessions(db: D1Database, userId: string): Promise<void> {

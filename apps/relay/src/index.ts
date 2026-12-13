@@ -3,7 +3,7 @@
 import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { oauthProvider } from "./oauth";
-import { accountPage, deleteAccountAction, disconnectAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
+import { accountPage, deleteAccountAction, disconnectAction, removePasskeyAction, renameAction, signOutAction, signOutEverywhereAction, unpairAction } from "./pages/account";
 import { authorizeAction, authorizePage } from "./pages/authorize";
 import { apkDownload } from "./apk";
 import { asset } from "./pages/assets";
@@ -46,6 +46,7 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/signout": { POST: signOutAction },
   "/signout/everywhere": { POST: signOutEverywhereAction },
   "/account/delete": { POST: deleteAccountAction },
+  "/passkeys/remove": { POST: removePasskeyAction },
   "/tv/init": { POST: tvInit },
   "/tv/token": { POST: tvToken },
   "/tv/unpair": { POST: tvUnpair },

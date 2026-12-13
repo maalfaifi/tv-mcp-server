@@ -15,7 +15,7 @@ export const SCRIPT = `
   async function post(url, body) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}), credentials: "same-origin" });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error_description || j.error || "HTTP " + r.status);
+    if (!r.ok) throw Object.assign(new Error(j.error_description || j.error || "HTTP " + r.status), { code: j.error });
     return j;
   }
   const creation = (o) => ({ ...o, challenge: dec(o.challenge), user: { ...o.user, id: dec(o.user.id) },
@@ -42,11 +42,14 @@ export const SCRIPT = `
     const cred = await navigator.credentials.create({ publicKey: creation(opts) });
     await post(verifyUrl, { response: regJSON(cred) });
   }
+  async function signIn() {
+    const opts = await post("/auth/login/options");
+    const cred = await navigator.credentials.get({ publicKey: request(opts) });
+    await post("/auth/login/verify", { response: authJSON(cred) });
+  }
   const actions = {
     async login(el) {
-      const opts = await post("/auth/login/options");
-      const cred = await navigator.credentials.get({ publicKey: request(opts) });
-      await post("/auth/login/verify", { response: authJSON(cred) });
+      await signIn();
       if (el.dataset.next) location.assign(el.dataset.next); else location.reload();
     },
     async signup() {
@@ -56,7 +59,13 @@ export const SCRIPT = `
       location.reload();
     },
     async "add-passkey"() {
-      await register("/auth/passkeys/options", "/auth/passkeys/verify");
+      try { await register("/auth/passkeys/options", "/auth/passkeys/verify"); }
+      catch (err) {
+        if (err.code !== "reauth") throw err;
+        // Sign-in too old: sign in now; a second passkey prompt in a row may be blocked, so the user presses again.
+        await signIn();
+        return status("Signed in again. Press Add a passkey once more.");
+      }
       status("Passkey added.");
     },
     async copy(el) {

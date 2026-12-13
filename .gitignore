@@ -20,3 +20,6 @@ node_modules/
 marketing/
 # Agent skills (paused, local only)
 /skills/
+
+# Security researcher material (logs, masked screenshots, PoC tests): local only, never committed.
+evidence/

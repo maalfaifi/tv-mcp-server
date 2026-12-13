@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOGIN_LIMIT, SIGNUP_LIMIT, signupAllowed, webauthn } from "../src/passkeys";
 import { REGISTER_LIMIT } from "../src/oauth";
+import { createSession } from "../src/sessions";
 import { createUser, fetchRelay, getAccessToken, ORIGIN, pairTv, postForm, postJson, REDIRECT_URI } from "./helpers";
 
 const real = { ...webauthn };
@@ -24,6 +25,18 @@ function fakeVerification(credId: string): void {
 }
 
 const SAME_ORIGIN = { Origin: ORIGIN };
+
+/** Makes the user's sessions older than the recent sign-in window (10 minutes). */
+const ageSessions = (userId: string) =>
+  env.DB.prepare("UPDATE sessions SET created_at = created_at - 601000 WHERE user_id = ?").bind(userId).run();
+
+const passkeyCount = (userId: string) => env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").bind(userId).first("n");
+
+async function addPasskeyRow(userId: string, id: string, extra: { device_type?: string; last_used_at?: number } = {}): Promise<void> {
+  await env.DB.prepare("INSERT INTO passkeys (id, user_id, public_key, device_type, created_at, last_used_at) VALUES (?, ?, x'01', ?, ?, ?)")
+    .bind(id, userId, extra.device_type ?? "singleDevice", Date.UTC(2026, 11, 1), extra.last_used_at ?? null)
+    .run();
+}
 
 function cookieFrom(res: Response, name: string): string {
   const c = res.headers.getSetCookie().find((v) => v.startsWith(`${name}=`));
@@ -109,6 +122,37 @@ describe("sign-up policy and passkeys", () => {
     expect((await postJson("/auth/passkeys/options", {}, SAME_ORIGIN)).status).toBe(401);
   });
 
+  it("adding a passkey needs a recent sign-in (reauth)", async () => {
+    const user = await createUser();
+    fakeVerification("cred-stale");
+    const fresh = await postJson("/auth/passkeys/options", {}, { ...SAME_ORIGIN, Cookie: user.cookie });
+    expect(fresh.status).toBe(200);
+    await ageSessions(user.id);
+    const opts = await postJson("/auth/passkeys/options", {}, { ...SAME_ORIGIN, Cookie: user.cookie });
+    expect(opts.status).toBe(403);
+    expect(await opts.json()).toMatchObject({ error: "reauth" });
+    const verify = await postJson("/auth/passkeys/verify", { response: { id: "cred-stale" } }, { ...SAME_ORIGIN, Cookie: `${user.cookie}; ${cookieFrom(fresh, "__Host-webauthn")}` });
+    expect(verify.status).toBe(403);
+    expect(await verify.json()).toMatchObject({ error: "reauth" });
+    expect(await passkeyCount(user.id)).toBe(0);
+  });
+
+  it("signing in replaces this browser's old session", async () => {
+    await env.DB.prepare("DELETE FROM users").run();
+    expect((await signUp("Sam", "cred-rotate")).status).toBe(200);
+    const userId = (await env.DB.prepare("SELECT user_id FROM passkeys WHERE id = 'cred-rotate'").first<string>("user_id"))!;
+    const old = (await createSession(env.DB, userId)).split(";")[0]!;
+    const other = (await createSession(env.DB, userId)).split(";")[0]!;
+    fakeVerification("cred-rotate");
+    const opts = await postJson("/auth/login/options", {}, SAME_ORIGIN);
+    const res = await postJson("/auth/login/verify", { response: { id: "cred-rotate" } }, { ...SAME_ORIGIN, Cookie: `${old}; ${cookieFrom(opts, "__Host-webauthn")}` });
+    expect(res.status).toBe(200);
+    const signedIn = async (c: string) => (await (await fetchRelay("/", { headers: { Cookie: c } })).text()).includes("Hi, Sam");
+    expect(await signedIn(old)).toBe(false);
+    expect(await signedIn(cookieFrom(res, "__Host-session"))).toBe(true);
+    expect(await signedIn(other)).toBe(true); // other browsers are not touched
+  });
+
   it("limits sign-up and sign-in starts per IP, with a message the page can show", async () => {
     await env.DB.prepare("DELETE FROM users").run(); // sign-up is open for the first account
     for (const [path, limit] of [["/auth/signup/options", SIGNUP_LIMIT.count], ["/auth/login/options", LOGIN_LIMIT.count]] as const) {
@@ -150,6 +194,57 @@ describe("account actions", () => {
     expect(res.status).toBe(303);
     expect(res.headers.getSetCookie()[0]).toMatch(/^__Host-session=; .*Max-Age=0/);
     expect(await (await fetchRelay("/", { headers: { Cookie: user.cookie } })).text()).not.toContain("Hi, Sam");
+  });
+
+  it("lists passkeys; Remove only when there is more than one", async () => {
+    const user = await createUser("Sam");
+    await addPasskeyRow(user.id, "pk-a", { device_type: "multiDevice", last_used_at: Date.UTC(2026, 11, 5) });
+    const one = await (await fetchRelay("/", { headers: { Cookie: user.cookie } })).text();
+    expect(one).toContain("Passkey added 1 Dec 2026");
+    expect(one).toContain("Synced · last used 5 Dec 2026");
+    expect(one).toContain("You need at least one passkey");
+    expect(one).not.toContain('action="/passkeys/remove"');
+    await addPasskeyRow(user.id, "pk-b");
+    const two = await (await fetchRelay("/", { headers: { Cookie: user.cookie } })).text();
+    expect(two).toContain("This device only · never used to sign in");
+    expect(two.match(/action="\/passkeys\/remove" data-confirm=/g)).toHaveLength(2);
+    expect(two).toContain('name="passkey_id" value="pk-b"');
+  });
+
+  it("removes a passkey and signs out the other browsers", async () => {
+    const user = await createUser();
+    const other = (await createSession(env.DB, user.id)).split(";")[0]!;
+    await addPasskeyRow(user.id, "pk-1");
+    await addPasskeyRow(user.id, "pk-2");
+    expect((await postForm("/passkeys/remove", { passkey_id: "pk-1" }, { Cookie: user.cookie, Origin: "https://evil.example" })).status).toBe(403);
+    expect((await postForm("/passkeys/remove", { passkey_id: "pk-1" }, { Cookie: user.cookie, Origin: "" })).status).toBe(403);
+    expect(await passkeyCount(user.id)).toBe(2);
+    const res = await postForm("/passkeys/remove", { passkey_id: "pk-1" }, { Cookie: user.cookie });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("Other browsers were signed out");
+    expect(await env.DB.prepare("SELECT id FROM passkeys WHERE user_id = ?").bind(user.id).all().then((r) => r.results)).toEqual([{ id: "pk-2" }]);
+    const signedIn = async (c: string) => (await (await fetchRelay("/", { headers: { Cookie: c } })).text()).includes("Hi, Sam");
+    expect(await signedIn(user.cookie)).toBe(true);
+    expect(await signedIn(other)).toBe(false);
+    // The last passkey stays.
+    const last = await postForm("/passkeys/remove", { passkey_id: "pk-2" }, { Cookie: user.cookie });
+    expect(last.status).toBe(400);
+    expect(await last.text()).toContain("You need at least one passkey");
+    expect(await passkeyCount(user.id)).toBe(1);
+  });
+
+  it("does not remove another user's passkey, nor with an old sign-in", async () => {
+    const [sam, eve] = [await createUser("Sam"), await createUser("Eve")];
+    for (const id of ["pk-e1", "pk-e2"]) await addPasskeyRow(eve.id, id);
+    await addPasskeyRow(sam.id, "pk-s1");
+    await addPasskeyRow(sam.id, "pk-s2");
+    expect((await postForm("/passkeys/remove", { passkey_id: "pk-e1" }, { Cookie: sam.cookie })).status).toBe(400);
+    expect(await passkeyCount(eve.id)).toBe(2);
+    await ageSessions(sam.id);
+    const stale = await postForm("/passkeys/remove", { passkey_id: "pk-s1" }, { Cookie: sam.cookie });
+    expect(stale.status).toBe(403);
+    expect(await stale.text()).toContain('data-action="login" data-next="/"');
+    expect(await passkeyCount(sam.id)).toBe(2);
   });
 
   it("serves the script and stylesheet", async () => {
@@ -254,6 +349,26 @@ describe("/authorize", () => {
     expect(loc.searchParams.get("error")).toBe("access_denied");
     const bad = await fetchRelay(`/authorize?${query("nope")}`, { headers: { Cookie: user.cookie } });
     expect(bad.status).toBe(400);
+  });
+
+  it("an old sign-in must sign in again to approve; Deny still works", async () => {
+    const clientId = await register();
+    const user = await createUser();
+    const page = await fetchRelay(`/authorize?${query(clientId)}`, { headers: { Cookie: user.cookie } });
+    const handle = /name="handle" value="([^"]+)"/.exec(await page.text())![1]!;
+    const cookies = [user.cookie, ...page.headers.getSetCookie().map((c) => c.split(";")[0])].join("; ");
+    await ageSessions(user.id);
+    const again = await (await fetchRelay(`/authorize?${query(clientId)}`, { headers: { Cookie: user.cookie } })).text();
+    expect(again).toContain("Sign in again to connect");
+    expect(again).toContain('data-action="login">'); // no data-next: the script reloads this URL
+    expect(again).not.toContain('name="handle"');
+    const approve = await postForm("/authorize", { handle, decision: "approve", started: "yes" }, { Cookie: cookies });
+    expect(approve.status).toBe(403);
+    expect(approve.headers.get("Location")).toBeNull();
+    expect((await env.OAUTH_KV.list({ prefix: `grant:${user.id}:` })).keys).toEqual([]);
+    const deny = await postForm("/authorize", { handle, decision: "deny" }, { Cookie: cookies });
+    expect(deny.status).toBe(302);
+    expect(new URL(deny.headers.get("Location")!).searchParams.get("error")).toBe("access_denied");
   });
 
   it("refuses a cross-site consent POST", async () => {

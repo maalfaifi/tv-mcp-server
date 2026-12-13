@@ -82,6 +82,14 @@ final class FakeTv implements Device {
         return accessibility ? capture().eventPackage : null;
     }
 
+    /** The server's package while its own screen is in front (tests set it), else null. */
+    String ownScreen;
+
+    @Override
+    public String ownScreen() {
+        return ownScreen;
+    }
+
     /** Runs on every sleep (tests that act while a tool waits, e.g. cancel it). */
     Runnable onSleep;
 

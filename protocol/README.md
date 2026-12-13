@@ -396,6 +396,11 @@ second layer; a future host may add more, never less.
 - **POWER and SLEEP** are not in the `Key` enum, so `tv_key` rejects them with `bad-args`. Sleeping kills the
   TV's Wi-Fi and the server's own ADB link (this TV then answers "No route to host"), the agent cannot wake it
   over the LAN, and powering off is the user's call. There is no other tool that sleeps, reboots or powers off.
+- **Acting on the server's own screen** (its token, pairing and setup buttons): while it is in front, `tv_select`,
+  `tv_focus`, `tv_type` and `tv_key` fail with `policy-blocked` before anything is sent, except `tv_key` with only
+  BACK, HOME, volume and media keys (a `keys` sequence with any other key is refused whole). `tv_back`, `tv_home`,
+  `tv_launch`, `tv_open_link`, `tv_volume`, `tv_media` and read tools work. The snapshot names the server's package
+  with no elements or texts and says so in `perception.hint`; screenshots of it are `capture-blocked`.
 
 ### 9.2 Needs confirmation
 

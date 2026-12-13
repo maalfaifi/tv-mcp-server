@@ -6,7 +6,8 @@ import java.util.Map;
 
 /**
  * tv_screenshot: the screen as an MCP image block. A black frame (video) is a success without an image; a
- * secure window is the capture-blocked error. Both update the epoch's perception.capture.
+ * secure window, and the server's own screen (not captured at all, {@link OwnScreen}), is the capture-blocked
+ * error. Both update the epoch's perception.capture.
  */
 public final class ScreenshotTool implements Tool {
     public static final int MAX_SIDE_DEFAULT = 960;
@@ -26,6 +27,10 @@ public final class ScreenshotTool implements Tool {
             png = "png".equals(a.oneOf("format", "jpeg", Arrays.asList("jpeg", "png"), false));
         } catch (TvState.Failure f) {
             return f.result;
+        }
+        if (tv.device.ownScreen() != null) {
+            // A secure window (FLAG_SECURE) anyway; not even captured, so no image of it is ever sent.
+            return ToolResult.error(ErrorCode.CAPTURE_BLOCKED, "No screenshot: " + OwnScreen.MESSAGE);
         }
         ScreenCapture.Shot shot;
         try {

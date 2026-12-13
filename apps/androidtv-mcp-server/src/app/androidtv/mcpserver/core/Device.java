@@ -36,6 +36,14 @@ public interface Device {
     /** Foreground package from accessibility events, or null if unknown. */
     String foregroundPackage();
 
+    /**
+     * The server's own package while its own screen is in front, else null. Its windows and events are never
+     * captured, so this is the only way to know ({@link OwnScreen}).
+     */
+    default String ownScreen() {
+        return null;
+    }
+
     /** The package's Linux uid (its players appear under it in dumpsys audio), or -1 if unknown. */
     default int uidOf(String pkg) {
         return -1;
