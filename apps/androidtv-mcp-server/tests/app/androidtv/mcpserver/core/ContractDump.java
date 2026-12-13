@@ -84,7 +84,19 @@ public final class ContractDump {
         dump(handler, out, "call.wait_for.playing-audio", "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"wait_for\",\"arguments\":{\"condition\":\"playing\"}}}");
         tv.audioDump = "";
-        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
+        // The server's own screen in front: named, nothing of it listed or captured, actions on it refused.
+        tv.ownScreen = "app.androidtv.mcpserver";
+        String[][] own = {
+            {"snapshot", "{\"screenshot\":true}"},
+            {"screenshot", "{}"},
+            {"key", "{\"key\":\"CENTER\"}"},
+        };
+        for (String[] c : own) {
+            dump(handler, out, "call." + c[0] + ".own-screen", "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":"
+                    + "\"tools/call\",\"params\":{\"name\":\"" + c[0] + "\",\"arguments\":" + c[1] + "}}");
+        }
+        tv.ownScreen = null;
+        tv.adb.status =new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         dump(handler, out, "call.key.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"key\",\"arguments\":{\"key\":\"UP\"}}}");
         dump(handler, out, "call.screenshot.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":"

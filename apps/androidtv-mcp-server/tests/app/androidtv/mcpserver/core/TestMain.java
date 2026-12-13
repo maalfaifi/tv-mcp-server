@@ -48,6 +48,7 @@ public final class TestMain {
             RelayLinkTest.class,
             QrCodeTest.class,
             FullAccessTest.class,
+            OwnScreenTest.class,
     };
 
     public static void main(String[] args) throws Exception {

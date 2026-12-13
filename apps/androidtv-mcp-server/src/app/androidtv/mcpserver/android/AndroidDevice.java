@@ -60,6 +60,11 @@ final class AndroidDevice implements Device {
     }
 
     @Override
+    public String ownScreen() {
+        return MainActivity.inFront() ? context.getPackageName() : null;
+    }
+
+    @Override
     public int uidOf(String pkg) {
         try {
             return context.getPackageManager().getApplicationInfo(pkg, 0).uid;

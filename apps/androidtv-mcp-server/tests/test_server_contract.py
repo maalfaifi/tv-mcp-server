@@ -59,6 +59,8 @@ SCENARIOS = {
     "key.sequence": None, "key.sequence-needs-confirmation": "needs-confirmation",
     "key.sequence-confirmed": None, "key.sequence-center-first": "bad-args",
     "key.sequence-with-times": "bad-args",
+    # The server's own screen in front (security findings B1, B2).
+    "snapshot.own-screen": None, "screenshot.own-screen": "capture-blocked", "key.own-screen": "policy-blocked",
 }
 # Errors raised after a key may have been sent.
 COMMITTED = {"key.timeout", "focus.focus-failed", "key.sequence-needs-confirmation"}

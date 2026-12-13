@@ -35,7 +35,7 @@ public final class VolumeTool implements Tool {
         Volume volume = tv.paths.volume();
         final AudioDump.Music[] now = new AudioDump.Music[2];
         String action = cmd.equals("set") ? "Volume set to " + level : "Volume " + cmd;
-        return tv.action(new TvState.Run(action), run -> {
+        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> {
             now[0] = volume.read();
             if (cmd.equals("set") && !now[0].known()) {
                 return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "The TV does not report a music volume "

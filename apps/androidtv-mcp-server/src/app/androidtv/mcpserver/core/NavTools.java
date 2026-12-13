@@ -24,7 +24,7 @@ public final class NavTools {
             } catch (TvState.Failure f) {
                 return f.result;
             }
-            return tv.action("Pressed BACK", () -> tv.device.globalAction("back"),
+            return tv.action(new TvState.Run("Pressed BACK").allowOnOwnScreen(), () -> tv.device.globalAction("back"),
                     new TvState.Settle(300, 3000, null), screenshot, NavTools::refused, null);
         }
     }
@@ -44,7 +44,7 @@ public final class NavTools {
             } catch (TvState.Failure f) {
                 return f.result;
             }
-            return tv.action("Pressed HOME", () -> tv.device.globalAction("home"),
+            return tv.action(new TvState.Run("Pressed HOME").allowOnOwnScreen(), () -> tv.device.globalAction("home"),
                     new TvState.Settle(500, 5000, tv.device.launcherPackage()), screenshot, NavTools::refused, null);
         }
     }

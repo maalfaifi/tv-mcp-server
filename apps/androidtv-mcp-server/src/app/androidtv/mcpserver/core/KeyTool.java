@@ -174,7 +174,9 @@ public final class KeyTool implements Tool {
                             + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
                             + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
         };
-        return tv.action(new TvState.Run(action), floor, run -> {
+        TvState.Run run0 = new TvState.Run(action);
+        if (OwnScreen.allows(Collections.singletonList(key))) run0.allowOnOwnScreen();
+        return tv.action(run0, floor, run -> {
             send(keys, code, times, longPress, false);
             return true;
         }, settle(key, tv.device.launcherPackage()), screenshot, null, null);
@@ -211,7 +213,9 @@ public final class KeyTool implements Tool {
     private ToolResult sequence(Keys sender, List<String> keys, boolean confirmed, boolean screenshot)
             throws Exception {
         String last = keys.get(keys.size() - 1);
-        return tv.action(new TvState.Run("Pressed " + Navigator.runs(keys)), null, run -> {
+        TvState.Run run0 = new TvState.Run("Pressed " + Navigator.runs(keys));
+        if (OwnScreen.allows(keys)) run0.allowOnOwnScreen(); // else refused whole: nothing is pressed
+        return tv.action(run0, null, run -> {
             List<String> done = new ArrayList<>();
             for (int i = 0; i < keys.size(); i++) {
                 String k = keys.get(i);
