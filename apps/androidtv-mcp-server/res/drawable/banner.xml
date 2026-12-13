@@ -1,13 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Leanback banner (320x180 dp): a TV outline with a play mark on a dark blue field. -->
+<!-- Leanback banner (320x180 dp): the brand mark (TvUi.MarkView) on a glass pane over the glows, placed as in Glass. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
-    <path android:fillColor="#FF102A43" android:pathData="M0,0h320v180h-320z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M100,36h120a8,8 0,0 1,8 8v76a8,8 0,0 1,-8 8h-120a8,8 0,0 1,-8 -8v-76a8,8 0,0 1,8 -8z" />
-    <path android:fillColor="#FF102A43" android:pathData="M104,44h112v76h-112z" />
-    <path android:fillColor="#FF4FD1C5" android:pathData="M148,62l30,20l-30,20z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M136,136h48v6h-48z" />
+    <path android:fillColor="@color/bg" android:pathData="M0,0h320v180h-320z" />
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="38" android:centerY="-9" android:gradientRadius="198"
+                android:startColor="@color/glow_1" android:endColor="@android:color/transparent" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="320" android:centerY="63" android:gradientRadius="176"
+                android:startColor="@color/glow_2" android:endColor="@android:color/transparent" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="96" android:centerY="198" android:gradientRadius="160"
+                android:startColor="@color/glow_3" android:endColor="@android:color/transparent" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="@color/glass" android:strokeWidth="1.5"
+        android:pathData="M80,28h160a24,24 0,0 1,24 24v76a24,24 0,0 1,-24 24h-160a24,24 0,0 1,-24 -24v-76a24,24 0,0 1,24 -24z">
+        <!-- Ends below the pane, so that the edge is faint, not gone, at the bottom. -->
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="0" android:startY="28" android:endX="0" android:endY="196"
+                android:startColor="@color/glass_edge" android:endColor="@android:color/transparent" />
+        </aapt:attr>
+    </path>
+    <!-- The mark's own 48 x 48 grid. -->
+    <group android:translateX="107.2" android:translateY="35" android:scaleX="2.2" android:scaleY="2.2">
+        <path android:fillColor="@color/primary" android:pathData="M13,7h22a9,9 0,0 1,9 9v11a9,9 0,0 1,-9 9h-22a9,9 0,0 1,-9 -9v-11a9,9 0,0 1,9 -9zM18,39h12a2,2 0,0 1,0 4h-12a2,2 0,0 1,0 -4z" />
+        <path android:fillColor="@color/on_primary" android:pathData="M12,21.5a3,3 0,1 0,6 0a3,3 0,1 0,-6 0zM21,21.5a3,3 0,1 0,6 0a3,3 0,1 0,-6 0zM30,21.5a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    </group>
 </vector>

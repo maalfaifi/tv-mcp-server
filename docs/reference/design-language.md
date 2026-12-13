@@ -42,5 +42,5 @@ transparency.
 
 - **Website**: `backdrop-filter` on a few large panes only, never on list rows. Without support for it, or with
   `prefers-reduced-transparency`, panes are `surface`. Follows the system's light or dark theme.
-- **TV app**: dark only. Android 10 has no live blur, and the backdrop never changes, so it is drawn once into a small
-  bitmap; panes draw their slice of it, tinted, in one pass. No blur runs per frame.
+- **TV app**: dark only. The backdrop is drawn once into a small bitmap, the window's background. Panes are plain
+  translucent tints with the sheen and the edge: the glows are so soft that blurring them would not show.

@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
@@ -17,24 +18,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The look of the server's own screen: colours, sizes and factories for its views. No state, no actions: those are
- * {@link MainActivity}'s. Made for a D-pad seen from 3 m: every control at rest is dark, so the one light control is
- * the focused one; it also grows a little. Colours match the relay website's dark theme.
+ * The look of the server's own screen: sizes and factories for its views, on {@link Tokens}' colours and
+ * {@link Glass}. No state, no actions: those are {@link MainActivity}'s. Made for a D-pad seen from 3 m: every control
+ * at rest is dark, so the one light control is the focused one; it also grows a little.
  */
 final class TvUi {
-    static final int BG = 0xFF0E1513;
-    static final int SURFACE = 0xFF17201D;
-    static final int SURFACE_2 = 0xFF212B28;
-    static final int TEXT = 0xFFDEE4E1;
-    static final int MUTED = 0xFFB1BCB8;
-    static final int PRIMARY = 0xFF82D5C8;
-    static final int ON_PRIMARY = 0xFF003731;
-    static final int PRIMARY_CONTAINER = 0xFF005048;
-    static final int ON_PRIMARY_CONTAINER = 0xFFB9F0E6;
-    static final int ERROR = 0xFFFFB4AB;
-    static final int ERROR_CONTAINER = 0xFF93000A;
-    static final int ON_ERROR_CONTAINER = 0xFFFFDAD6;
-
     static final Typeface REGULAR = Typeface.DEFAULT;
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     static final Typeface MONO = Typeface.MONOSPACE;
@@ -42,19 +30,20 @@ final class TvUi {
     /** TV overscan margins, dp. */
     static final int SAFE_X = 48;
     static final int SAFE_Y = 27;
-    private static final int CARD_RADIUS = 24;
+    /** The status pill: half its height, about. */
+    private static final int PILL_RADIUS = 20;
     private static final int BUTTON_HEIGHT = 52;
     private static final float FOCUS_SCALE = 1.04f;
     private static final int FOCUS_MS = 120;
 
     /** A button's role: colours at rest, then focused. */
     enum Role {
-        MAIN(PRIMARY_CONTAINER, ON_PRIMARY_CONTAINER, TEXT, BG),
-        PLAIN(SURFACE_2, TEXT, TEXT, BG),
+        MAIN(Tokens.PRIMARY_CONTAINER, Tokens.ON_PRIMARY_CONTAINER, Tokens.TEXT, Tokens.BG),
+        PLAIN(Tokens.GLASS_RAISED, Tokens.TEXT, Tokens.TEXT, Tokens.BG),
         /** Takes access away. */
-        RISKY(SURFACE_2, ERROR, ON_ERROR_CONTAINER, ERROR_CONTAINER),
+        RISKY(Tokens.GLASS_RAISED, Tokens.ERROR, Tokens.ON_ERROR_CONTAINER, Tokens.ERROR_CONTAINER),
         /** A risky button waiting for its second press. */
-        ARMED(ERROR_CONTAINER, ON_ERROR_CONTAINER, ON_ERROR_CONTAINER, ERROR_CONTAINER);
+        ARMED(Tokens.ERROR_CONTAINER, Tokens.ON_ERROR_CONTAINER, Tokens.ON_ERROR_CONTAINER, Tokens.ERROR_CONTAINER);
 
         final int fill;
         final int text;
@@ -101,11 +90,27 @@ final class TvUi {
         return l;
     }
 
-    /** Puts a container on a tonal surface with the same padding on all sides. */
-    LinearLayout card(LinearLayout l, int fill, int paddingDp) {
-        l.setBackground(rounded(fill, CARD_RADIUS));
-        int p = dp(paddingDp);
-        l.setPadding(p, p, p, p);
+    /** Puts a container on a glass pane with the same padding on all sides. */
+    LinearLayout card(LinearLayout l, int paddingDp) {
+        return padded(l, pane(Tokens.R_CARD), dp(paddingDp));
+    }
+
+    /** A card on a card: a plain tint, as glass never sits on glass. */
+    LinearLayout raisedCard(LinearLayout l, int paddingDp) {
+        return padded(l, rounded(Tokens.GLASS_RAISED, Tokens.R_CARD), dp(paddingDp));
+    }
+
+    /** A row on its own small pane, in the header. */
+    LinearLayout pill() {
+        LinearLayout l = row();
+        l.setBackground(pane(PILL_RADIUS));
+        l.setPadding(dp(14), dp(6), dp(18), dp(6));
+        return l;
+    }
+
+    private static LinearLayout padded(LinearLayout l, Drawable background, int padding) {
+        l.setBackground(background);
+        l.setPadding(padding, padding, padding, padding);
         return l;
     }
 
@@ -148,11 +153,19 @@ final class TvUi {
     }
 
     /** Text on its own small rounded fill: a step's number, the letters to type. */
-    TextView chip(String s, int sp, Typeface face, int radiusDp) {
-        TextView t = text(s, sp, face, ON_PRIMARY_CONTAINER);
+    TextView chip(String s, int sp, Typeface face, int fill, int radiusDp) {
+        TextView t = text(s, sp, face, Tokens.ON_PRIMARY_CONTAINER);
         t.setGravity(Gravity.CENTER);
         t.setIncludeFontPadding(false);
-        t.setBackground(rounded(PRIMARY_CONTAINER, radiusDp));
+        t.setBackground(rounded(fill, radiusDp));
+        return t;
+    }
+
+    /** A message on its own pane. */
+    TextView note() {
+        TextView t = text("", 20, REGULAR, Tokens.TEXT);
+        t.setBackground(pane(Tokens.R_CARD));
+        t.setPadding(dp(24), dp(16), dp(24), dp(16));
         return t;
     }
 
@@ -161,14 +174,14 @@ final class TvUi {
         ImageView v = new ImageView(context);
         int p = dp(12);
         v.setPadding(p, p, p, p);
-        v.setBackground(rounded(Color.WHITE, CARD_RADIUS));
+        v.setBackground(rounded(Color.WHITE, Tokens.R_CARD));
         return v;
     }
 
     /** A pill button. */
     Button button(String label, Role role, View.OnClickListener onClick) {
         Button b = new Button(context);
-        style(b, label, 20, MEDIUM, TEXT);
+        style(b, label, 20, MEDIUM, Tokens.TEXT);
         b.setGravity(Gravity.CENTER);
         b.setAllCaps(false);
         b.setStateListAnimator(null);
@@ -203,14 +216,18 @@ final class TvUi {
         t.setTextColor(color);
     }
 
-    GradientDrawable rounded(int fill, int radiusDp) {
+    private Drawable pane(int radiusDp) {
+        return Glass.pane(dp(radiusDp), dp(1));
+    }
+
+    private Drawable rounded(int fill, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
         d.setCornerRadius(dp(radiusDp));
         return d;
     }
 
-    /** The brand mark: a rounded screen with three dots. */
+    /** The brand mark, a TV with three dots on a stand, on the 48-unit grid of the website's (pages/icons.ts). */
     static final class MarkView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -220,12 +237,12 @@ final class TvUi {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
-            paint.setColor(PRIMARY);
-            canvas.drawRoundRect(0, h * 0.1f, w, h * 0.9f, w * 0.22f, w * 0.22f, paint);
-            paint.setColor(ON_PRIMARY);
-            for (int i = -1; i <= 1; i++) canvas.drawCircle(w / 2 + i * w * 0.22f, h / 2, w * 0.075f, paint);
+            float u = getWidth() / 48f;
+            paint.setColor(Tokens.PRIMARY);
+            canvas.drawRoundRect(4 * u, 7 * u, 44 * u, 36 * u, 9 * u, 9 * u, paint);
+            canvas.drawRoundRect(16 * u, 39 * u, 32 * u, 43 * u, 2 * u, 2 * u, paint);
+            paint.setColor(Tokens.ON_PRIMARY);
+            for (int x = 15; x <= 33; x += 9) canvas.drawCircle(x * u, 21.5f * u, 3 * u, paint);
         }
     }
 
@@ -253,11 +270,11 @@ final class TvUi {
             float u = getWidth() / 24f;
             boolean disc = sign == Sign.READY || sign == Sign.PROBLEM;
             paint.setStrokeWidth(2.4f * u);
-            paint.setColor(sign == Sign.READY ? PRIMARY : sign == Sign.PROBLEM ? ERROR : MUTED);
+            paint.setColor(sign == Sign.READY ? Tokens.PRIMARY : sign == Sign.PROBLEM ? Tokens.ERROR : Tokens.MUTED);
             paint.setStyle(disc ? Paint.Style.FILL : Paint.Style.STROKE);
             canvas.drawCircle(12 * u, 12 * u, (disc ? 11 : 9.8f) * u, paint);
             paint.setStyle(Paint.Style.FILL);
-            if (disc) paint.setColor(BG);
+            if (disc) paint.setColor(Tokens.BG);
             switch (sign) {
                 case READY:
                     canvas.drawLine(7 * u, 12.5f * u, 10.5f * u, 16 * u, paint);

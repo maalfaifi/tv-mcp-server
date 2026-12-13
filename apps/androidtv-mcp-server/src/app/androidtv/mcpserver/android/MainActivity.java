@@ -152,6 +152,7 @@ public final class MainActivity extends Activity {
             relayUrl = null;
         }
         ui = new TvUi(this);
+        getWindow().setBackgroundDrawable(Glass.backdrop(getResources())); // the window's: content scrolls over it
         setContentView(buildLayout());
         showLocal(relayUrl == null);
         // With remote control, until the link's state is known: see refreshRemote.
@@ -187,7 +188,6 @@ public final class MainActivity extends Activity {
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(TvUi.BG);
         // Scrolling to the focused control keeps it clear of the faded edge, so inside the overscan margin.
         scroll.setVerticalFadingEdgeEnabled(true);
         scroll.setFadingEdgeLength(ui.dp(TvUi.SAFE_Y));
@@ -198,13 +198,11 @@ public final class MainActivity extends Activity {
     private View buildHeader() {
         LinearLayout header = ui.row();
         header.addView(new TvUi.MarkView(this), ui.square(36));
-        header.addView(ui.text("TV MCP", 24, TvUi.MEDIUM, TvUi.TEXT), ui.rest(12));
-        LinearLayout pill = ui.row();
-        pill.setBackground(ui.rounded(TvUi.SURFACE_2, 20));
-        pill.setPadding(ui.dp(14), ui.dp(6), ui.dp(18), ui.dp(6));
+        header.addView(ui.text("TV MCP", 24, TvUi.MEDIUM, Tokens.TEXT), ui.rest(12));
+        LinearLayout pill = ui.pill();
         pillSign = new TvUi.SignView(this);
         pill.addView(pillSign, ui.square(20));
-        pillText = ui.text("", 20, TvUi.MEDIUM, TvUi.TEXT);
+        pillText = ui.text("", 20, TvUi.MEDIUM, Tokens.TEXT);
         pill.addView(pillText, ui.after(10));
         header.addView(pill, ui.after(0));
         return header;
@@ -228,9 +226,7 @@ public final class MainActivity extends Activity {
         buttons = row;
         col.addView(buttons, ui.below(20));
 
-        fullAccessNoteView = ui.text("", 20, TvUi.REGULAR, TvUi.TEXT);
-        fullAccessNoteView.setBackground(ui.rounded(TvUi.SURFACE, 24));
-        fullAccessNoteView.setPadding(ui.dp(24), ui.dp(16), ui.dp(24), ui.dp(16));
+        fullAccessNoteView = ui.note();
         col.addView(fullAccessNoteView, ui.below(16));
 
         localSection = buildLocalSection();
@@ -247,22 +243,22 @@ public final class MainActivity extends Activity {
 
     private View buildPairingPanel() {
         LinearLayout words = ui.column();
-        words.addView(ui.text("Control this TV with your AI", 34, TvUi.MEDIUM, TvUi.TEXT));
+        words.addView(ui.text("Control this TV with your AI", 34, TvUi.MEDIUM, Tokens.TEXT));
         words.addView(step("1", "Scan the code with your phone"), ui.below(16));
         words.addView(step("2", "Sign in"), ui.below(10));
         words.addView(step("3", "Type the last 4 letters shown here"), ui.below(10));
 
         LinearLayout code = ui.row();
-        codeHeadView = ui.text("", 52, TvUi.MONO, TvUi.MUTED);
+        codeHeadView = ui.text("", 52, TvUi.MONO, Tokens.MUTED);
         codeHeadView.setIncludeFontPadding(false);
         code.addView(codeHeadView);
-        codeTailView = ui.chip("", 72, TvUi.MONO, 16);
+        codeTailView = ui.chip("", 72, TvUi.MONO, Tokens.PRIMARY_CONTAINER, 16);
         codeTailView.setLetterSpacing(0.08f);
         codeTailView.setPadding(ui.dp(18), ui.dp(2), ui.dp(12), ui.dp(2)); // the last letter carries its own spacing
         code.addView(codeTailView, ui.after(10));
         words.addView(code, ui.below(16));
 
-        pairingDetailView = ui.text("", 20, TvUi.REGULAR, TvUi.MUTED);
+        pairingDetailView = ui.text("", 20, TvUi.REGULAR, Tokens.MUTED);
         words.addView(pairingDetailView, ui.below(10));
 
         LinearLayout panel = ui.row();
@@ -275,41 +271,41 @@ public final class MainActivity extends Activity {
 
     private View step(String number, String text) {
         LinearLayout row = ui.row();
-        row.addView(ui.chip(number, 18, TvUi.MEDIUM, 14), ui.square(28));
-        row.addView(ui.text(text, 22, TvUi.REGULAR, TvUi.TEXT), ui.rest(14));
+        row.addView(ui.chip(number, 18, TvUi.MEDIUM, Tokens.GLASS_RAISED, 14), ui.square(28));
+        row.addView(ui.text(text, 22, TvUi.REGULAR, Tokens.TEXT), ui.rest(14));
         return row;
     }
 
     private View buildLinkPanel() {
-        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 28);
+        LinearLayout card = ui.card(ui.column(), 28);
         LinearLayout state = ui.row();
         linkSign = new TvUi.SignView(this);
         state.addView(linkSign, ui.square(56));
         LinearLayout words = ui.column();
-        linkTitleView = ui.text("", 38, TvUi.MEDIUM, TvUi.TEXT);
+        linkTitleView = ui.text("", 38, TvUi.MEDIUM, Tokens.TEXT);
         words.addView(linkTitleView);
-        linkDetailView = ui.text("", 20, TvUi.REGULAR, TvUi.MUTED);
+        linkDetailView = ui.text("", 20, TvUi.REGULAR, Tokens.MUTED);
         words.addView(linkDetailView, ui.below(2));
         state.addView(words, ui.rest(20));
         card.addView(state, ui.below(0));
 
-        LinearLayout prompt = ui.card(ui.column(), TvUi.SURFACE_2, 20);
-        prompt.addView(ui.text("Ask Claude, ChatGPT or Gemini", 20, TvUi.REGULAR, TvUi.MUTED));
-        prompt.addView(ui.text("\u201cPlay lofi on YouTube.\u201d", 30, TvUi.MEDIUM, TvUi.PRIMARY), ui.below(2));
+        LinearLayout prompt = ui.raisedCard(ui.column(), 20);
+        prompt.addView(ui.text("Ask Claude, ChatGPT or Gemini", 20, TvUi.REGULAR, Tokens.MUTED));
+        prompt.addView(ui.text("\u201cPlay lofi on YouTube.\u201d", 30, TvUi.MEDIUM, Tokens.PRIMARY), ui.below(2));
         promptCard = prompt;
         card.addView(promptCard, ui.below(24));
         return card;
     }
 
     private View buildLocalSection() {
-        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 24);
-        card.addView(ui.text("Local network", 24, TvUi.MEDIUM, TvUi.TEXT));
+        LinearLayout card = ui.card(ui.column(), 24);
+        card.addView(ui.text("Local network", 24, TvUi.MEDIUM, Tokens.TEXT));
         card.addView(ui.text("For Claude Code on a computer on this Wi-Fi: run the command there once.", 20,
-                TvUi.REGULAR, TvUi.MUTED), ui.below(2));
+                TvUi.REGULAR, Tokens.MUTED), ui.below(2));
         statusView = detail(card, "Server", TvUi.REGULAR, 20);
         urlView = detail(card, "Address", TvUi.MONO, 20);
         tokenView = detail(card, "Token", TvUi.MONO, 20);
-        tokenView.setTextColor(TvUi.PRIMARY);
+        tokenView.setTextColor(Tokens.PRIMARY);
         commandView = detail(card, "Command", TvUi.MONO, 18);
 
         LinearLayout row = ui.row();
@@ -323,8 +319,9 @@ public final class MainActivity extends Activity {
         for (Button b : new Button[] {refreshButton, toggleButton, tokenButton}) row.addView(b, buttonGap());
         card.addView(row, ui.below(16));
 
-        LinearLayout unpair = ui.card(ui.row(), TvUi.SURFACE, 20);
-        unpair.addView(ui.text("Unpair: your AI can no longer reach this TV.", 20, TvUi.REGULAR, TvUi.TEXT), ui.rest(4));
+        LinearLayout unpair = ui.card(ui.row(), 20);
+        unpair.addView(ui.text("Unpair: your AI can no longer reach this TV.", 20, TvUi.REGULAR, Tokens.TEXT),
+                ui.rest(4));
         unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
         unpair.addView(unpairButton, ui.after(16));
         unpairCard = unpair;
@@ -339,20 +336,20 @@ public final class MainActivity extends Activity {
     private TextView detail(LinearLayout card, String label, Typeface face, int sp) {
         LinearLayout row = ui.row();
         row.setGravity(Gravity.TOP);
-        TextView name = ui.text(label, 20, TvUi.REGULAR, TvUi.MUTED);
+        TextView name = ui.text(label, 20, TvUi.REGULAR, Tokens.MUTED);
         name.setWidth(ui.dp(112));
         row.addView(name);
-        TextView value = ui.text("", sp, face, TvUi.TEXT);
+        TextView value = ui.text("", sp, face, Tokens.TEXT);
         row.addView(value, ui.rest(0));
         card.addView(row, ui.below(8));
         return value;
     }
 
     private View buildSetupCard() {
-        LinearLayout card = ui.card(ui.column(), TvUi.SURFACE, 32);
-        setupTitleView = ui.text("", 34, TvUi.MEDIUM, TvUi.TEXT);
+        LinearLayout card = ui.card(ui.column(), 32);
+        setupTitleView = ui.text("", 34, TvUi.MEDIUM, Tokens.TEXT);
         card.addView(setupTitleView);
-        setupTextView = ui.text("", 24, TvUi.REGULAR, TvUi.MUTED);
+        setupTextView = ui.text("", 24, TvUi.REGULAR, Tokens.MUTED);
         card.addView(setupTextView, ui.below(12));
 
         LinearLayout choices = ui.row();
