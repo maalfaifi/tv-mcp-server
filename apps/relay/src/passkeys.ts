@@ -1,4 +1,4 @@
-// Passkey (WebAuthn) sign-up, sign-in and "add a passkey", as JSON endpoints for the pages' script.
+// Passkey (WebAuthn) sign-up, sign-in and "add a passkey", as JSON endpoints for the pages' script; the passkey list.
 // rpID = the request's host; user verification is required. Challenges are single use, 5 minutes.
 import {
   generateAuthenticationOptions,
@@ -11,7 +11,7 @@ import {
 import { countUsers, rateLimit, type User } from "./db";
 import type { Env } from "./env";
 import { BRAND } from "./pages/brand";
-import { cookie, createSession, getCookie, sessionUser } from "./sessions";
+import { cookie, createSession, destroySession, getCookie, RECENT_MINUTES, sessionUser, signedInRecently } from "./sessions";
 import { clientIp, json, jsonError, now, randomToken, readJsonObject, sha256Hex } from "./util";
 
 /** Indirection so tests can replace the cryptographic verification. */
@@ -158,6 +158,7 @@ export async function signupVerify(request: Request, env: Env): Promise<Response
     ),
     await insertPasskey(env.DB, userId, info.credential, info.credentialDeviceType, info.credentialBackedUp),
   ]);
+  await destroySession(env.DB, request); // rotate: a session id from before sign-up never becomes valid
   return json({ ok: true }, 200, { "Set-Cookie": await createSession(env.DB, userId) });
 }
 
@@ -209,6 +210,7 @@ export async function loginVerify(request: Request, env: Env): Promise<Response>
   }
   if (!verified) return jsonError(400, "not_verified", "The passkey could not be verified.");
   await env.DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?").bind(newCounter, now(), pk.id).run();
+  await destroySession(env.DB, request); // rotate: this browser's old session row stops working
   return json({ ok: true }, 200, { "Set-Cookie": await createSession(env.DB, pk.user_id) });
 }
 
@@ -217,18 +219,28 @@ async function userPasskeyIds(db: D1Database, user: User): Promise<string[]> {
   return results.map((r) => r.id);
 }
 
-// POST /auth/passkeys/options (signed in)
-export async function addPasskeyOptions(request: Request, env: Env): Promise<Response> {
+/** Adding a passkey needs a recent sign-in: a stolen session cookie must not plant a lasting one. */
+async function recentUser(request: Request, env: Env): Promise<User | Response> {
   const user = await sessionUser(env.DB, request);
   if (!user) return jsonError(401, "signed_out", "Sign in first.");
+  if (!(await signedInRecently(env.DB, request))) {
+    return jsonError(403, "reauth", `Adding a passkey needs a sign-in from the last ${RECENT_MINUTES} minutes.`);
+  }
+  return user;
+}
+
+// POST /auth/passkeys/options (signed in recently)
+export async function addPasskeyOptions(request: Request, env: Env): Promise<Response> {
+  const user = await recentUser(request, env);
+  if (user instanceof Response) return user;
   const options = await registrationOptions(request, user, await userPasskeyIds(env.DB, user));
   return saveChallenge(env.DB, { kind: "add", challenge: options.challenge, user_id: user.id, name: null, webauthn_user_id: null }, options);
 }
 
-// POST /auth/passkeys/verify {response} (signed in)
+// POST /auth/passkeys/verify {response} (signed in recently)
 export async function addPasskeyVerify(request: Request, env: Env): Promise<Response> {
-  const user = await sessionUser(env.DB, request);
-  if (!user) return jsonError(401, "signed_out", "Sign in first.");
+  const user = await recentUser(request, env);
+  if (user instanceof Response) return user;
   const body = await readJsonObject(request);
   const ch = await takeChallenge(env.DB, request, "add");
   if (!body || !ch || ch.user_id !== user.id) return jsonError(400, "expired", "Start again.");
@@ -236,6 +248,31 @@ export async function addPasskeyVerify(request: Request, env: Env): Promise<Resp
   if (!info) return jsonError(400, "not_verified", "The passkey could not be verified.");
   await (await insertPasskey(env.DB, user.id, info.credential, info.credentialDeviceType, info.credentialBackedUp)).run();
   return json({ ok: true });
+}
+
+export interface PasskeyRow {
+  id: string;
+  device_type: string | null;
+  backed_up: number;
+  created_at: number;
+  last_used_at: number | null;
+}
+
+export async function listPasskeys(db: D1Database, userId: string): Promise<PasskeyRow[]> {
+  const { results } = await db
+    .prepare("SELECT id, device_type, backed_up, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY created_at")
+    .bind(userId)
+    .all<PasskeyRow>();
+  return results;
+}
+
+/** Removes one of the user's passkeys, never the last one (checked in the same statement). */
+export async function removePasskey(db: D1Database, userId: string, id: string): Promise<boolean> {
+  const res = await db
+    .prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1")
+    .bind(id, userId, userId)
+    .run();
+  return res.meta.changes > 0;
 }
 
 function base64urlDecode(s: string): Uint8Array<ArrayBuffer> {

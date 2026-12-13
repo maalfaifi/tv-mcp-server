@@ -24,6 +24,16 @@ export function signInButton(next?: string): string {
   return `<button type="button" class="primary full" data-action="login"${next ? ` data-next="${escapeHtml(next)}"` : ""}>Sign in with a passkey</button>`;
 }
 
+/** Asks for a fresh sign-in (sessions.ts RECENT_MINUTES). `next`: see signInButton; `back`: label of a link to `/`. */
+export function signInAgain(heading: string, text: string, next?: string, back?: string): string {
+  return `<h1>${escapeHtml(heading)}</h1>
+<p class="lead">${escapeHtml(text)}</p>
+<section class="card">
+${signInButton(next)}
+${back ? `<a class="btn full" href="/">${escapeHtml(back)}</a>` : ""}
+</section>`;
+}
+
 /** Passkey sign-in, plus sign-up when allowed. */
 export function signInBlock(signupOpen: boolean, intro: string): string {
   const signup = signupOpen

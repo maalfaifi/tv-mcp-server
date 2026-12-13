@@ -3,14 +3,14 @@ import { cleanTvName, deleteUser, listUserTvs, renameTv, userOwnsTv, type User }
 import type { Env } from "../env";
 import { connectedApps, revokeGrants, type ConnectedApp } from "../grants";
 import { unpairTv } from "../pairing";
-import { signupAllowed } from "../passkeys";
-import { clearedSessionCookie, destroyAllSessions, destroySession, sameOrigin, sessionUser, signedInRecently } from "../sessions";
+import { listPasskeys, removePasskey, signupAllowed, type PasskeyRow } from "../passkeys";
+import { clearedSessionCookie, destroyAllSessions, destroyOtherSessions, destroySession, sameOrigin, sessionUser } from "../sessions";
 import { cancelSubscriptions, liveSubscriptions } from "../subscriptions";
 import type { LinkStatus } from "../tvlink";
 import { escapeHtml } from "../util";
 import { BRAND } from "./brand";
-import { shortDate, signInButton, steps } from "./components";
-import { seeOther, signedInForm } from "./forms";
+import { shortDate, steps } from "./components";
+import { seeOther, signedInForm, staleSignIn } from "./forms";
 import { icon, type IconName } from "./icons";
 import { irSection } from "./ir";
 import { landingBody } from "./landing";
@@ -120,8 +120,27 @@ const sectionNav = (sections: Section[]) =>
 const setting = (title: string, text: string, control: string): string =>
   `<li class="setting"><div><h3>${title}</h3><p class="muted">${text}</p></div>${control}</li>`;
 
-const security = (user: User): string => `<ul class="items">
-${setting("Passkeys", "Add a passkey on another device or password manager.", `<button type="button" data-action="add-passkey">Add a passkey</button>`)}
+/** One row per passkey; Remove only while there is another one to sign in with. */
+function passkeyRows(passkeys: PasskeyRow[]): string {
+  const only = passkeys.length < 2;
+  return passkeys
+    .map((p) => {
+      const kind = p.device_type === "multiDevice" || p.backed_up ? "Synced" : "This device only";
+      const used = p.last_used_at ? `last used ${shortDate(p.last_used_at)}` : "never used to sign in";
+      const remove = only
+        ? ""
+        : `<form method="post" action="/passkeys/remove" data-confirm="Remove the passkey added ${shortDate(p.created_at)}? It can no longer sign in, and your other browsers are signed out.">
+<input type="hidden" name="passkey_id" value="${escapeHtml(p.id)}">
+<button type="submit" class="danger">Remove</button>
+</form>`;
+      return setting(`Passkey added ${shortDate(p.created_at)}`, `${kind} · ${used}${only ? ". You need at least one passkey." : ""}`, remove);
+    })
+    .join("\n");
+}
+
+const security = (user: User, passkeys: PasskeyRow[]): string => `<ul class="items">
+${setting("Passkeys", "Add a passkey on another device or password manager. Remove one you lost.", `<button type="button" data-action="add-passkey">Add a passkey</button>`)}
+${passkeyRows(passkeys)}
 ${setting("Sign out", "Signs out this browser only.", `<form method="post" action="/signout"><button type="submit">Sign out</button></form>`)}
 ${setting(
   "Sign out everywhere",
@@ -141,11 +160,12 @@ export async function accountPage(request: Request, env: Env): Promise<Response>
   if (!user) return page("Welcome", landingBody(origin, await signupAllowed(env)), { layout: "wide", at: "landing" });
 
   const mcpUrl = `${origin}/mcp`;
-  const [tvs, apps, plan, ir] = await Promise.all([
+  const [tvs, apps, plan, ir, passkeys] = await Promise.all([
     listUserTvs(env.DB, user.id),
     connectedApps(env.OAUTH_PROVIDER, user.id),
     planSection(env, user),
     irSection(env, user),
+    listPasskeys(env.DB, user.id),
   ]);
   const sections = ir ? [...SECTIONS.slice(0, 3), IR_SECTION, ...SECTIONS.slice(3)] : SECTIONS;
   // While adding an AI app is the next step, the guide is up there; otherwise it waits here.
@@ -164,7 +184,7 @@ ${nextStep(host, mcpUrl, tvs.length > 0, apps.length > 0)}
 <section id="apps"><h2>AI apps</h2><div class="card">${appList(apps)}${guide}</div></section>
 <section id="plan"><h2>Plan</h2><div class="card">${plan}</div></section>
 ${ir ? `<section id="ir"><h2>IR remotes</h2><div class="card">${ir}</div></section>` : ""}
-<section id="security"><h2>Security</h2><div class="card">${security(user)}</div></section>
+<section id="security"><h2>Security</h2><div class="card">${security(user, passkeys)}</div></section>
 </div>
 </div>`,
     { layout: "wide", at: "account" },
@@ -221,18 +241,8 @@ export async function signOutEverywhereAction(request: Request, env: Env): Promi
 export async function deleteAccountAction(request: Request, env: Env): Promise<Response> {
   const r = await signedInForm(request, env);
   if (r instanceof Response) return r;
-  if (!(await signedInRecently(env.DB, request))) {
-    return page(
-      "Sign in again",
-      `<h1>Sign in again to delete your account</h1>
-<p class="lead">Deleting needs a sign-in from the last 10 minutes. Nothing was deleted. Sign in, then press Delete account again.</p>
-<section class="card">
-${signInButton("/")}
-<a class="btn full" href="/">Keep my account</a>
-</section>`,
-      { status: 403 },
-    );
-  }
+  const stale = await staleSignIn(request, env, "Sign in again to delete your account", "Deleting", "Nothing was deleted", "Delete account", "Keep my account");
+  if (stale) return stale;
   try {
     await cancelSubscriptions(env, r.user); // first: a deleted account must never be charged again
   } catch (e) {
@@ -242,4 +252,22 @@ ${signInButton("/")}
   for (const tv of await listUserTvs(env.DB, r.user.id)) await unpairTv(env, tv.tv_id);
   await deleteUser(env.DB, r.user.id);
   return messagePage("Account deleted", "Your account and passkeys are deleted, your TVs are unlinked and your AI apps are disconnected.", 200, { headers: SIGNED_OUT, icon: "check" });
+}
+
+// POST /passkeys/remove. Whoever holds the removed passkey may be signed in elsewhere: other sessions end.
+export async function removePasskeyAction(request: Request, env: Env): Promise<Response> {
+  const r = await signedInForm(request, env);
+  if (r instanceof Response) return r;
+  const stale = await staleSignIn(request, env, "Sign in again to remove a passkey", "Removing a passkey", "Nothing was removed", "Remove", "Back to my account");
+  if (stale) return stale;
+  if (!(await removePasskey(env.DB, r.user.id, String(r.form.get("passkey_id") ?? "")))) {
+    return messagePage("Not removed", "No such passkey, or it is your only one. You need at least one passkey to sign in.", 400);
+  }
+  await destroyOtherSessions(env.DB, r.user.id, request);
+  return messagePage(
+    "Passkey removed",
+    "It can no longer sign in. Other browsers were signed out. Check your AI apps on your account page and disconnect any you don't recognise.",
+    200,
+    { icon: "check" },
+  );
 }

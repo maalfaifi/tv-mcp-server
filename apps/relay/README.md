@@ -24,9 +24,10 @@ it: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
   self-registered app (DCR: Gemini) is named by its redirect host, a Client ID Metadata Document app (Claude,
   ChatGPT) by name + domain. No host is exempt: a domain proves who publishes an app, not that its name is honest.
 - Pages: `/` signed out (landing) or signed in (account: next step, then TVs, AI apps with the MCP URL, Plan with the
-  redeem form and subscription, Security with passkeys, sign out, sign out everywhere, delete account), `/pair` (link a TV by its
-  code), `/authorize` (consent), `/pricing`, `/privacy`, `/terms`. Deleting needs a sign-in from
-  the last 10 minutes. Revoked tokens can work for about a minute more elsewhere (KV is eventually consistent).
+  redeem form and subscription, Security with passkeys (add, list, remove), sign out, sign out everywhere, delete account), `/pair` (link a TV by its
+  code), `/authorize` (consent), `/pricing`, `/privacy`, `/terms`. Deleting the account, adding or removing a passkey
+  and approving an AI app need a sign-in from the last 10 minutes (`RECENT_MINUTES`, `src/sessions.ts`); removing a
+  passkey (never the last) signs out the other browsers. Signing in replaces the browser's old session. Revoked tokens can work for about a minute more elsewhere (KV is eventually consistent).
   Sign-in = passkeys (WebAuthn, user verification required). Per IP: 10 sign-up starts per day, 60 sign-in starts per
   hour, then 429.
 - `/pair`: a code in the URL (the TV's QR code) is cut to its first half by a redirect; the person types the last 4

@@ -1,12 +1,12 @@
 // `/authorize`: OAuth consent for an MCP client (Claude). Sign in if needed, show the client and where the
-// tokens go, Approve/Deny. The grant's props are {userId}.
+// tokens go, Approve/Deny. Approving needs a recent sign-in (sessions.ts RECENT_MINUTES). The grant's props are {userId}.
 import { AuthorizationError, CimdFetchError, type ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { AuthProps, Env } from "../env";
 import { appIdentity } from "../grants";
 import { signupAllowed } from "../passkeys";
-import { sameOrigin, sessionUser } from "../sessions";
+import { RECENT_MINUTES, sameOrigin, sessionUser, signedInRecently } from "../sessions";
 import { escapeHtml } from "../util";
-import { iconList, signInBlock, steps, warning } from "./components";
+import { iconList, signInAgain, signInBlock, steps, warning } from "./components";
 import { securityHeaders } from "./security";
 import { messagePage, page } from "./shell";
 
@@ -16,6 +16,8 @@ export const GRANTED_SCOPES = ["tv"];
  * Access leaves this computer, so the user must vouch for the request. Verified domains too: anyone can publish a
  * "Claude" on their own domain.
  */
+const STALE = `Connecting an AI app needs a sign-in from the last ${RECENT_MINUTES} minutes.`;
+
 const needsVouching = (d: ConsentDescription): boolean => !d.redirectIsLoopback;
 
 function consentBody(d: ConsentDescription, handle: string, userName: string): string {
@@ -79,6 +81,10 @@ export async function authorizePage(request: Request, env: Env): Promise<Respons
     if (!user) {
       return page("Connect your AI", `${steps(1)}<h1>Connect to your TVs</h1>${signInBlock(await signupAllowed(env), "Sign in to let this app use your TVs.")}`);
     }
+    if (!(await signedInRecently(env.DB, request))) {
+      // No consent form yet: the script reloads this same URL after the sign-in.
+      return page("Connect your AI", `${steps(1)}${signInAgain("Sign in again to connect", STALE)}`);
+    }
     const details = await oauth.describeConsent(authRequest);
     const consent = await oauth.beginConsent(authRequest);
     const headers = new Headers(consent.headers);
@@ -100,6 +106,9 @@ export async function authorizeAction(request: Request, env: Env): Promise<Respo
     if (form.get("decision") !== "approve") {
       const denied = await oauth.denyConsent(request, handle);
       return new Response(null, { status: 302, headers: securityHeaders(new Headers(denied.headers)) });
+    }
+    if (!(await signedInRecently(env.DB, request))) {
+      return messagePage("Not connected", `${STALE} Nothing was connected. Start connecting again from your AI app.`, 403);
     }
     const approved = await oauth.approveConsent(request, handle, { scope: GRANTED_SCOPES });
     const details = await oauth.describeConsent(approved.request);

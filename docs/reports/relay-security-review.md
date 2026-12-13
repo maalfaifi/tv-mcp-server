@@ -79,6 +79,12 @@ it. Fix: for purchase/sign-out class confirmations require an on-TV press or a r
 
 L1. Session lifetime 30 days, not rotated, no idle timeout (`src/sessions.ts:6`). Fix: 7-day sliding, rotate on
 login, re-auth for sensitive actions (delete account, add passkey).
+Fixed 2026-12-13: sign-in replaces the browser's old session; delete account, add a passkey, remove a passkey and
+approve an AI app need a sign-in from the last 10 minutes (consent shows "Sign in again" first; Deny always works).
+Left: 30-day lifetime, no idle timeout.
+L8. Found 2026-12-13: no way to remove one passkey (a lost one stayed valid), and a stolen session cookie could add an
+attacker passkey or approve an attacker's AI app. Fixed 2026-12-13: account page lists passkeys with Remove (never the
+last; signs out other browsers; AI apps listed there to review); step-up as in L1.
 L2. `sameOrigin` trusts `Sec-Fetch-Site` when Origin is missing (`src/sessions.ts:52-57`): fine for browsers;
 non-browser clients have no cookie. Keep. Consider a CSRF token for `/tvs/unpair` and `/authorize` POST anyway.
 L3. Pair code in URL (`?code=`) lands in Workers observability logs (and, until the M1 fix redirected it, browser history) (`wrangler.jsonc`
