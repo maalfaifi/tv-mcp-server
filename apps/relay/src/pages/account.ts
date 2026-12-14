@@ -157,7 +157,7 @@ ${setting(
 export async function accountPage(request: Request, env: Env): Promise<Response> {
   const user = await sessionUser(env.DB, request);
   const { origin, host } = new URL(request.url);
-  if (!user) return page("Welcome", landingBody(origin, await signupAllowed(env)), { layout: "wide", at: "landing" });
+  if (!user) return page("Welcome", landingBody(origin, await signupAllowed(env)), { layout: "wide", at: "landing", counted: true });
 
   const mcpUrl = `${origin}/mcp`;
   const [tvs, apps, plan, ir, passkeys] = await Promise.all([

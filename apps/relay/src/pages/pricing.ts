@@ -38,6 +38,6 @@ export function pricingPage(_request: Request, env: Env): Response {
 ${planCard("Free", "Free", String(FREE_CALLS_PER_DAY), `<a class="btn primary" href="/#start">Get started</a>`)}
 ${pro}
 </div>`,
-    { layout: "wide", at: "pricing" },
+    { layout: "wide", at: "pricing", counted: true },
   );
 }

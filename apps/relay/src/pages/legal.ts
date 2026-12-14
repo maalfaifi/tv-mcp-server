@@ -5,7 +5,7 @@ import { BRAND, SALES } from "./brand";
 import { page } from "./shell";
 
 const NAME = escapeHtml(BRAND.name);
-const UPDATED = `<p class="muted">Last updated 12 December 2026.</p>`;
+const updated = (date: string) => `<p class="muted">Last updated ${date}.</p>`;
 
 const section = (title: string, body: string) => `<section><h2>${title}</h2>${body}</section>`;
 const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
@@ -14,7 +14,7 @@ const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join(
 const contact = () => (SALES.supportEmail ? section("Contact", `<p>${escapeHtml(SALES.supportEmail)}</p>`) : "");
 const refunds = () => (SALES.refundRule ? `<p>${escapeHtml(SALES.refundRule)}</p>` : "");
 
-const privacy = () => `<h1>Privacy</h1>${UPDATED}
+const privacy = () => `<h1>Privacy</h1>${updated("15 December 2026")}
 ${section(
   "Not stored",
   `<p>What goes through the relay: screen text, screenshots, text your AI types, links and results. It passes through memory to connect your AI app and your TV.</p>
@@ -31,6 +31,7 @@ ${section(
     "<strong>IR remotes, if you link a Tuya project:</strong> its Access ID, data center and Access Secret, the secret encrypted, until you unlink it or delete the account.",
     "<strong>Counters against abuse:</strong> by account or IP address, including your daily relay calls. They count for up to 24 hours; a daily clean-up then removes them.",
     "<strong>Service logs:</strong> web address requested, IP address, tool name, TV id, duration and result, for up to 7 days. Also the subscription id, if a payment arrives for a deleted account.",
+    "<strong>Visits to the public pages:</strong> Cloudflare Web Analytics counts them, with page address, referring site, browser, country and loading times. It sets no cookies. It does not run on account, pairing or AI app approval pages.",
   ]),
 )}
 ${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
@@ -38,7 +39,7 @@ ${section("On the TV", `<p>The app reads the screen only when your AI asks, thro
 ${section("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}
 ${contact()}`;
 
-const terms = () => `<h1>Terms</h1>${UPDATED}
+const terms = () => `<h1>Terms</h1>${updated("12 December 2026")}
 <p>By using the ${NAME} app or relay, you agree to this.</p>
 ${section(
   "AI acts on your TV",
@@ -74,5 +75,5 @@ ${section(
 )}
 ${contact()}`;
 
-export const privacyPage = () => page("Privacy", privacy(), { layout: "read" });
-export const termsPage = () => page("Terms", terms(), { layout: "read" });
+export const privacyPage = () => page("Privacy", privacy(), { layout: "read", counted: true });
+export const termsPage = () => page("Terms", terms(), { layout: "read", counted: true });

@@ -1,13 +1,22 @@
 // Security headers of every page, asset and redirect. No inline styles or scripts anywhere, SVG included.
-const CSP = [
+const csp = (scripts: string) => [
   "default-src 'none'",
-  "script-src 'self'",
+  `script-src ${scripts}`,
   "style-src 'self'",
   "img-src 'self' data:",
   "connect-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+const CSP = csp("'self'");
+/** Cloudflare Web Analytics: Cloudflare adds its script to every page, this lets it run. It reports to our own /cdn-cgi/rum. */
+const COUNTED_CSP = csp("'self' https://static.cloudflareinsights.com");
+
+/** For public pages only: the script reports page addresses, and /pair's can hold a code. */
+export function allowVisitCounting(h: Headers): void {
+  h.set("Content-Security-Policy", COUNTED_CSP);
+}
 
 export function securityHeaders(h: Headers): Headers {
   h.set("Content-Security-Policy", CSP);

@@ -44,7 +44,7 @@ Sign-up: first account ever may register; after that only with `ALLOW_SIGNUP` = 
 | `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame + message page; shared pieces; our mark + icons |
 | `src/pages/hero.ts` | Landing page's animated scene: SVG + its Web Animations part of `/app.js` |
 | `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet ([frosted glass](../../docs/reference/design-language.md); one `GLASS` list of panes), script, versioned URLs |
-| `src/pages/security.ts` | Security headers (CSP: nothing inline, SVG included) |
+| `src/pages/security.ts` | Security headers (CSP: nothing inline, SVG included; Cloudflare visit counting on public pages only) |
 | `src/generated/tools.json` | `protocol/bundle.py` output (committed; `npm run gen` refreshes) |
 | `src/generated/tokens.ts` | Colours + glass: `design/generate.py` output from `design/tokens.json` (committed) |
 | `scripts/coupons.mjs` | Owner tool: coupons, Pro grants |
