@@ -122,7 +122,13 @@ footer { color: var(--muted); font-size: .9375rem; }
 .hero { display: grid; gap: 40px; align-items: center; padding: 8px 0 24px; }
 .hero h1 { font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem); line-height: 1.12; }
 .hero .lead { margin-top: 24px; font-size: 1.25rem; }
-.hero-art { width: 100%; max-width: 36rem; height: auto; }
+.hero-scene { position: relative; max-width: 36rem; }
+.hero-art { width: 100%; height: auto; }
+.hero-art [id] { transform-box: fill-box; transform-origin: center; }
+.hero-art #h-time { transform-origin: left; }
+.hero-art #h-level { transform-origin: bottom; }
+#h-toggle { position: absolute; left: 0; bottom: 0; min-height: 44px; padding: 8px 20px; background: var(--glass); font-size: .9375rem; }
+#h-toggle[hidden] { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
 .actions .btn { min-height: 56px; padding: 8px 32px; }
 .actions .btn:not(.primary, :active) { background: var(--glass); } /* on the backdrop, where the raised tint is too light for its text */

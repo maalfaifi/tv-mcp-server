@@ -36,7 +36,8 @@ app. Exceptions: QR code's card pure white (phones scan it); notification icon w
 - Warnings solid, to stand out from glass.
 - Text at least 4.5:1 wherever glows fall; `design/tests` checks every overlap.
 - On TV every control at rest is dark: the one light control is the focused one.
-- Motion only answers the person (hover, focus). Reduced-motion settings turn it off.
+- Motion only answers the person (hover, focus). One exception: landing page's scene (`src/pages/hero.ts`), with pause
+  button. Reduced-motion settings turn all of it off.
 
 ## How each app draws it
 
