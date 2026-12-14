@@ -1,7 +1,10 @@
 // The static assets (/app.js, /app.css) and their versioned URLs.
-import { SCRIPT } from "./script";
+import { HERO_SCRIPT } from "./hero";
+import { SCRIPT as PAGE_SCRIPT } from "./script";
 import { securityHeaders } from "./security";
 import { STYLES } from "./styles";
+
+const SCRIPT = PAGE_SCRIPT + HERO_SCRIPT;
 
 /** FNV-1a: a short content version (not security). */
 function version(text: string): string {

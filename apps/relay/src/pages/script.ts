@@ -1,4 +1,4 @@
-// The pages' only script (/app.js): passkey ceremonies, copy buttons, confirm dialogs. Wired by data-* attributes.
+// The pages' script (/app.js, with hero.ts's scene): passkey ceremonies, copy buttons, confirm dialogs. Wired by data-* attributes.
 export const SCRIPT = `
 "use strict";
 (function () {
