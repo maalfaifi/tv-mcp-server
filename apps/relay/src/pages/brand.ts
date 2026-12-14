@@ -4,6 +4,9 @@ export const BRAND = {
   tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
 } as const;
 
+/** The one public contact: support and /.well-known/security.txt. Forwarded by Cloudflare Email Routing; never a personal address. */
+export const CONTACT_EMAIL = "support@askremote.app";
+
 /** How Pro is sold while subscriptions are closed (`salesOpen` in ../subscriptions.ts). */
 export const PRO_PRICE = "By code only";
 
@@ -21,6 +24,6 @@ export const YEARLY_SAVING = Math.floor(100 * (1 - PRICES.yearly / (12 * PRICES.
 
 /** Shown next to every paid offer. Live sales stay closed while either is null. */
 export const SALES: { supportEmail: string | null; refundRule: string | null } = {
-  supportEmail: "muhamad.alfaifi@gmail.com",
+  supportEmail: CONTACT_EMAIL,
   refundRule: "Full refund within 14 days of your first payment.",
 };
