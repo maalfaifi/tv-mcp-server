@@ -1,7 +1,7 @@
 # Plans (Free / Pro)
 
-Status: live since 2026-12-12, Pro by code. Paid Pro: [payments](#payments). The accounts that existed then have lifetime Pro.
-Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
+Pro from coupon, owner grant or [PayPal subscription](#payments). Pre-plans accounts have lifetime Pro.
+Scope: `apps/relay` only; TV server and `tv_*` contract unchanged.
 
 ## Plans
 
@@ -9,23 +9,19 @@ Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
 |---|---|---|
 | Relay calls per day | 100 | Unlimited |
 
-- No limit on TVs, users or AI apps. LAN use never touches the relay: free and unlimited.
-- A call = a tool call sent on to a TV, failed ones included. `list_tvs` is free.
-- A day = 24 h from the first call, so no time zones.
-- 100 is a starting guess: one constant, change = deploy.
+- No limit on TVs, users, AI apps. LAN use never touches relay: free, unlimited.
+- Call = tool call sent on to a TV, failed ones included. `list_tvs` free.
+- Day = 24 h from first call (no time zones).
+- 100 = starting guess: one constant, change = deploy.
 
 ## Design
 
-- **Pro is a date:** the later of `users.pro_until` (coupons, owner grants; epoch ms) and the paid time of a
-  [subscription](#payments). Pro while it is in the future, else Free. Lifetime = 100 years, so no special case. Pro
-  lapsing needs no job and blocks nothing but calls over the limit.
-- **Coupons and grants only move `pro_until`,** adding days after its current end, so they never shorten anything.
-- `getUser` loads both in one query, since the rule runs on every MCP call.
-- **Counting reuses `rateLimit()`** (`src/db.ts`, key `calls:<user>`, 24 h window). Only Free calls are counted, so at
-  most 100 small D1 writes per Free user per day. No new Durable Object. Parallel calls may slip slightly past the
-  limit; fine for this purpose.
+- **Pro is a date:** later of `users.pro_until` (coupons, owner grants; epoch ms) and paid time of a [subscription](#payments). Pro while in future, else Free. Lifetime = 100 years (no special case). Lapse needs no job, blocks only calls over limit.
+- **Coupons/grants only move `pro_until`**, adding days after its current end: never shorten.
+- `getUser` loads both in one query (rule runs on every MCP call).
+- **Counting reuses `rateLimit()`** (`src/db.ts`, key `calls:<user>`, 24 h window). Only Free calls counted: max 100 small D1 writes per Free user/day. No new Durable Object. Parallel calls may slip slightly past limit; fine.
 
-`src/plans.ts`, the only module that decides who has Pro:
+`src/plans.ts`, only module deciding who has Pro:
 
 ```ts
 export const FREE_CALLS_PER_DAY = 100;
@@ -35,109 +31,51 @@ callsToday(db, userId): Promise<{ used, resetsAt }>
 redeem(db, userId, code): Promise<number | null> // new pro_until, or null
 ```
 
-Callers: `mcp.ts` `toolsCall()` (before forwarding), the account page (plan, redeem form), the pricing page (number).
+Callers: `mcp.ts` `toolsCall()` (before forwarding), account page (plan, redeem form), pricing page (number).
 
 ## Migration `migrations/0002_plans.sql`
 
-```sql
-ALTER TABLE users ADD COLUMN pro_until INTEGER;  -- NULL or past = free
+Schema: [`apps/relay/migrations/0002_plans.sql`](../../apps/relay/migrations/0002_plans.sql). `users.pro_until INTEGER` (NULL or past = free). `coupons`: `id` (`cpn_<random>`), `code_hash` unique (sha256 of normalized code; code never stored), `label` (owner note), `days` >= 1, `max_uses` >= 1, `redeem_by` (NULL = no expiry), `revoked_at`, `created_at`. `coupon_redemptions`: `coupon_id`, `user_id` (`ON DELETE SET NULL`: deleted account still counts as a use), `redeemed_at`, `UNIQUE (coupon_id, user_id)` = once per user per code.
 
-CREATE TABLE coupons (
-  id TEXT PRIMARY KEY,                  -- cpn_<random>
-  code_hash TEXT NOT NULL UNIQUE,       -- sha256(normalized code); the code itself is never stored
-  label TEXT,                           -- owner's note, e.g. "reddit batch"
-  days INTEGER NOT NULL CHECK (days >= 1),
-  max_uses INTEGER NOT NULL CHECK (max_uses >= 1),
-  redeem_by INTEGER,                    -- NULL = the code does not expire
-  revoked_at INTEGER,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE coupon_redemptions (
-  id TEXT PRIMARY KEY,
-  coupon_id TEXT NOT NULL REFERENCES coupons(id),
-  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,  -- a deleted account still counts as a use
-  redeemed_at INTEGER NOT NULL,
-  UNIQUE (coupon_id, user_id)           -- once per user per code
-);
-```
-
-Additive: the current Worker runs unchanged on it. Rollback = redeploy the old code; the column and tables can stay.
+Additive: current Worker runs unchanged on it. Rollback = redeploy old code; column and tables can stay.
 
 ## Redeem
 
-One D1 `batch` (a transaction), so the last use cannot be taken twice. `?1` new redemption id, `?2` user, `?3` now,
-`?4` code hash:
+One D1 `batch` (transaction), so last use cannot be taken twice. Source: `redeem()` in [`src/plans.ts`](../../apps/relay/src/plans.ts). Two statements:
 
-```sql
-INSERT INTO coupon_redemptions (id, coupon_id, user_id, redeemed_at)
-SELECT ?1, c.id, ?2, ?3 FROM coupons c
-WHERE c.code_hash = ?4 AND c.revoked_at IS NULL AND (c.redeem_by IS NULL OR c.redeem_by > ?3)
-  AND (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) < c.max_uses
-ON CONFLICT (coupon_id, user_id) DO NOTHING;
+1. `INSERT` redemption selecting coupon where `code_hash` matches, not revoked, `redeem_by` null or in future, and redemption count < `max_uses`; `ON CONFLICT (coupon_id, user_id) DO NOTHING`.
+2. `UPDATE users SET pro_until = MAX(COALESCE(pro_until, 0), now) + 86400000 * days`, only if step 1 inserted a row; `RETURNING pro_until`.
 
-UPDATE users SET pro_until = MAX(COALESCE(pro_until, 0), ?3) + 86400000 *
-  (SELECT c.days FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE r.id = ?1)
-WHERE id = ?2 AND EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r.id = ?1)
-RETURNING pro_until;
-```
+Verified on local D1 (workerd), `apps/relay/test/plans.test.ts`: first use, same user twice (also at same moment), used up, revoked, expired, unknown, stacking, 8 users racing for last 2 uses (exactly 2 win), account deletion after redemption.
 
-Verified on local D1 (workerd) 2026-12-12, `apps/relay/test/plans.test.ts`: first use, same user twice (also at the
-same moment), used up, revoked, expired, unknown, stacking, 8 users racing for the last 2 uses (exactly 2 win),
-account deletion after a redemption.
-
-- Codes: `PRO-XXXX-XXXX-XXXX` from the pairing alphabet (`randomString`, about 52 bits), stored hashed. Format and
-  hash: `src/coupon-code.ts`, shared by the Worker and the owner tool.
-- 10 wrong codes per user per 15 min, like pairing. One message for every failure.
-- Revoking a code stops new uses; people who already redeemed it keep Pro.
+- Codes: `PRO-XXXX-XXXX-XXXX` from pairing alphabet (`randomString`, ~52 bits), stored hashed. Format + hash: `src/coupon-code.ts`, shared by Worker and owner tool.
+- 10 wrong codes per user per 15 min (like pairing). One message for every failure.
+- Revoking stops new uses; people who already redeemed keep Pro.
 
 ## Owner tool
 
-`apps/relay/scripts/coupons.mjs` over `wrangler d1 execute` (`--local` or `--remote`): `mint` (prints the code once),
-`list`, `revoke <id>`, `users`, `grant <user> <days>`. Nothing exposed on the web or over MCP. The owner's own lifetime Pro is a
-`grant`, not a guess in the migration about which account is the owner's.
+`apps/relay/scripts/coupons.mjs` over `wrangler d1 execute` (`--local` or `--remote`): `mint` (prints code once), `list`, `revoke <id>`, `users`, `grant <user> <days>`. Nothing on web or MCP. Owner's own lifetime Pro = a `grant`, not a migration guess about which account is the owner's.
 
 ## What people see
 
-- Account page: "Free: 37 of 100 relay calls today, resets in 5 h", "Pro until 12 Dec 2027" or "Pro for life", plus the
-  redeem form.
-- AI app at the limit: a tool error `plan-limit`, not retryable: "Daily limit reached: 100 relay calls on Free. Resets
-  in 5 h. Do not retry before then. Tell the user they can get Pro, which has no daily limit, at
-  `<site>/#plan`."
-
-## Rollout
-
-1. Done 2026-12-12: code, migration and tests locally (`wrangler d1 migrations apply --local`, vitest, `scripts/test.sh`).
-2. Done 2026-12-12: remote migration, `grant` for existing accounts, deploy.
-
-Order matters: the migration goes first, since the new code reads `pro_until`.
+- Account page: "Free: 37 of 100 relay calls today, resets in 5 h", "Pro until 12 Dec 2027" or "Pro for life", plus redeem form.
+- AI app at limit: tool error `plan-limit`, not retryable: "Daily limit reached: 100 relay calls on Free. Resets in 5 h. Do not retry before then. Tell the user they can get Pro, which has no daily limit, at `<site>/#plan`."
 
 ## Payments
 
-Status: built 2026-12-12 with PayPal mocked; not yet tried against PayPal, not deployed. Not on sale until configured:
-[setup](../guides/deploy-relay.md#paid-pro-paypal). Prices: `PRICES` in `apps/relay/src/pages/brand.ts`.
+On sale only while configured: [setup](../guides/deploy-relay.md#paid-pro-paypal). Prices: `PRICES` in `apps/relay/src/pages/brand.ts`.
 
-- **PayPal is the source of truth.** `syncSubscription(id)` (`src/subscriptions.ts`) reads the subscription from PayPal,
-  checks that the plan is ours and `custom_id` is a user, and stores the result. The webhook, the return page, cancelling
-  and the daily job only say which id to look up, so duplicates, order and forged contents do not matter.
-- **Stored** (`migrations/0003_subscriptions.sql`): PayPal's id, user, plan, status, `paid_until`. No row before PayPal
-  reports the subscription active. Paid time never moves back; cancelled and expired are final.
-- **`paid_until` = last payment + one calendar month or year** (UTC; a missing day becomes the month's last). Not
-  PayPal's next billing date: that can move on a failed payment. Active without a payment yet gives no Pro.
-- **Grace:** 3 days past `paid_until`, only while active, as PayPal resends webhooks for 3 days. The daily job asks
-  again about active subscriptions whose paid time is over, so a lost webhook, or one that came before PayPal's own
-  data was up to date, heals inside the grace.
-- **Failed renewal:** PayPal tries twice more in 10 days, then suspends. Unpaid time is never billed later.
-- **Cancelled:** Pro until `paid_until`. No plan switching: cancel, then subscribe again. A new subscription is charged at
-  once and does not add to Pro the user already has; the page says so.
-- **Coupons:** refused, unused, while a subscription covers the user, since the days would run in parallel.
-- **Deleting the account** cancels at PayPal first; if PayPal does not confirm, nothing is deleted. A subscription that
-  becomes active for a deleted account is cancelled and logged (`subscription_without_user`) for a manual refund.
-- **Price change:** rerun the setup script and configure the new plan ids. Existing subscriptions keep their price and
-  stay recognised.
-- Refunds are manual: [steps](../guides/deploy-relay.md#refund-a-payment).
+- **PayPal = source of truth.** `syncSubscription(id)` (`src/subscriptions.ts`) reads subscription from PayPal, checks plan is ours and `custom_id` is a user, stores result. Webhook, return page, cancelling, daily job only say which id to look up: duplicates, order, forged contents don't matter.
+- **Stored** (`migrations/0003_subscriptions.sql`): PayPal id, user, plan, status, `paid_until`. No row before PayPal reports subscription active. Paid time never moves back; cancelled and expired final.
+- **`paid_until` = last payment + one calendar month or year** (UTC; missing day becomes month's last). Not PayPal's next billing date (moves on failed payment). Active without payment yet = no Pro.
+- **Grace:** 3 days past `paid_until`, only while active (PayPal resends webhooks 3 days). Daily job re-asks about active subscriptions past paid time: lost webhook, or one arriving before PayPal's data was current, heals within grace.
+- **Failed renewal:** PayPal retries twice more in 10 days, then suspends. Unpaid time never billed later.
+- **Cancelled:** Pro until `paid_until`. No plan switching: cancel, subscribe again. New subscription charged at once, does not add to Pro user already has; page says so.
+- **Coupons:** refused, unused, while a subscription covers user (days would run in parallel).
+- **Deleting account** cancels at PayPal first; if PayPal doesn't confirm, nothing deleted. Subscription becoming active for a deleted account is cancelled and logged (`subscription_without_user`) for manual refund.
+- **Price change:** rerun setup script, configure new plan ids. Existing subscriptions keep price, stay recognised.
+- Refunds manual: [steps](../guides/deploy-relay.md#refund-a-payment).
 
 ## Known gap
 
-Free is per account and accounts are free to create, so someone can sign up twice to get 200 calls. Accept it for
-launch; sign-up is limited per IP, finding M2 in the [security review](../reports/relay-security-review.md).
+Free is per account, accounts free: sign up twice = 200 calls. Accepted for launch; sign-up limited per IP (see sign-up abuse in [security review](../reports/relay-security-review.md)).

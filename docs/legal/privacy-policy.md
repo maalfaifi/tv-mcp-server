@@ -1,7 +1,7 @@
 # {{NAME}} Privacy Policy (DRAFT)
 
 > Not published. The live text is the shorter `/privacy` page (`apps/relay/src/pages/legal.ts`).
-> DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-12
+> DRAFT for lawyer review. Not legal advice. Based on the relay code as of 2026-12-14
 > (`apps/relay/migrations/`, KV OAuth storage, Workers logs). Update with each schema change.
 
 Last updated: {{DATE}}. Contact: {{CONTACT_EMAIL}}.
@@ -24,6 +24,7 @@ assistant to your TV.
 | Plan: the date your Pro ends, if you have or had Pro | Apply your plan | Until you delete your account |
 | Coupon redemptions (which coupon, when, your account id) | Apply a coupon once per account and count its uses | Kept; your account id is removed when you delete your account |
 | Subscription, if you buy one: PayPal's subscription id, plan, status, date paid until. Never card or bank details, which only PayPal gets | Apply your plan, let you cancel | Until you delete your account. If a payment arrives afterwards, its subscription id is in the service logs |
+| IR remotes, if you link a Tuya (Smart Life) project: its Access ID, data center and Access Secret (the secret encrypted) | Send your IR commands through Tuya | Until you unlink it or delete your account |
 | OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |
 | AI app registrations (name, redirect address; not linked to your account) | Let an AI app identify itself | Up to 90 days after last use |
 | Service logs (Cloudflare Workers observability): request URL and metadata, IP address, tool name, TV id, duration, result code | Operate, debug, secure the service | {{LOG_RETENTION}} |
@@ -51,6 +52,7 @@ Only to provide, secure and improve the service. No selling, no advertising, no 
 - Cloudflare (hosting, database, logs) as our processor.
 - The AI provider you connect, by your choice.
 - PayPal, if you subscribe: it takes the payment under its own policy and receives your account id with the order.
+- Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys.
 - Authorities when legally required.
 
 ## 7. Your choices and rights
