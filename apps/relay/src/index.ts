@@ -12,6 +12,7 @@ import { privacyPage, termsPage } from "./pages/legal";
 import { cancelAction, redeemAction, returnAction, subscribeAction } from "./pages/plan";
 import { pricingPage } from "./pages/pricing";
 import { pairAction, pairPage } from "./pages/pair";
+import { securityTxt } from "./pages/security-txt";
 import { messagePage } from "./pages/shell";
 import { tvConnect, tvInit, tvToken, tvUnpair } from "./pairing";
 import { paypalWebhook } from "./paypal-webhook";
@@ -31,6 +32,7 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/pricing": { GET: pricingPage },
   "/privacy": { GET: privacyPage },
   "/terms": { GET: termsPage },
+  "/.well-known/security.txt": { GET: securityTxt, HEAD: securityTxt },
   "/pair": { GET: pairPage, POST: pairAction },
   "/authorize": { GET: authorizePage, POST: authorizeAction },
   "/tvs/rename": { POST: renameAction },

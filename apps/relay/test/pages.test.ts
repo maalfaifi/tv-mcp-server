@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRAND, PRO_PRICE } from "../src/pages/brand";
+import { BRAND, PRO_PRICE, CONTACT_EMAIL } from "../src/pages/brand";
 import { STYLES } from "../src/pages/styles";
 import { FREE_CALLS_PER_DAY } from "../src/plans";
 import { TOKENS_CSS } from "../src/generated/tokens";
@@ -46,6 +46,18 @@ describe("public pages", () => {
     ]) {
       expect(risks).toContain(s);
     }
+  });
+
+  it("security.txt gives only the public contact and an expiry within a year", async () => {
+    const res = await fetchRelay("/.well-known/security.txt");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    const text = await res.text();
+    expect(text.match(/[^\s:]+@\S+/g)).toEqual([CONTACT_EMAIL]);
+    expect(text).toMatch(/^Canonical: https:\/\/\S+\/\.well-known\/security\.txt$/m);
+    const days = (Date.parse(/^Expires: (.+)$/m.exec(text)![1]!) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(30);
+    expect(days).toBeLessThan(365);
   });
 
   it("no public page carries a placeholder", async () => {

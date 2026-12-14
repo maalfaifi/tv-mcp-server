@@ -60,10 +60,12 @@ TV
   still old. Restart running MCP clients, they keep old connection.
 
 Relay
-- Live at ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (old still works), deployed 2026-12-13.
+- Live at ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (old still works), deployed 2026-12-14.
   Migrations 0001-0004 applied. Real users, sign-up open: migrate before deploy, never clear D1/KV.
 - Free 100 calls/day. Pro unlimited: PayPal since 2026-12-12 ($29/year, $3.99/month) or coupon
   (docs/architecture/subscriptions-proposal.md).
+- Contact `support@askremote.app` live: Cloudflare Email Routing forwards to owner's Gmail. Receive only: replying from Gmail
+  shows real address, sending not set up.
 - IR remotes (Tuya) deployed, `TUYA_KEY_SECRET` set.
 - Worked end to end before move to askremote.app: Claude (iPhone), Gemini web, ChatGPT web.
 - Security review (docs/reports/relay-security-review.md): high findings fixed. Open: LAN endpoint plain HTTP with static
