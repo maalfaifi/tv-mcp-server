@@ -1,14 +1,10 @@
 # Deploy the relay
 
-Set up, deploy and update the Cloudflare Worker relay in `apps/relay/`. Development and tests:
-[relay README](../../apps/relay/README.md). Design: [remote relay](../architecture/remote-relay.md).
+Set up, deploy, update Cloudflare Worker relay in `apps/relay/`. Dev/tests: [relay README](../../apps/relay/README.md). Design: [remote relay](../architecture/remote-relay.md).
 
 ## Current deployment
 
-~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`;
-`workers_dev` off). The old address still works: same Worker, accounts and TVs, so paired TVs and connected apps keep
-using it. A passkey only works on the domain where it was created: accounts made on the old one sign in there. D1
-`tvmcp-relay` and KV `OAUTH_KV` ids are in `wrangler.jsonc`. `ALLOW_SIGNUP` is `"true"`: anyone can register.
+~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`; `workers_dev` off). Old address still works: same Worker, accounts, TVs; paired TVs and connected apps keep using it. Passkey works only on domain where created: accounts made on old one sign in there. D1 `tvmcp-relay` and KV `OAUTH_KV` ids in `wrangler.jsonc`. `ALLOW_SIGNUP` is `"true"`: anyone can register.
 
 ## Update
 
@@ -18,8 +14,7 @@ npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only, a
 npm run deploy
 ```
 
-Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. What is still to
-apply: `npx wrangler d1 migrations list tvmcp-relay --remote`.
+Migrations additive: old code runs on new schema, new code may not run on old. Pending: `npx wrangler d1 migrations list tvmcp-relay --remote`.
 
 ## Paid Pro (PayPal)
 
@@ -27,70 +22,49 @@ How it works: [payments](../architecture/subscriptions-proposal.md#payments). Bl
 
 ### Try it in the sandbox
 
-1. On developer.paypal.com make a sandbox app. Put its `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in
-   `apps/relay/.dev.vars` (gitignored).
+1. On developer.paypal.com make sandbox app. Put its `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` in `apps/relay/.dev.vars` (gitignored).
 2. In `apps/relay`:
    ```
    node scripts/paypal-setup.mjs --sandbox      # prints 4 more settings: add them to .dev.vars
    npx wrangler d1 migrations apply tvmcp-relay --local
    npm run dev
    ```
-3. Open `http://localhost:8787`, subscribe and pay with the sandbox buyer account.
+3. Open `http://localhost:8787`, subscribe, pay with sandbox buyer account.
 
-PayPal cannot send webhooks to localhost: the return page stores the subscription instead. To test webhooks, expose the
-dev server at a public https address and rerun the script with `--webhook https://<address>`. Never set sandbox values on
-the deployed relay: test money would buy real Pro.
+PayPal can't send webhooks to localhost: return page stores subscription instead. To test webhooks, expose dev server at public https address, rerun script with `--webhook https://<address>`. Never set sandbox values on deployed relay: test money would buy real Pro.
 
 ### Go live
 
 1. Check `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
 2. Migration: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
-3. With the live app's `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` in the environment (not on the command line):
-   `node scripts/paypal-setup.mjs --live --webhook https://askremote.app`.
-   The live webhook was made for ~~`https://remote-tv.wild-fire-burn.link`~~ and keeps working there. Plans are
-   found by name, brand included: a rerun after the rename to AskRemote makes new plans and, for the new address, a
-   new webhook, so set all the printed ids.
-4. Secrets: `npx wrangler secret put` for `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and the printed
-   `PAYPAL_WEBHOOK_ID`. Each one takes effect at once; nothing is on sale yet.
-5. Put the printed `PAYPAL_ENV`, `PAYPAL_PLAN_MONTHLY` and `PAYPAL_PLAN_YEARLY` in `wrangler.jsonc` `vars`.
-6. `npm run deploy`. Subscribe once with a real account, then cancel and refund it.
+3. With live app's `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` in environment (not on command line): `node scripts/paypal-setup.mjs --live --webhook https://askremote.app`.
+   Live webhook was made for ~~`https://remote-tv.wild-fire-burn.link`~~ and keeps working there. Plans found by name, brand included: rerun after rename to AskRemote makes new plans and, for new address, new webhook: set all printed ids.
+4. Secrets: `npx wrangler secret put` for `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, printed `PAYPAL_WEBHOOK_ID`. Each takes effect at once; nothing on sale yet.
+5. Put printed `PAYPAL_ENV`, `PAYPAL_PLAN_MONTHLY`, `PAYPAL_PLAN_YEARLY` in `wrangler.jsonc` `vars`.
+6. `npm run deploy`. Subscribe once with real account, then cancel and refund.
 
-Stop selling: set `SALES.refundRule` to null and deploy. Keep the PayPal settings, so that subscribers still renew and
-can cancel.
+Stop selling: set `SALES.refundRule` to null, deploy. Keep PayPal settings so subscribers still renew and can cancel.
 
 ### Refund a payment
 
-1. In PayPal, open the payment (Activity) and choose Refund.
-2. If the subscription is still active, cancel it there too (Pay & Get Paid › Subscriptions), or it renews.
+1. In PayPal open payment (Activity), choose Refund.
+2. If subscription still active, cancel there too (Pay & Get Paid › Subscriptions), or it renews.
 
-The relay does not react to refunds: Pro stays until the paid date. Payments logged as `subscription_without_user`
-(Workers logs, kept 7 days) belong to deleted accounts: find the subscription id in PayPal and refund it; it is already
-cancelled.
+Relay ignores refunds: Pro stays until paid date. Payments logged `subscription_without_user` (Workers logs, kept 7 days) belong to deleted accounts: find subscription id in PayPal, refund; already cancelled.
 
 ## TV APK at `/apk`
 
-The relay serves the TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`;
-`run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`, which copies
-`apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build it first
-with the relay URL ([build and install](build-and-install.md)); without it, the deploy keeps going and `/apk`
-answers 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
+Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`; `run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`: copies `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build first with relay URL ([build and install](build-and-install.md)); without it deploy continues, `/apk` returns 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
 
 ## Set up on a new Cloudflare account (one time)
 
 1. Log in: `npx wrangler login`.
-2. D1: `npx wrangler d1 create tvmcp-relay`; put the printed `database_id` in `wrangler.jsonc` (`database_id`).
-3. KV: `npx wrangler kv namespace create OAUTH_KV`; put the printed `id` in `wrangler.jsonc` (`OAUTH_KV` `id`).
+2. D1: `npx wrangler d1 create tvmcp-relay`; put printed `database_id` in `wrangler.jsonc` (`database_id`).
+3. KV: `npx wrangler kv namespace create OAUTH_KV`; put printed `id` in `wrangler.jsonc` (`OAUTH_KV` `id`).
 4. Schema: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
-5. Deploy: `npm run deploy`. Note the URL (`https://tvmcp-relay.<account>.workers.dev`) or add a custom domain in
-   `wrangler.jsonc` (`routes` with `custom_domain: true`). The passkey rpID is the host, so pick the final host
-   before creating the account.
-6. Secrets: none are required. For paid Pro: [PayPal](#paid-pro-paypal). For IR remotes: `npx wrangler secret put TUYA_KEY_SECRET`
-   (32+ random characters; changing it makes users enter their Tuya keys again). Optional later: `CONSENT_SECRET` if remembered consent is added
-   (`npx wrangler secret put CONSENT_SECRET`).
-7. Open the relay URL and create the first account with a passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards
-   (`wrangler.jsonc` `vars`; only the first account ever may register without it).
-8. Build the TV app with `TVMCP_RELAY_URL=https://<relay>` ([build and install](build-and-install.md)), then pair
-   and connect chat apps: [connect chat apps](../getting-started/connect-chat-apps.md).
+5. Deploy: `npm run deploy`. Note URL (`https://tvmcp-relay.<account>.workers.dev`) or add custom domain in `wrangler.jsonc` (`routes` with `custom_domain: true`). Passkey rpID = host: pick final host before creating account.
+6. Secrets: none required. Paid Pro: [PayPal](#paid-pro-paypal). IR remotes: `npx wrangler secret put TUYA_KEY_SECRET` (32+ random chars; changing it = users re-enter Tuya keys). Optional later: `CONSENT_SECRET` if remembered consent added (`npx wrangler secret put CONSENT_SECRET`).
+7. Open relay URL, create first account with passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards (`wrangler.jsonc` `vars`; only first account ever may register without it).
+8. Build TV app with `TVMCP_RELAY_URL=https://<relay>` ([build and install](build-and-install.md)), pair, connect chat apps: [connect chat apps](../getting-started/connect-chat-apps.md).
 
-Clearing D1/KV deletes every account, pairing and grant (see
-[reconnect after a relay reset](../getting-started/connect-chat-apps.md#reconnect-after-a-relay-reset)).
+Clearing D1/KV deletes every account, pairing, grant (see [reconnect after a relay reset](../getting-started/connect-chat-apps.md#reconnect-after-a-relay-reset)).

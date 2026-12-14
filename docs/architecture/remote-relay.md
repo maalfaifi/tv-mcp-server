@@ -1,18 +1,14 @@
 # Remote relay
 
-Design of the relay that lets chat apps (Claude, ChatGPT, Gemini; web and phone) drive the TV from anywhere.
+Relay design: chat apps (Claude, ChatGPT, Gemini; web/phone) drive the TV from anywhere.
 
-Decision A25 in [decisions](decisions.md). Setup: [connect chat apps](../getting-started/connect-chat-apps.md),
-[deploy the relay](../guides/deploy-relay.md).
+Decisions: [decisions](decisions.md). Setup: [connect chat apps](../getting-started/connect-chat-apps.md), [deploy the relay](../guides/deploy-relay.md).
 
 ## Goal
 
-Claude on the phone (iOS app, claude.ai custom connector) drives the TV from anywhere. Claude
-connectors need a public HTTPS MCP server with OAuth 2.1, and the TV's server can only be reached on the LAN
-(plain HTTP, bearer token, A22). A relay on Cloudflare connects the two. The TV opens an **outbound**
-connection to the relay, so there is no port forwarding and no tunnel on a Mac.
+Claude on phone (iOS app, claude.ai custom connector) drives TV from anywhere. Claude connectors need public HTTPS MCP server with OAuth 2.1; TV server reachable only on LAN (plain HTTP, bearer token). Cloudflare relay bridges. TV opens **outbound** connection: no port forwarding, no Mac tunnel.
 
-LAN mode (A22) stays as it is. The relay is a second way in, off until the TV is paired.
+LAN mode unchanged. Relay = second way in, off until TV paired.
 
 ## Shape
 
@@ -29,102 +25,67 @@ LAN mode (A22) stays as it is. The relay is a second way in, off until the TV is
                                       └─ KV: OAuth grants/tokens (workers-oauth-provider)
 ```
 
-- **Worker** (`apps/relay/`, TypeScript, wrangler): `workers-oauth-provider` handles OAuth 2.1, PKCE, dynamic
-  client registration, `/token` and refresh, the things Claude connectors expect. The `/mcp` handler resolves the
-  user from the access token, picks the TV, and forwards the call to that TV's Durable Object.
-- **TvLink Durable Object**, one per TV (id = `tv_id`): accepts the TV's WebSocket with the hibernation API,
-  matches requests and responses by id, and answers `tv-offline` at once when no socket is open.
-- **TV side**: a relay client in the server app opens `wss://<relay>/tv/connect`, authenticates with its
-  device secret, and runs every incoming JSON-RPC message through the same dispatcher the LAN `/mcp` uses. The
-  safety floor (A21), refs, epochs and confirmations are unchanged. A19 still holds (no third-party libraries):
-  a small RFC 6455 client over `SSLSocket`, as the HTTP server is hand-written over `ServerSocket`.
+- **Worker** (`apps/relay/`, TypeScript, wrangler): `workers-oauth-provider` does OAuth 2.1, PKCE, dynamic client registration, `/token`, refresh (what Claude connectors expect). `/mcp` handler: access token → user, picks TV, forwards to that TV's Durable Object.
+- **TvLink Durable Object**, one per TV (id = `tv_id`): accepts TV WebSocket (hibernation API), matches requests/responses by id, answers `tv-offline` at once when no socket open.
+- **TV side**: relay client in server app opens `wss://<relay>/tv/connect`, authenticates with device secret, runs each incoming JSON-RPC through same dispatcher as LAN `/mcp`. Safety floor, refs, epochs, confirmations unchanged. No third-party libraries: small RFC 6455 client over `SSLSocket`, as HTTP server is hand-written over `ServerSocket`.
 
 ## Why not Upstash Pub/Sub + BLPOP (the first sketch)
 
-- `PUBLISH` only reaches subscribers connected at that moment. A TV that is reconnecting its SSE drops the
-  command, and the caller waits out the timeout.
-- Fixed `BLPOP` timeout (10 s) is too short for `tv_wait_for`, `tv_type` and screenshots during playback, and
-  an offline TV costs the full timeout instead of a fast error.
-- One scoped ACL user per TV in a third-party store is more moving parts than one Durable Object per TV.
+- `PUBLISH` reaches only currently connected subscribers. TV reconnecting its SSE drops the command; caller waits out timeout.
+- Fixed `BLPOP` timeout (10 s) too short for `tv_wait_for`, `tv_type`, screenshots during playback; offline TV costs full timeout, not fast error.
+- One scoped ACL user per TV in third-party store = more moving parts than one Durable Object per TV.
 
-Also rejected: a `cloudflared` tunnel (needs a Mac or other box always on; can't run on the TV easily) and router
-port forwarding (exposes the TV's plain-HTTP server).
+Also rejected: `cloudflared` tunnel (needs always-on Mac/box; hard on TV), router port forwarding (exposes TV's plain-HTTP server).
 
 ## Flow 1: pair a TV with an account (RFC 8628 device grant)
 
-Pairing is **separate from** connecting Claude. A TV is paired once to an account; Claude's OAuth then signs in
-to that account and sees its TVs.
+Pairing **separate from** connecting Claude. TV paired once to account; Claude's OAuth signs in to that account, sees its TVs.
 
-1. The owner opens the server's own screen on the TV. A TV that was never paired starts pairing by itself; **New code**
-   does it by hand. The TV calls `POST /tv/init` → the Worker
-   stores a pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires in 10 min, single use) and returns
-   them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
-2. The TV shows the QR code and the typed code, and polls `POST /tv/token` (see [relay.md](../../protocol/relay.md))
-   (`authorization_pending` / `slow_down` / `expired_token` as in RFC 8628).
-3. On the phone, the QR opens `/pair`: sign in with a passkey (see Sign-in), type the last 4 letters from the
-   TV (a link alone must not link a stranger's TV), check the model and pairing age, name the TV ("Living Room"),
-   Link TV.
-4. The Worker creates `tv_id` + a 32-byte `device_secret` (stores only its hash), links the TV to the user, and
-   marks the pairing done. The next poll returns `tv_id` + `device_secret` once.
-5. The TV stores both in its private storage (`files/relay/`, like `auth_token`; key wrapped with the Android
-   Keystore), shows "Paired with <account label> as Living Room", and opens the WebSocket.
+1. Owner opens server's screen on TV. Never-paired TV starts pairing itself; **New code** does it by hand. TV calls `POST /tv/init` → Worker stores pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires 10 min, single use), returns them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
+2. TV shows QR + typed code, polls `POST /tv/token` (see [relay.md](../../protocol/relay.md)) (`authorization_pending` / `slow_down` / `expired_token` as RFC 8628).
+3. On phone, QR opens `/pair`: sign in with passkey (see Sign-in), type last 4 letters from TV (link alone must not link a stranger's TV), check model + pairing age, name TV ("Living Room"), Link TV.
+4. Worker creates `tv_id` + 32-byte `device_secret` (stores only hash), links TV to user, marks pairing done. Next poll returns `tv_id` + `device_secret` once.
+5. TV stores both in private storage (`files/relay/`, like `auth_token`; key wrapped with Android Keystore), shows "Paired with <account label> as Living Room", opens WebSocket.
 
-Reboot: the server starts, reads `files/relay/`, reconnects. No re-pairing.
-Unpair: on the TV (server screen) or on the relay's account page. Both delete the link and the secret hash; the
-Durable Object closes the socket.
+Reboot: server starts, reads `files/relay/`, reconnects. No re-pairing.
+Unpair: on TV (server screen) or relay account page. Both delete link + secret hash; Durable Object closes socket.
 
 ## Sign-in: passkeys
 
-Relay pages (account, `/pair`, `/authorize`) sign in with WebAuthn passkeys (Face ID / Touch ID), decided
-2026-12-07: no passwords to leak or phish, no third-party identity provider to register. The first account may
-register freely; later sign-ups need `ALLOW_SIGNUP=true`. Sessions: random id (hashed in D1), `__Host-` cookie,
-HttpOnly, Secure, SameSite=Lax; state-changing POSTs check `Origin`. Wire contract with the TV:
-[protocol/relay.md](../../protocol/relay.md).
+Relay pages (account, `/pair`, `/authorize`) sign in with WebAuthn passkeys (Face ID / Touch ID). Why: no passwords to leak/phish, no third-party identity provider to register. First account may register freely; later sign-ups need `ALLOW_SIGNUP=true`. Sessions: random id (hashed in D1), `__Host-` cookie, HttpOnly, Secure, SameSite=Lax; state-changing POSTs check `Origin`. TV wire contract: [protocol/relay.md](../../protocol/relay.md).
 
 ## Flow 2: connect Claude (OAuth 2.1)
 
-1. The user adds `https://<relay>/mcp` as a custom connector in Claude and taps Connect.
-2. Claude registers itself (DCR), opens `/authorize`; the user signs in with a passkey and
-   approves. No QR scanning in this flow.
-3. Claude gets an access token + refresh token bound to the user. Expiry: Claude refreshes at `/token`.
+1. User adds `https://<relay>/mcp` as custom connector in Claude, taps Connect.
+2. Claude registers itself (DCR), opens `/authorize`; user signs in with passkey, approves. No QR scan.
+3. Claude gets access + refresh token bound to user; refreshes at `/token`.
 
 ## Flow 3: a tool call
 
-1. Claude: `tools/call` `screenshot` `{ "tv": "living_room" }` with the bearer token.
-2. Worker: token → user → `tv_id` (the user's only TV if `tv` is absent; error listing names if ambiguous)
-   → `TvLink(tv_id)`.
-3. Durable Object: no socket → `tv-offline` error at once ("TV is off or asleep"). Else it sends
-   `{ "id": "req_777", "rpc": <JSON-RPC with "tv" removed> }` and awaits the reply with a per-tool timeout.
-4. TV: dispatches locally (local ADB screencap, ~1.0-1.4 s), replies `{ "id": "req_777", "rpc": <result> }`.
-5. Worker returns the TV's JSON-RPC result unchanged (image content included).
+1. Claude: `tools/call` `screenshot` `{ "tv": "living_room" }` with bearer token.
+2. Worker: token → user → `tv_id` (user's only TV if `tv` absent; error listing names if ambiguous) → `TvLink(tv_id)`.
+3. Durable Object: no socket → `tv-offline` error at once ("TV is off or asleep"). Else sends `{ "id": "req_777", "rpc": <JSON-RPC with "tv" removed> }`, awaits reply with per-tool timeout.
+4. TV dispatches locally (local ADB screencap, ~1.0-1.4 s), replies `{ "id": "req_777", "rpc": <result> }`.
+5. Worker returns TV's JSON-RPC result unchanged (image content included).
 
-Timeouts: `tv_wait_for` = its `timeout_s` + 5 s; everything else 30 s. Awaiting in a Durable Object costs wall
-time, not CPU time.
+Timeouts: `tv_wait_for` = its `timeout_s` + 5 s; all else 30 s. Awaiting in a Durable Object costs wall time, not CPU time.
 
 ## MCP surface at the relay
 
-- **Tools**: the TV contract's tools, unchanged (bundled from `protocol/bundle.py` at build time), each with an
-  optional `tv` string property added, plus a relay-only `list_tvs` (names, online/offline, contract version).
-  `tv` is a free string, not an enum: clients cache `tools/list`, so a newly paired TV would not appear.
-- **Instructions**: `protocol/guide.md` plus a short relay paragraph (`tv` argument, `list_tvs`, `tv-offline`).
-- **Versions**: the TV sends its contract version in its first WebSocket message. A different minor (0.x) than
-  the relay's bundle → calls to that TV fail with `contract-mismatch` until one side is updated.
+- **Tools**: TV contract's tools unchanged (bundled from `protocol/bundle.py` at build), each with optional `tv` string property added, plus relay-only `list_tvs` (names, online/offline, contract version). `tv` is free string, not enum: clients cache `tools/list`, so a newly paired TV would not appear.
+- **Instructions**: `protocol/guide.md` + short relay paragraph (`tv` argument, `list_tvs`, `tv-offline`).
+- **Versions**: TV sends contract version in first WebSocket message. Different minor (0.x) than relay's bundle → calls to that TV fail `contract-mismatch` until one side updated.
 
 ## Safety and privacy
 
-- The floor runs on the TV, so remote calls get the same refusals and `needs-confirmation` flow (A21); Claude
-  asks the user, then repeats the call with `confirmed: true`.
-- New exposure: control from outside the home, and screenshots/screen text pass through Cloudflare. The relay
-  never stores or logs tool results; logs keep only tool name, `tv_id`, duration, outcome.
-- No call reaches a TV before it is paired. Pairing starts on the TV, where remote control can also be turned off. The TV shows a small
-  indicator while a remote call runs (proposed).
-- Pairing codes: 10 min, single use, rate-limited per IP; the approving page shows the code and asks for the TV's
-  name before linking.
-- Device secret and OAuth tokens are revocable independently (unpair TV; disconnect Claude).
+- Floor runs on TV: remote calls get same refusals and `needs-confirmation` flow; Claude asks user, repeats call with `confirmed: true`.
+- New exposure: control from outside home; screenshots/screen text pass through Cloudflare. Relay never stores/logs tool results; logs: tool name, `tv_id`, duration, outcome.
+- No call reaches a TV before pairing. Pairing starts on TV, where remote control can also be turned off. TV shows small indicator while a remote call runs (proposed).
+- Pairing codes: 10 min, single use, rate-limited per IP; approving page shows code, asks TV name before linking.
+- Device secret and OAuth tokens revocable independently (unpair TV; disconnect Claude).
 
 ## Open questions
 
-- Free plan limits for Durable Objects (SQLite-backed) and WebSocket message
-  size for full-size screenshots.
-- Several users per TV (household) and per-user policy (kids/guests, A15): later, with the host.
-- Whether `apps/ios` (A1, A3) is still needed once Claude on the phone works through the relay.
+- Free-plan limits for Durable Objects (SQLite-backed) and WebSocket message size for full-size screenshots.
+- Several users per TV (household), per-user policy (kids/guests): later, with the host.
+- Whether `apps/ios` still needed once Claude on phone works through relay.

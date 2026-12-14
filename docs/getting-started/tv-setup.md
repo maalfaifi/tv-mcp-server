@@ -1,46 +1,45 @@
 # Set up the TV
 
-Install the server app on the TV and give it what it needs. Then connect a client:
-[chat apps through the relay](connect-chat-apps.md) or [Claude Code on the LAN](connect-claude-code-lan.md).
+Then connect: [chat apps](connect-chat-apps.md) (relay) or [Claude Code](connect-claude-code-lan.md) (LAN).
 
 ## 1. Install the app
 
-Sideload the APK, `app.androidtv.mcpserver` (label **AskRemote**). Without a computer: in the TV's
-**Downloader** app enter `<relay host>/apk` (for example ~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk`) and install
-([how the relay serves it](../guides/deploy-relay.md#tv-apk-at-apk)). Developers build and install it with adb:
-[build and install](../guides/build-and-install.md). Open it once: it starts the server, which keeps running in
-the background and starts again on boot.
+App: **AskRemote**, `app.androidtv.mcpserver`. No computer: TV's **Downloader** app → `<relay host>/apk`
+(~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk`) → install
+([how it's served](../guides/deploy-relay.md#tv-apk-at-apk)). Developers: [build and install](../guides/build-and-install.md).
+
+Open once: server starts, keeps running in background, starts on boot.
 
 ## 2. Turn on its accessibility service
 
-Settings → Device Preferences → Accessibility → **AskRemote** → on. The server reads the screen and acts on it
-through this service; without it, tree and action tools answer `permission-missing`.
+Settings → Device Preferences → Accessibility → **AskRemote** → on. Reads screen and acts through it; without it, tree
+and action tools answer `permission-missing`.
 
 ## 3. Optional: USB debugging
 
-Without it the server reads the screen, launches apps, opens links, focuses and clicks elements, types into most
-fields and controls volume and media keys. With it the server also takes screenshots, reads playback state, seeks,
-types through its own keyboard and presses every remote key. Per tool and Android version:
-[capabilities](../reference/capabilities.md).
+| | Can do |
+|---|---|
+| Without | read screen, launch apps, open links, focus/click, type in most fields, volume, media keys |
+| With, also | screenshots, playback state, seek, own keyboard, every remote key |
 
-Quickest: on the server's screen press **Allow full access**, then **Continue**. With its accessibility service on,
-the app turns on Developer options and USB debugging and accepts the prompt for its own key by itself
-([how it works](../reference/server-internals.md#allow-full-access)). TVs that open ADB only through Android 11+
-"Wireless debugging" (pairing) are not covered: the screen says so. By hand:
+Per tool and Android version: [capabilities](../reference/capabilities.md).
+
+Quickest: app → **Allow full access** → **Continue**. Needs accessibility on. Turns on Developer options + USB debugging,
+accepts prompt for its own key ([how](../reference/server-internals.md#allow-full-access)). Not covered: TVs with only
+Android 11+ "Wireless debugging" (pairing); screen says so. By hand:
 
 1. Settings → About → press **Build** 7 times.
-2. Settings → Device Preferences → Developer options → turn on **USB debugging** (Android debugging; network
-   debugging must stay on).
-3. Open the app. When "Allow USB debugging?" opens for the app's own key, tick **Always allow** and press
-   **Allow**. If nothing shows, wake the TV: the prompt can hide under the screensaver. If it was dismissed,
-   it shows again about a minute later.
+2. Settings → Device Preferences → Developer options → **USB debugging** on (Android debugging; network debugging must
+   stay on).
+3. Open app. At "Allow USB debugging?" for app's own key: tick **Always allow**, press **Allow**. Nothing shows? Wake TV:
+   prompt can hide under screensaver. Dismissed? Shows again about a minute later.
 
-To revoke: Developer options → **Revoke USB debugging authorizations**. That revokes every allowed key, a
-computer's adb key included, which then needs its own prompt accepted again.
+Revoke: Developer options → **Revoke USB debugging authorizations**. Revokes all keys, computers' adb keys too.
 
 ## The server's screen
 
-Remote control first: the pairing code and QR code, or once paired **Ready** with an example prompt. Below:
-**Turn on/off remote control**, **Allow full access** (while the local ADB link is not connected) and **More
-options**: server status, the LAN URL, the token with the exact `claude mcp add` line, **Stop server**, **New
-token** and **Unpair** (these two: press twice).
+Top: pairing code + QR, or **Ready** with example prompt once paired. Buttons:
+- **Turn on/off remote control**
+- **Allow full access** (while local ADB link not connected)
+- **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**, **Unpair**
+  (last two: press twice)
