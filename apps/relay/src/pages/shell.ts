@@ -3,7 +3,7 @@ import { escapeHtml } from "../util";
 import { SCRIPT_URL, STYLES_URL } from "./assets";
 import { BRAND } from "./brand";
 import { FAVICON, icon, MARK, type IconName } from "./icons";
-import { securityHeaders } from "./security";
+import { allowVisitCounting, securityHeaders } from "./security";
 
 const NAME = escapeHtml(BRAND.name);
 
@@ -14,6 +14,8 @@ interface PageInit {
   layout?: "focus" | "read" | "wide";
   /** Where the visitor is, for the top bar. The landing page is the account's signed-out state. */
   at?: "landing" | "pricing" | "account";
+  /** A public page, whose visits Cloudflare may count. Default: no. */
+  counted?: boolean;
 }
 
 function topBar(at: PageInit["at"]): string {
@@ -25,8 +27,9 @@ function topBar(at: PageInit["at"]): string {
 </header>`;
 }
 
-export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at }: PageInit = {}): Response {
+export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at, counted = false }: PageInit = {}): Response {
   const headers = securityHeaders(new Headers(extra));
+  if (counted) allowVisitCounting(headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   const html = `<!doctype html>
 <html lang="en">

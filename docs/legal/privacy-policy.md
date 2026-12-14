@@ -28,6 +28,7 @@ assistant to your TV.
 | OAuth records for connected AI apps (app name, host and redirect address, connection date, hashed tokens, your account id) | Let your AI app reach your TVs, list it on your account page | Until you disconnect the app, or 90 days after it last renewed its access. Access tokens last 1 hour |
 | AI app registrations (name, redirect address; not linked to your account) | Let an AI app identify itself | Up to 90 days after last use |
 | Service logs (Cloudflare Workers observability): request URL and metadata, IP address, tool name, TV id, duration, result code | Operate, debug, secure the service | {{LOG_RETENTION}} |
+| Visits to public pages (Cloudflare Web Analytics): page address, referring site, browser, country, loading times. No cookies. Not on account, pairing or AI app approval pages | See how many people visit and from where | {{ANALYTICS_RETENTION}} |
 
 We do NOT store the content that flows through the relay: screen text, screenshots, the text you ask the AI to
 type, links, or tool results. They pass through memory only, to deliver them between your AI app and your TV.
@@ -49,7 +50,7 @@ read on demand when your AI asks and is not stored by the app.
 Only to provide, secure and improve the service. No selling, no advertising, no training of AI models on your data.
 
 ## 6. Who we share with
-- Cloudflare (hosting, database, logs) as our processor.
+- Cloudflare (hosting, database, logs, visit counts) as our processor.
 - The AI provider you connect, by your choice.
 - PayPal, if you subscribe: it takes the payment under its own policy and receives your account id with the order.
 - Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys.

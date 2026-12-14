@@ -103,11 +103,12 @@ describe("account page", () => {
 describe("every page", () => {
   it("links versioned assets and has nothing inline that the CSP blocks", async () => {
     const { cookie } = await createUser();
-    for (const [path, headers] of [["/", {}], ["/", { Cookie: cookie }], ["/pricing", {}], ["/privacy", {}], ["/terms", {}], ["/pair", { Cookie: cookie }], ["/nope", {}]] as const) {
+    const counted = " https://static.cloudflareinsights.com";
+    for (const [path, headers, scripts] of [["/", {}, counted], ["/", { Cookie: cookie }, ""], ["/pricing", {}, counted], ["/privacy", {}, counted], ["/terms", {}, counted], ["/pair", {}, ""], ["/pair", { Cookie: cookie }, ""], ["/nope", {}, ""]] as const) {
       const res = await fetchRelay(path, { headers });
       const html = await res.text();
       expect(res.headers.get("Content-Security-Policy")).toBe(
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        `default-src 'none'; script-src 'self'${scripts}; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'`,
       );
       expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=|<script(?! src="\/app\.js\?v=[0-9a-f]+" defer>)/);
       const css = /<link rel="stylesheet" href="(\/app\.css\?v=[0-9a-f]+)">/.exec(html)![1]!;
