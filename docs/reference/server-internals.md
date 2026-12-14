@@ -27,7 +27,7 @@ itself is [protocol/README.md](../../protocol/README.md); code layout is in the
 | `tv_wait_for` | All conditions; `playing`/`paused` from fresh playback readings. `settled`: no accessibility events for 500 ms; when the tree is opaque or none, the local ADB link is up and no session with transport actions plays, also a still screen (below), else `timeout` |
 | Still screen | `core/ScreenStill` over `ScreenCapture.signature()` (raw screencap reduced to a 64x36 mean-luma grid, no encoding). Settled when two grabs match over 600 ms (2.5 s on a sparse screen: loading pages are a spinner or splash on blank), or a small region (<= 20% of the cells) loops for 3 s on a page with content (a live preview on the focused card). Used by `tv_wait_for settled` and, for up to 6 s after the tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). Tree screens (launcher, Settings) take no screenshot. Needs the link connected (`tv_info` connects it) |
 | mDNS | `android/Discovery`: NsdManager registers `_tvmcp._tcp` on 8765 with instance = device name and TXT `cv`, `name`, `model`, `id`, `path=/mcp`, `auth=bearer`; retries failed registrations with backoff and re-registers on a network change (`core/MdnsKeeper`) |
-| Not done | Events (contract 0.2) |
+| Not built | Events (protocol/README.md section 11) |
 
 ## Local ADB link
 
@@ -81,7 +81,7 @@ PIN/password field, on a window of another app, on Cancel (the screen's **Cancel
 always ends on the server's screen except when it leaves the prompt up.
 
 Not covered: TVs where USB debugging alone does not open TCP 5555 (network debugging off, or Android 11+
-"Wireless debugging" with pairing). After 12 s with nothing listening the setup says so. Not yet tried on the TV.
+"Wireless debugging" with pairing). After 12 s with nothing listening the setup says so.
 
 ## Server keyboard (IME)
 
@@ -119,7 +119,7 @@ sniffable on the LAN (protocol/README.md section 5 lists the hardening still to 
 
 `core/relay/`, a second way in beside the LAN (design: [remote relay](../architecture/remote-relay.md), wire
 contract: [protocol/relay.md](../../protocol/relay.md)). Every incoming JSON-RPC message goes through the same
-`McpServer` as `/mcp` (same tools, refs, safety floor and confirmations). Off by default.
+`McpServer` as `/mcp` (same tools, refs, safety floor and confirmations). No call comes in before the TV is paired.
 
 - **Relay URL**: built in with `TVMCP_RELAY_URL=https://… apps/androidtv-mcp-server/build.sh`, or set on the TV in
   `files/relay/url` (wins). Only `https://` (`http://` only to localhost). No URL: the section is hidden and no

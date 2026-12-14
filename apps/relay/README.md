@@ -91,7 +91,7 @@ node scripts/coupons.mjs grant <user id> lifetime --local
 `mint` prints the codes once; only hashes are stored. Apply a new migration to the remote D1 **before** deploying the
 code that needs it: [deploy order](../../docs/guides/deploy-relay.md#update).
 
-Paid Pro through PayPal is off until configured: [setup](../../docs/guides/deploy-relay.md#paid-pro-paypal). Tests never
+Paid Pro through PayPal is on sale only while its settings are present: [setup](../../docs/guides/deploy-relay.md#paid-pro-paypal). Tests never
 use `.dev.vars` PayPal settings (`vitest.config.ts` blanks them) and mock PayPal.
 
 ## Develop and test

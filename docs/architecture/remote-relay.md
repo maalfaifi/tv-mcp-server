@@ -2,7 +2,8 @@
 
 Design of the relay that lets chat apps (Claude, ChatGPT, Gemini; web and phone) drive the TV from anywhere.
 
-Status: **built and working 2026-12-07**: `apps/relay/` deployed, MiTV paired, Claude on the iPhone drives it. Decision A25 in [decisions](decisions.md). Setup: [connect chat apps](../getting-started/connect-chat-apps.md), [deploy the relay](../guides/deploy-relay.md).
+Decision A25 in [decisions](decisions.md). Setup: [connect chat apps](../getting-started/connect-chat-apps.md),
+[deploy the relay](../guides/deploy-relay.md).
 
 ## Goal
 
@@ -54,7 +55,8 @@ port forwarding (exposes the TV's plain-HTTP server).
 Pairing is **separate from** connecting Claude. A TV is paired once to an account; Claude's OAuth then signs in
 to that account and sees its TVs.
 
-1. The owner turns on "Remote control" on the server's own screen. The TV calls `POST /tv/init` → the Worker
+1. The owner opens the server's own screen on the TV. A TV that was never paired starts pairing by itself; **New code**
+   does it by hand. The TV calls `POST /tv/init` → the Worker
    stores a pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires in 10 min, single use) and returns
    them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
 2. The TV shows the QR code and the typed code, and polls `POST /tv/token` (see [relay.md](../../protocol/relay.md))
@@ -114,7 +116,7 @@ time, not CPU time.
   asks the user, then repeats the call with `confirmed: true`.
 - New exposure: control from outside the home, and screenshots/screen text pass through Cloudflare. The relay
   never stores or logs tool results; logs keep only tool name, `tv_id`, duration, outcome.
-- Remote control is off by default; turning it on and pairing happen only on the TV. The TV shows a small
+- No call reaches a TV before it is paired. Pairing starts on the TV, where remote control can also be turned off. The TV shows a small
   indicator while a remote call runs (proposed).
 - Pairing codes: 10 min, single use, rate-limited per IP; the approving page shows the code and asks for the TV's
   name before linking.
@@ -122,13 +124,7 @@ time, not CPU time.
 
 ## Open questions
 
-- Domain and Cloudflare account; free plan limits for Durable Objects (SQLite-backed) and WebSocket message
+- Free plan limits for Durable Objects (SQLite-backed) and WebSocket message
   size for full-size screenshots.
 - Several users per TV (household) and per-user policy (kids/guests, A15): later, with the host.
 - Whether `apps/ios` (A1, A3) is still needed once Claude on the phone works through the relay.
-
-## Work, in order
-
-1. `apps/relay/`: Worker + OAuth provider + D1 schema + pairing pages + TvLink DO; a fake TV client for tests.
-2. Server: relay client, pairing UI on the server screen, `files/relay/` storage, unpair. Tests on the Mac JVM.
-3. Live: pair the MiTV, connect Claude on the iPhone, run the live suite through the relay.

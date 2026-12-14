@@ -5,10 +5,10 @@ Set up, deploy and update the Cloudflare Worker relay in `apps/relay/`. Developm
 
 ## Current deployment
 
-~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`; `workers_dev` off). The old
-address, up since 2026-12-08, still works: same Worker, accounts and TVs, so paired TVs and connected apps keep using it.
-A passkey only works on the domain where it was created: accounts made on the old one sign in there. First deployed 2026-12-07 on workers.dev. D1 `tvmcp-relay` and KV `OAUTH_KV` ids are in
-`wrangler.jsonc`. D1/KV were cleared on the move: the first account created on the new address becomes the owner. `ALLOW_SIGNUP` is `"true"` (since 2026-12-08: friends register their own accounts).
+~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`;
+`workers_dev` off). The old address still works: same Worker, accounts and TVs, so paired TVs and connected apps keep
+using it. A passkey only works on the domain where it was created: accounts made on the old one sign in there. D1
+`tvmcp-relay` and KV `OAUTH_KV` ids are in `wrangler.jsonc`. `ALLOW_SIGNUP` is `"true"`: anyone can register.
 
 ## Update
 
@@ -18,8 +18,8 @@ npx wrangler d1 migrations apply tvmcp-relay --remote   # schema changes only, a
 npm run deploy
 ```
 
-Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. Remote D1 has
-`0002_plans.sql` since 2026-12-12. `0003_subscriptions.sql` is not applied yet: the next deploy needs it, PayPal or not.
+Migrations are additive, so the old code runs on the new schema; new code may not run on the old one. What is still to
+apply: `npx wrangler d1 migrations list tvmcp-relay --remote`.
 
 ## Paid Pro (PayPal)
 
@@ -84,7 +84,8 @@ answers 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vn
 5. Deploy: `npm run deploy`. Note the URL (`https://tvmcp-relay.<account>.workers.dev`) or add a custom domain in
    `wrangler.jsonc` (`routes` with `custom_domain: true`). The passkey rpID is the host, so pick the final host
    before creating the account.
-6. Secrets: none are required. For paid Pro: [PayPal](#paid-pro-paypal). Optional later: `CONSENT_SECRET` if remembered consent is added
+6. Secrets: none are required. For paid Pro: [PayPal](#paid-pro-paypal). For IR remotes: `npx wrangler secret put TUYA_KEY_SECRET`
+   (32+ random characters; changing it makes users enter their Tuya keys again). Optional later: `CONSENT_SECRET` if remembered consent is added
    (`npx wrangler secret put CONSENT_SECRET`).
 7. Open the relay URL and create the first account with a passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards
    (`wrangler.jsonc` `vars`; only the first account ever may register without it).

@@ -9,7 +9,7 @@ the TV: MCP Streamable HTTP at `http://<tv-ip>:8765/mcp`, implementing the contr
 [`protocol/README.md`](../../protocol/README.md), plus an optional outbound link to the
 [remote relay](../../docs/architecture/remote-relay.md). Java, no Gradle, no third-party libraries (decision A19).
 
-Status: milestone 1 complete (stages 1-4), all 16 tools. Not done: events (contract 0.2).
+All 16 tools of the contract. Not built: events ([protocol/README.md](../../protocol/README.md) section 11).
 
 - How each area works: [server internals](../../docs/reference/server-internals.md)
 - With and without USB debugging: [capabilities](../../docs/reference/capabilities.md),
@@ -48,8 +48,8 @@ apps/androidtv-mcp-server/test.sh      # also run by scripts/test.sh
 
 Compiles core and tests with `javac --release 8` and runs them on the Mac JVM. Then `ContractDump` writes the
 server's real responses, and `tests/test_server_contract.py` checks them with the validator from
-`protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result (95
-responses, including tv_type set_text/append/ime-Arabic/policy-blocked/submit confirmation, tv_media
+`protocol/tests/test_contract.py`: `tools/list` must equal `bundle.py` output exactly and every tool result
+(including tv_type set_text/append/ime-Arabic/policy-blocked/submit confirmation, tv_media
 session/key/seek, tv_volume, tv_wait_for playing, focus/select ok, focus-failed, needs-confirmation, target-stale,
 typing policy-blocked, launch, back, home, deep link, waits, keys, screenshots ok/black/blocked, local ADB
 waiting-for-user, key timeout and accessibility-off cases) must satisfy its canonical `outputSchema`.

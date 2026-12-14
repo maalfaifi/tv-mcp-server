@@ -9,7 +9,7 @@ cannot do answers `permission-missing` with `details.permission: "local_adb"` an
 before either path, so it is the same on both. `tv_info` capabilities and its "Keys now: ..." line say which path
 calls take now (while the link is still connecting: accessibility).
 
-Only Android 10 (the MiTV) has been run. The accessibility path is in the working tree, not yet tried on the TV.
+Only Android 10 (the MiTV) has been run. What was tried on it: [AGENTS.md](../../AGENTS.md#current-state).
 
 ## Tools
 

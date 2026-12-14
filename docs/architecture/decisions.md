@@ -1,22 +1,12 @@
 # Architecture decisions
 
-The decisions A1-A25 the owner agreed (2026-12-06 onward) after reviewing the
+The decisions the owner agreed (2026-12-06 onward) after reviewing the
 [draft](archive/architecture-draft.md). Where they differ from the draft, **this file wins**. The draft stays as background reasoning.
 
-## The shape of the product
+The product as built: [overview](overview.md). What is live or pending: [AGENTS.md](../../AGENTS.md#current-state).
 
-```
- Clients (chat)                 Agent host = the brain                  TV = executor only
- ───────────────                ─────────────────────                   ──────────────────
- CLI on the Mac        ──►      Python agent on the Mac          ──MCP──►  Android TV MCP server (Java,
- LAN web chat page     ──►      (later: Swift port in the                  sideloaded on the TV)
- (later: iOS app)               iOS app)                                   tv_* tools run here
-                                BYO OpenAI-compatible LLM
-                                Safety policy lives here
-```
-
-Same split as dsh / dsh-browser: the harness runs the loop and the LLM; the browser extension never runs the
-loop, it only executes tools. Users bring their own OpenAI-compatible model; tv-mcp-server hosts no model.
+Add a decision only when it is hard to reverse, would surprise a later reader, and was a real trade-off between
+alternatives. Say why, in a few sentences. Numbers are never reused: other docs cite them.
 
 ## Milestone 1 (revised 2026-12-06): Android TV MCP server + Claude Code as the agent
 
@@ -26,12 +16,8 @@ to the server over MCP. **Exit test:** from Claude Code on the Mac, "open YouTub
 the server alone.
 
 Order of work: protocol, then the server, then **connect Claude Code and run the live task suite** (this replaces
-"build apps/host" as the step after the server). The phone (Claude on the iPhone through a relay, A25) is a later, separate step.
+"build apps/host" as the step after the server). The phone (Claude on the iPhone through a relay, A25) was a later, separate step.
 Decisions A20-A23 below record the changes; A10 and A17 are superseded.
-
-**Status (2026-12-07):** the server is complete (all 16 tools, [server README](../../apps/androidtv-mcp-server/README.md)). The exit test passed
-on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live suite run 1 passed 8 of 10
-([live suite results](../reports/live-suite-results.md)). `apps/host` stays postponed.
 
 ## Decisions
 
@@ -61,10 +47,10 @@ on 2026-12-06 with Claude Code headless (`claude -p`, live task T1), and live su
 | A22 | **Pairing token, simple to set.** The server shows a token; the user registers it once: `claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"`. | The token lives in an env var or Claude's config, never in the repo. |
  | A23 | **Tool descriptions are the system prompt.** Without a prompt of our own, everything the model knows comes from tool descriptions, results and the MCP `instructions` string. A `tv_guide` tool and the `initialize` instructions serve the same text (`protocol/guide.md`): refs, Google TV quirks (row first; fixed-focus carousels), screenshot-only apps, Netflix is blind, read the change summary after every action, and the confirmation flow. | Screenshots: MCP image content, small JPEGs. |
 | A24 | **Names (2026-12-07).** Contract 0.3.0 gives tools bare wire names because MCP clients add the registered server name (`tv`): the model sees `tv_snapshot`, not `tv_tv_snapshot`. The guide, the tool descriptions and the docs keep the `tv_` spelling; the server never adds a client's prefix itself. The server on the TV is no longer called by its old name. The application id is `app.androidtv.mcpserver`. The old product name is dropped from the repo (repository `tv-mcp-server`), and the Python prototype is removed. The monorepo layout stays: `apps/androidtv-mcp-server` and `protocol/`. | The 0.3.0 build is installed on the TV (2026-12-07, with the owner's OK); the previous app was uninstalled. |
-| A25 | **Remote relay (proposed 2026-12-07; built and deployed 2026-12-07).** Claude on the phone reaches the TV from anywhere through a Cloudflare Worker (OAuth 2.1 for Claude connectors) and one Durable Object per TV holding a WebSocket the TV opens outward. TVs pair to an account with an RFC 8628 device grant (QR + code on the TV), separate from Claude's sign-in. The relay forwards the TV contract unchanged plus a `tv` argument and `list_tvs`. LAN mode (A22) stays. Design: [remote-relay.md](remote-relay.md). | Replaces "claude.ai through a tunnel" (Milestone 1). Upstash Pub/Sub rejected (lost commands while reconnecting). |
-| A26 | **IR remotes through the relay (2026-12-12, proposed).** A user who links a Tuya (Smart Life) cloud project gets relay tools that press keys of their IR hub's remotes: the TV's power when it is off, a satellite receiver, the air conditioner. The relay calls Tuya's cloud itself (signed requests, `src/tuya.ts`); the TV app is not involved and the TV contract is unchanged. The Access Secret is stored sealed with AES-GCM under the Worker secret `TUYA_KEY_SECRET`; without it the feature is off. Tools are listed only to linked accounts. Learned keys are sent as learned codes, library keys by key id, air conditioners by whole state. | LAN mode does not get these tools. Tuya's free cloud trial must be renewed by the user. |
+| A25 | **Remote relay (2026-12-07).** Claude on the phone reaches the TV from anywhere through a Cloudflare Worker (OAuth 2.1 for Claude connectors) and one Durable Object per TV holding a WebSocket the TV opens outward. TVs pair to an account with an RFC 8628 device grant (QR + code on the TV), separate from Claude's sign-in. The relay forwards the TV contract unchanged plus a `tv` argument and `list_tvs`. LAN mode (A22) stays. Design: [remote-relay.md](remote-relay.md). | Replaces "claude.ai through a tunnel" (Milestone 1). Upstash Pub/Sub rejected (lost commands while reconnecting). |
+| A26 | **IR remotes through the relay (2026-12-12).** A user who links a Tuya (Smart Life) cloud project gets relay tools that press keys of their IR hub's remotes: the TV's power when it is off, a satellite receiver, the air conditioner. The relay calls Tuya's cloud itself (signed requests, `src/tuya.ts`); the TV app is not involved and the TV contract is unchanged. The Access Secret is stored sealed with AES-GCM under the Worker secret `TUYA_KEY_SECRET`; without it the feature is off. Tools are listed only to linked accounts. Learned keys are sent as learned codes, library keys by key id, air conditioners by whole state. | LAN mode does not get these tools. Tuya's free cloud trial must be renewed by the user. |
 
-## Tool contract v0 (to be specified as JSON Schema)
+## Tool contract v0 (first sketch)
 
 Modeled on Open-AutoGLM's action set (`Launch, Tap, Type, Swipe, Back, Home, Long Press, Wait, Take_over`),
 adapted to a D-pad TV. Element refs replace tap coordinates.
@@ -83,7 +69,7 @@ adapted to a D-pad TV. Element refs replace tap coordinates.
 | `tv_wait_for(condition, timeout_s)` | `settled`, `playing`, `app:<pkg>`, `text:<s>` |
 | `tv_screenshot(max_side?)` | Image, or `capture-blocked` / `black` |
 
-The final contract is [`protocol/`](../../protocol/README.md) (contract 0.1.0); it differs in details, e.g.
+The final contract is [`protocol/`](../../protocol/README.md); it differs in details, e.g.
 `tv_wait_for` takes `condition` + `value` (plus `text_gone`, `paused`, `ime_shown`, `ime_hidden`), and `tv_type`
 tries accessibility set-text before the IME.
 
@@ -93,8 +79,8 @@ server; in milestone 1, Claude Code provides them.
 
 ## Still open
 
-- How events (app changed, physical remote key) are pushed: planned as contract 0.2 (protocol/README.md
-  section 11), not built.
+- How events (app changed, physical remote key) are pushed: planned in protocol/README.md section 11, not
+  built.
 - Remaining draft questions not covered: languages and dialects, voice, TV overlay, unattended tasks, log
   retention.
 

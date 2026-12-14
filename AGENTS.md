@@ -33,8 +33,7 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   docs/reports/app-perception-audit.md.
 
 ## Build, test, install
-- Tests: `scripts/test.sh` from the repo root (21 protocol contract tests + 4 design tests + 421 Java tests + 6 contract checks +
-  relay tests, all passing). Server alone: `apps/androidtv-mcp-server/test.sh`.
+- Tests: `scripts/test.sh` from the repo root (protocol, design, Java, contract, relay). Server alone: `apps/androidtv-mcp-server/test.sh`.
 - Live suite (uses the TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md; results in
   docs/reports/live-suite-results.md.
 - Build: `apps/androidtv-mcp-server/build.sh` (relay: ~~`TVMCP_RELAY_URL=https://remote-tv.wild-fire-burn.link`~~ `TVMCP_RELAY_URL=https://askremote.app`)
@@ -48,45 +47,38 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
 - Debug (node dumps, `DumpReceiver` knobs, logcat): docs/guides/debugging.md.
 
 ## Current state
-- TV: Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb key
-  works again since 2026-12-13. "No route to host" = TV asleep: wake it, retry.
-- Wiped 2026-12-08 for a fresh-user test: app uninstalled, USB debugging authorizations revoked (incl. this Mac),
-  USB debugging and Developer options off. Fresh path: Downloader → ~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk` → install →
-  pair → "Allow full access" → link Gemini.
-- The install changed the token: opencode's MCP config (`~/.config/opencode/opencode.json`, outside the repo) has
-  the new one; Claude Code's own `tv` registration still has the old one (re-register before the live suite).
-  Running MCP clients keep their old connection: restart them.
-- Smoke test on this build 2026-12-07 over MCP: initialize, tools/list, guide, info (all capabilities on),
-  snapshot, key (single and `keys`), focus, select, back, home, launch, list_apps, screenshot, type, volume, media
-  key, wait_for, open_link (YouTube). Not re-run on it yet: live suite, `tv_media` seek/skip. Other TV measurements
-  come from build 0.2.0.
-- Not yet on the TV: the two-path (no-ADB) work and "Allow full access" in the working tree.
-- Earlier, with the removed Python prototype: perception on the launcher, the D-pad navigator (row-first moves,
-  fixed-focus carousels, focusable-first relocate, loop guard) and "Open YouTube" end to end verified.
-- Paid Pro (PayPal subscriptions) on sale since 2026-12-12: $29/year, $3.99/month. Cancel verified in the sandbox;
-  live monthly purchase and its webhook verified. One buyer's live yearly try was refused by PayPal at approval, cause
-  open; no live yearly purchase yet (docs/guides/deploy-relay.md#paid-pro-paypal).
-- Relay live at ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (old one still works), deployed 2026-12-13: Free 100 calls/day, Pro unlimited by
-  coupon (docs/architecture/subscriptions-proposal.md), review findings H1-H4 and M1-M2 fixed,
-  M3-M4 open (docs/reports/relay-security-review.md). Real users on it, sign-up open: migrate before deploy, don't clear D1/KV.
-  Product name "AskRemote" (was "TV MCP"; `src/pages/brand.ts`; TV screen in `MainActivity`). An existing Claude connection worked after
-  the deploy; new connects and passkey sign-in not re-tested. Before the move, working end to end: Claude iPhone custom connector (Sign in now +
-  Claude's published identity/CIMD; YouTube deep link, wait_for, screenshot, key) 2026-12-07; Gemini web custom MCP
-  (devmode, DCR) and ChatGPT web custom MCP (OAuth via CIMD) 2026-12-08.
+TV
+- Xiaomi MiTV `MiTV-MOOQ0`, Android 10 / API 29, at **192.168.8.102:5555**; this Mac's adb key works. "No route to
+  host" = TV asleep: wake it, retry. If `nc -z 192.168.8.102 5555` works while `adb connect` says that, the Mac's adb
+  server is blocked, not the TV: `ANDROID_ADB_SERVER_PORT=5038 adb connect ...` starts another.
+- Installed 2026-12-13: the AskRemote build (frosted glass, relay URL, two input paths, "Allow full access"); `/apk`
+  serves the AskRemote build too.
+- Fresh-user path: Downloader → ~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk` → install → pair →
+  "Allow full access" → link an AI app.
+- A fresh install changed the token: opencode's config (`~/.config/opencode/opencode.json`, outside the repo)
+  has the new one; Claude Code's `tv` registration still has the old one. Running MCP clients keep their old
+  connection: restart them.
 
-- AskRemote name and relay URL: in the APK at `/apk` and on the TV since 2026-12-13. Passkeys stay on the
-  domain they were made on (docs/guides/deploy-relay.md).
-- Frosted glass brand since 2026-12-13: relay site, TV app (installed), banner. Pending: a look at the TV app's own
-  screen by eye (FLAG_SECURE: no screenshots).
-- macOS: if `adb connect` says "No route to host" while `nc -z 192.168.8.102 5555` works, the running adb server is
-  blocked, not the TV: `ANDROID_ADB_SERVER_PORT=5038 adb connect ...` starts another.
+Relay
+- Live at ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (old one still works), deployed
+  2026-12-13. Real users, sign-up open: migrate before deploy, never clear D1/KV. Migrations 0001-0004 applied.
+- Free 100 calls/day. Pro unlimited, on sale since 2026-12-12 ($29/year, $3.99/month, PayPal) or by coupon
+  (docs/architecture/subscriptions-proposal.md).
+- IR remotes (A26) deployed, `TUYA_KEY_SECRET` set.
+- Worked end to end before the move to askremote.app: Claude (iPhone), Gemini web, ChatGPT web.
+- Security review (docs/reports/relay-security-review.md): H1-H4, M1-M2 fixed; M3-M4 open.
+- Product name "AskRemote" (was "TV MCP"): `src/pages/brand.ts`; TV screen in `MainActivity`.
+
+Not verified yet
+- On the TV: the no-ADB path, "Allow full access", `tv_media` seek/skip, the live suite since contract 0.3.0, the new
+  look of the app's own screen (by eye: FLAG_SECURE blocks screenshots).
+- On askremote.app: new AI app connections and passkey sign-in. An existing Claude connection worked.
+- PayPal: no live yearly purchase yet; one buyer's try was refused by PayPal at approval, cause open. Live monthly
+  purchase and its webhook work; cancel verified in the sandbox only.
 
 ## Next steps
-1. Done: contract 0.3.0 (A9, A24); server stages 1-4 (A5-A7, A19); Claude Code connected (A22); milestone 1 exit
-   test ("open YouTube and search for lofi", server alone, `claude -p`) passed 2026-12-06; live suite run 3
-   (2026-12-07, build 0.2.0) 8/10; external review fixes merged; relay (A25) built and working.
-2. Next: re-register Claude Code with the new token, re-run the live suite; try the no-ADB path on the TV.
-3. Proposed: a call log/history of tool calls; the LEFT/RIGHT Settings slider gap. `apps/host` stays postponed (A20).
+1. Re-register Claude Code with the new token, re-run the live suite; try the no-ADB path on the TV.
+2. Proposed: a call log/history of tool calls; the LEFT/RIGHT Settings slider gap. `apps/host` stays postponed (A20).
 
 ## Cautions
 - Never buy, rent, subscribe or sign out on the TV without the user's explicit OK (the server's `core/SafetyFloor` enforces a confirmation).
@@ -100,3 +92,5 @@ ChatGPT, Gemini through the relay). No agent host of our own (Python prototype r
   - SDK pieces in `~/Android/sdk-min`: `android-14` = build-tools 34, `android-10` = platform 29 `android.jar`.
 - Never reinstall toolchains that already exist.
 - Docs: each fact in one place (docs/README.md index); link, don't copy.
+- Status (live, installed, untested, pending) goes only in "Current state" of this file, never in other docs;
+  update it in the same change. Replace old status, don't append: git keeps history.

@@ -44,11 +44,11 @@ Details per area: [server internals](../reference/server-internals.md). Wire con
 
 ## Components
 
-| Component | Where | State |
+| Component | Where | Notes |
 |---|---|---|
-| Tool contract | [`protocol/`](../../protocol/README.md) | contract 0.3.1 |
-| Android TV MCP server | [`apps/androidtv-mcp-server/`](../../apps/androidtv-mcp-server/README.md) | all 16 tools, installed on the MiTV |
-| Remote relay | [`apps/relay/`](../../apps/relay/README.md) | deployed 2026-12-07 |
+| Tool contract | [`protocol/`](../../protocol/README.md) | version in [`VERSION`](../../protocol/VERSION) |
+| Android TV MCP server | [`apps/androidtv-mcp-server/`](../../apps/androidtv-mcp-server/README.md) | all 16 tools |
+| Remote relay | [`apps/relay/`](../../apps/relay/README.md) | Cloudflare Worker |
 | Agent host (Python, CLI, LAN web chat, bring-your-own OpenAI-compatible LLM) | `apps/host/` | postponed (A20) |
 | iOS app (host via a Swift port) | `apps/ios/` | later |
 

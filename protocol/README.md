@@ -418,7 +418,7 @@ volume keys are never flagged.)
 
 A bare confirm button (Continue, OK, Accept, متابعة...) outside Settings is flagged only when the page text shows
 a price, purchase, plan or trial, or a sign-in. The server's keyword lists are wider than this table (e.g.
-install, plans, log off); `apps/androidtv-mcp-server/README.md` lists them.
+install, plans, log off): [server internals](../docs/reference/server-internals.md#areas).
 
 
 Context = the target's label and detail, its row title, the focused field's hint (for `submit`), any

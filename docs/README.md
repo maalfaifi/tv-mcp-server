@@ -1,6 +1,7 @@
 # Documentation
 
-Index of the project's docs, grouped by what you want to do.
+Index of the project's docs, grouped by what you want to do. What is live, installed or untested is only in
+[AGENTS.md](../AGENTS.md#current-state); the other docs describe how things work. Reports are dated and stay as written.
 
 ## Getting started
 
@@ -28,7 +29,7 @@ Index of the project's docs, grouped by what you want to do.
 ## Architecture (explanation)
 
 - [Overview](architecture/overview.md)
-- [Decisions](architecture/decisions.md): A1-A25, the agreed architecture
+- [Decisions](architecture/decisions.md): the agreed architecture, A1 onward
 - [Input paths](architecture/input-paths.md): ADB vs accessibility, and the rejected TV remote route
 - [Remote relay](architecture/remote-relay.md): relay design
 - [Plans: Free / Pro](architecture/subscriptions-proposal.md): daily limit, coupons, PayPal payments, rollout

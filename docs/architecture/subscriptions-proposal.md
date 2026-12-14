@@ -1,6 +1,7 @@
 # Plans (Free / Pro)
 
-Status: live since 2026-12-12, Pro by code. Paid Pro: [payments](#payments). The accounts that existed then have lifetime Pro.
+Pro comes from a coupon, an owner grant or a [PayPal subscription](#payments). Accounts from before the plans have
+lifetime Pro.
 Scope: `apps/relay` only. The TV server and the `tv_*` contract do not change.
 
 ## Plans
@@ -105,17 +106,9 @@ account deletion after a redemption.
   in 5 h. Do not retry before then. Tell the user they can get Pro, which has no daily limit, at
   `<site>/#plan`."
 
-## Rollout
-
-1. Done 2026-12-12: code, migration and tests locally (`wrangler d1 migrations apply --local`, vitest, `scripts/test.sh`).
-2. Done 2026-12-12: remote migration, `grant` for existing accounts, deploy.
-
-Order matters: the migration goes first, since the new code reads `pro_until`.
-
 ## Payments
 
-Status: built 2026-12-12 with PayPal mocked; not yet tried against PayPal, not deployed. Not on sale until configured:
-[setup](../guides/deploy-relay.md#paid-pro-paypal). Prices: `PRICES` in `apps/relay/src/pages/brand.ts`.
+On sale only while configured: [setup](../guides/deploy-relay.md#paid-pro-paypal). Prices: `PRICES` in `apps/relay/src/pages/brand.ts`.
 
 - **PayPal is the source of truth.** `syncSubscription(id)` (`src/subscriptions.ts`) reads the subscription from PayPal,
   checks that the plan is ours and `custom_id` is a user, and stores the result. The webhook, the return page, cancelling
