@@ -29,15 +29,25 @@ svg { display: block; }
 .muted { color: var(--muted); font-size: .9375rem; }
 .lead { color: var(--muted); font-size: 1.125rem; }
 
-/* Backdrop: a fixed layer, since iOS repaints background-attachment: fixed on every scroll. 100vh there is the height
-   without toolbars, so the glows stay put when those slide away. */
-body::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: 100vh; background: radial-gradient(90vmax 70vmax at 0% 0%, var(--glow-1), transparent 70%), radial-gradient(80vmax 80vmax at 100% 35%, var(--glow-2), transparent 70%), radial-gradient(80vmax 60vmax at 20% 105%, var(--glow-3), transparent 70%); }
+/* Backdrop: light placed behind the glass, not a wall of colour. Scrolls with the page. Other pages: one glow at the top,
+   behind their first panes. Home: the hero's TV lights the room, and each section below gets its own small light behind
+   its cards; the gaps between stay plain \`bg\`. */
+body { position: relative; }
+html { overflow-x: clip; }
+body::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 100vh; pointer-events: none; background: radial-gradient(70vmax 50vmax at 15% 0%, var(--glow-1), transparent 70%), radial-gradient(60vmax 50vmax at 100% 10%, var(--glow-2), transparent 70%); }
+body:has(.hero)::before { display: none; }
+.hero, .block { position: relative; }
+.hero::before, .block::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.hero::before { inset: -30% -15% -25% -10%; background: radial-gradient(30% 40% at 50% 76%, var(--glow-1), transparent), radial-gradient(44% 48% at 50% 76%, var(--glow-1), transparent), radial-gradient(30% 30% at 92% 32%, var(--glow-2), transparent), radial-gradient(30% 34% at 12% 20%, var(--glow-3), transparent); }
+.block::before { inset: 15% 5% -5%; background: radial-gradient(closest-side, var(--glow-2), transparent); }
+.block:nth-of-type(3n+3)::before { background: radial-gradient(closest-side, var(--glow-1), transparent); }
+.block:nth-of-type(3n+4)::before { background: radial-gradient(closest-side, var(--glow-3), transparent); }
 
 /* Glass. The hairline is a masked layer: a gradient border cannot follow round corners. The real border is for forced colours. */
 :where(${GLASS}) { position: relative; border: 1px solid transparent; border-radius: var(--r-card); background: linear-gradient(var(--glass-sheen), transparent 6rem) border-box var(--glass); box-shadow: 0 8px 32px var(--glass-shadow); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4); backdrop-filter: blur(var(--blur)) saturate(1.4); }
 :where(${GLASS})::after { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; background: linear-gradient(var(--glass-edge), var(--glass-edge-low)); -webkit-mask: linear-gradient(var(--text) 0 0) content-box, linear-gradient(var(--text) 0 0); -webkit-mask-composite: xor; mask: linear-gradient(var(--text) 0 0) content-box exclude, linear-gradient(var(--text) 0 0); pointer-events: none; }
 @media (forced-colors: active) {
-  body::before, :where(${GLASS})::after { display: none; }
+  body::before, .hero::before, .block::before, :where(${GLASS})::after { display: none; }
   :where(${GLASS}) { background-image: none; }
 }
 
@@ -220,6 +230,7 @@ progress::-moz-progress-bar { border-radius: 4px; background: var(--primary); }
   .bar { width: calc(100% - 64px); max-width: 72rem; }
   main { padding-top: 40px; padding-bottom: 96px; }
   .hero { grid-template-columns: 1.1fr 1fr; gap: 64px; }
+  .hero::before { inset: -30% -15% -25% -10%; background: radial-gradient(30% 40% at 74% 50%, var(--glow-1), transparent), radial-gradient(44% 48% at 74% 50%, var(--glow-1), transparent), radial-gradient(30% 30% at 92% 32%, var(--glow-2), transparent), radial-gradient(30% 34% at 12% 20%, var(--glow-3), transparent); }
   .block { margin-top: 96px; }
   .setup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account { grid-template-columns: 14rem minmax(0, 48rem); gap: 64px; }
