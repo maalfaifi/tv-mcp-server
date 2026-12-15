@@ -3,7 +3,7 @@
 # Usage: scripts/live-suite.sh [T1 T2 ...]   (default: all). Needs the `tv` MCP server registered.
 set -u
 cd "$(dirname "$0")/.."
-TV=${TVMCP_ADB_SERIAL:-192.168.8.102:5555}
+TV=${TVMCP_ADB_SERIAL:?set TVMCP_ADB_SERIAL to <tv-ip>:5555}
 OUT=build/live-suite/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$OUT"
 

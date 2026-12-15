@@ -3,7 +3,7 @@
 Logs, node dumps, debug knobs. Install [debug build](build-and-install.md#release-and-debug-builds) first: reading
 dumps (`run-as`) and `relay_*` knobs need it; logs and other knobs also work on release. Dumps and knobs go through
 `DumpReceiver`, guarded by `android.permission.DUMP` (adb shell holds it; ordinary apps can't get it). Commands assume
-`adb -s 192.168.8.102:5555`.
+`adb -s $TV` (`TV=<tv-ip>:5555`).
 
 ## Logs
 

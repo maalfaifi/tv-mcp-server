@@ -35,7 +35,7 @@ records.
 - [Plans: Free / Pro](architecture/subscriptions-proposal.md): limit, coupons, PayPal
 - [Archived draft](architecture/archive/architecture-draft.md): superseded
 
-## Reports
+## Reports (local only, gitignored)
 
 - [App perception audit](reports/app-perception-audit.md): what real TV apps expose (2026-12-06)
 - [Live suite results](reports/live-suite-results.md)

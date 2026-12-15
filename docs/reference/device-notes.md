@@ -5,7 +5,7 @@ Per-app perception: [app perception audit](../reports/app-perception-audit.md).
 
 ## The TV
 
-- Xiaomi MiTV, `Build.MODEL` `MiTV-MOOQ0`, Android 10 / API 29, 1920x1080, `192.168.8.102:5555` on LAN.
+- Xiaomi MiTV, `Build.MODEL` `MiTV-MOOQ0`, Android 10 / API 29, 1920x1080.
 - Launcher: classic "Android TV Home" UI, `com.google.android.tvlauncher` (tabs Home/Shop/Apps, rows "Favorite Apps",
   ...).
 - Screensaver: full-screen system window `com.mitv.dream`; HOME wakes it. System dialogs ("Allow USB debugging?") open
@@ -35,7 +35,7 @@ enabled_input_methods = com.google.android.inputmethod.latin/com.android.inputme
 ```
 
 Xiaomi packages disabled 2026-12-12 with `pm disable-user --user 0` (PatchWall, analytics). HOME and Inputs panel
-belong to `tvlauncher`, still work. Undo: `adb -s 192.168.8.102:5555 shell pm enable <package>`.
+belong to `tvlauncher`, still work. Undo: `adb -s $TV shell pm enable <package>`.
 
 ```
 com.mitv.tvhome.atv
