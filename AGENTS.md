@@ -20,7 +20,7 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
   - "Allow full access" (`core/FullAccessSetup`): own screen only, never MCP/relay. Turns on Dev options + USB
     debugging, accepts prompt only if fingerprint = server key.
 - `apps/relay/`: Cloudflare Worker, TypeScript. `npm test`, `npm run deploy` there.
-- TV timings, quirks: docs/reference/device-notes.md. Per-app perception: docs/reports/app-perception-audit.md.
+- TV timings, quirks: docs/reference/device-notes.md.
 
 ## Build, test, install
 - Tests: `scripts/test.sh` from repo root (protocol, design, Java, contract, relay).

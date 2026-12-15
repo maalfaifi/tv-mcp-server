@@ -1,7 +1,6 @@
 # Device notes: Xiaomi MiTV
 
 Facts, measurements, quirks of the one TV the server has run on. Use to judge timings and restore TV by hand.
-Per-app perception: [app perception audit](../reports/app-perception-audit.md).
 
 ## The TV
 

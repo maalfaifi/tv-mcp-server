@@ -1,7 +1,6 @@
 # Run the live task suite
 
-Ten real, harmless tasks on the TV by Claude Code, server's MCP tools only. Past runs:
-[results](../reports/live-suite-results.md).
+Ten real, harmless tasks on the TV by Claude Code, server's MCP tools only.
 
 ## Run it
 
@@ -39,4 +38,4 @@ Ids = script arguments only; elsewhere use task names.
 
 ## Record a run
 
-Add to [results](../reports/live-suite-results.md): date, build, pass/fail, turns, wall time, notes.
+Note per run: date, build, pass/fail, turns, wall time, notes.

@@ -21,9 +21,10 @@ marketing/
 # Agent skills (paused, local only)
 /skills/
 
-# Security researcher material (logs, masked screenshots, PoC tests): local only, never committed.
+# Local only
 evidence/
 # Owner-only local state for agents
 CLAUDE.local.md
-# Reports: local only (security findings, test logs)
+# Local only: reports, legal drafts
 docs/reports/
+docs/legal/

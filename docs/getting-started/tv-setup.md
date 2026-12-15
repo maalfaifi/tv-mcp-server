@@ -5,7 +5,7 @@ Then connect: [chat apps](connect-chat-apps.md) (relay) or [Claude Code](connect
 ## 1. Install the app
 
 App: **AskRemote**, `app.androidtv.mcpserver`. No computer: TV's **Downloader** app → `<relay host>/apk`
-(~~`remote-tv.wild-fire-burn.link/apk`~~ `askremote.app/apk`) → install
+(`askremote.app/apk`) → install
 ([how it's served](../guides/deploy-relay.md#tv-apk-at-apk)). Developers: [build and install](../guides/build-and-install.md).
 
 Open once: server starts, keeps running in background, starts on boot.

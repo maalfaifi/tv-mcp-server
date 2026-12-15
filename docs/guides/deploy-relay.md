@@ -4,7 +4,7 @@ Set up, deploy, update Cloudflare Worker relay in `apps/relay/`. Dev/tests: [rel
 
 ## Current deployment
 
-~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`; `workers_dev` off). Old address still works: same Worker, accounts, TVs; paired TVs and connected apps keep using it. Passkey works only on domain where created: accounts made on old one sign in there. D1 `tvmcp-relay` and KV `OAUTH_KV` ids in `wrangler.jsonc`. `ALLOW_SIGNUP` is `"true"`: anyone can register.
+`https://askremote.app` (custom domains, `routes` in `wrangler.jsonc`; `workers_dev` off). Old address still works: same Worker, accounts, TVs; paired TVs and connected apps keep using it. Passkey works only on domain where created: accounts made on old one sign in there. D1 `tvmcp-relay` and KV `OAUTH_KV` ids in `wrangler.jsonc`. `ALLOW_SIGNUP` is `"true"`: anyone can register.
 
 ## Update
 
@@ -38,7 +38,7 @@ PayPal can't send webhooks to localhost: return page stores subscription instead
 1. Check `SALES` in `src/pages/brand.ts` (support address, refund rule). Live sales stay closed without both.
 2. Migration: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
 3. With live app's `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` in environment (not on command line): `node scripts/paypal-setup.mjs --live --webhook https://askremote.app`.
-   Live webhook was made for ~~`https://remote-tv.wild-fire-burn.link`~~ and keeps working there. Plans found by name, brand included: rerun after rename to AskRemote makes new plans and, for new address, new webhook: set all printed ids.
+   Live webhook was made for the old address and keeps working there. Plans found by name, brand included: rerun after rename to AskRemote makes new plans and, for new address, new webhook: set all printed ids.
 4. Secrets: `npx wrangler secret put` for `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, printed `PAYPAL_WEBHOOK_ID`. Each takes effect at once; nothing on sale yet.
 5. Put printed `PAYPAL_ENV`, `PAYPAL_PLAN_MONTHLY`, `PAYPAL_PLAN_YEARLY` in `wrangler.jsonc` `vars`.
 6. `npm run deploy`. Subscribe once with real account, then cancel and refund.
