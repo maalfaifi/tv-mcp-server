@@ -78,4 +78,4 @@ On sale only while configured: [setup](../guides/deploy-relay.md#paid-pro-paypal
 
 ## Known gap
 
-Free is per account, accounts free: sign up twice = 200 calls. Accepted for launch; sign-up limited per IP (see sign-up abuse in [security review](../reports/relay-security-review.md)).
+Free is per account, accounts free: sign up twice = 200 calls. Accepted for launch; sign-up limited per IP.

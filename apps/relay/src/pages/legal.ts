@@ -1,4 +1,4 @@
-// /privacy and /terms: short and factual, the published text. Longer drafts for a lawyer: docs/legal/.
+// /privacy and /terms: short and factual, the published text.
 // Keep the tables true: change them with every change to what the relay stores.
 import { escapeHtml } from "../util";
 import { BRAND, SALES } from "./brand";

@@ -14,7 +14,7 @@ apps/androidtv-mcp-server/build.sh                                         # LAN
 TVMCP_RELAY_URL=https://askremote.app apps/androidtv-mcp-server/build.sh   # with the relay
 ```
 
-Relay URL: ~~`https://remote-tv.wild-fire-burn.link`~~ `https://askremote.app`.
+Relay URL: `https://askremote.app`.
 
 ### Release and debug builds
 

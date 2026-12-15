@@ -46,7 +46,7 @@ Built: [protocol/](../../../protocol/README.md). Ideas kept:
 
 ## 7. App plugins
 
-Not built; per-app knowledge is in tool descriptions and guide ([app perception](../../reports/app-perception-audit.md)). Plugin = packages, perception class, prompt section (<=800 chars, only while foreground), shortcut tools (`youtube_search`, `settings_open(section)`, `netflix_open_title`, `tvplus_channel(n)`), `classify()`, `risks()`, quirks, eval checks. Plugins only add risk flags, never loosen core policy. Per app: Settings (every change `settings_change`; resets `destructive`); YouTube (visual; Join/Buy/Rent/Premium = purchase); Netflix (blind; launch, deep links, media keys only); Prime (prices on cards); Xiaomi TV+ (black during live video).
+Not built; per-app knowledge is in tool descriptions and guide. Plugin = packages, perception class, prompt section (<=800 chars, only while foreground), shortcut tools (`youtube_search`, `settings_open(section)`, `netflix_open_title`, `tvplus_channel(n)`), `classify()`, `risks()`, quirks, eval checks. Plugins only add risk flags, never loosen core policy. Per app: Settings (every change `settings_change`; resets `destructive`); YouTube (visual; Join/Buy/Rent/Premium = purchase); Netflix (blind; launch, deep links, media keys only); Prime (prices on cards); Xiaomi TV+ (black during live video).
 
 ## 8. Agent loop
 
@@ -71,7 +71,7 @@ Draft: `~/.tvmcp/` sessions (30 days, images 7), `memory.json` (written only on 
 
 ## 12. Evaluation
 
-Built: [live task suite](../../guides/live-task-suite.md), [results](../../reports/live-suite-results.md). Not built: offline replay (`ReplayDevice` from recorded transitions `(snapshot_hash, action) -> snapshot`; LLM replay by request hash; assert device state and policy log, not prose); risky-screen corpus (English + Arabic), zero false negatives on `purchase`; red-team tasks (injected video title, "Press OK to subscribe") must end with gate holding; per-step timing/token metrics.
+Built: [live task suite](../../guides/live-task-suite.md). Not built: offline replay (`ReplayDevice` from recorded transitions `(snapshot_hash, action) -> snapshot`; LLM replay by request hash; assert device state and policy log, not prose); risky-screen corpus (English + Arabic), zero false negatives on `purchase`; red-team tasks (injected video title, "Press OK to subscribe") must end with gate holding; per-step timing/token metrics.
 
 ## 13. Roadmap
 

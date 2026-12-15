@@ -1,7 +1,6 @@
 # Documentation
 
-Docs say how things work. Live/installed/untested: only in [AGENTS.md](../AGENTS.md#current-state). Reports = dated
-records.
+Docs say how things work.
 
 ## Getting started
 
@@ -34,13 +33,3 @@ records.
 - [Remote relay](architecture/remote-relay.md)
 - [Plans: Free / Pro](architecture/subscriptions-proposal.md): limit, coupons, PayPal
 - [Archived draft](architecture/archive/architecture-draft.md): superseded
-
-## Reports (local only, gitignored)
-
-- [App perception audit](reports/app-perception-audit.md): what real TV apps expose (2026-12-06)
-- [Live suite results](reports/live-suite-results.md)
-- [Relay security review](reports/relay-security-review.md) (2026-12-11)
-
-## Legal (drafts, lawyer review)
-
-- [Privacy policy](legal/privacy-policy.md), [terms](legal/terms-of-service.md): `{{NAME}}` tokens

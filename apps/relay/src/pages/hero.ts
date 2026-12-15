@@ -1,5 +1,5 @@
 // The landing page's scene: someone asks on a phone, the TV does it. Same story as the marketing video.
-// Three requests in one loop; show only what passes in docs/reports/live-suite-results.md.
+// Three requests in one loop; show only what the live task suite passes.
 // The SVG as drawn is the still picture (no script, reduced motion); HERO_SCRIPT, part of /app.js, plays it.
 
 /** Apple-style continuous corner ("squircle"): each corner a smooth curve reaching 1.53 r along the edges, not a
