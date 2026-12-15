@@ -6,6 +6,8 @@ import { FAVICON, icon, MARK, type IconName } from "./icons";
 import { allowVisitCounting, securityHeaders } from "./security";
 
 const NAME = escapeHtml(BRAND.name);
+/** Start the stylesheet and script while the page is still arriving; Cloudflare also sends it as a 103 Early Hint. */
+const PRELOAD = `<${STYLES_URL}>; rel=preload; as=style, <${SCRIPT_URL}>; rel=preload; as=script`;
 
 interface PageInit {
   status?: number;
@@ -33,6 +35,7 @@ export function page(title: string, body: string, { status = 200, headers: extra
   const headers = securityHeaders(new Headers(extra));
   if (counted) allowVisitCounting(headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Link", PRELOAD);
   const html = `<!doctype html>
 <html lang="en">
 <head>

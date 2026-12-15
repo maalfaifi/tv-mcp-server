@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BRAND, PRO_PRICE, CONTACT_EMAIL } from "../src/pages/brand";
+import { SCRIPT_URL, STYLES_URL } from "../src/pages/assets";
 import { STYLES } from "../src/pages/styles";
 import { FREE_CALLS_PER_DAY } from "../src/plans";
 import { TOKENS_CSS } from "../src/generated/tokens";
@@ -19,6 +20,11 @@ describe("public pages", () => {
       const html = await (await fetchRelay(path)).text();
       expect(html, path).toMatch(/<meta name="description" content="[^"]{20,}">/);
     }
+  });
+
+  it("pages preload the current stylesheet and script", async () => {
+    const link = (await fetchRelay("/pricing")).headers.get("Link");
+    expect(link).toBe(`<${STYLES_URL}>; rel=preload; as=style, <${SCRIPT_URL}>; rel=preload; as=script`);
   });
 
   it("pricing shows the daily limit and links to the account page's redeem form", async () => {
