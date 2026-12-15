@@ -27,6 +27,9 @@ app. Exceptions: QR code's card pure white (phones scan it); notification icon w
 3. **Raised** (`glass-raised`): what sits on a pane: fields, chips, quiet buttons. Plain tint, never a second blur.
 4. **Solid**: main action (`primary`), warnings (`error-container`), focused control on TV.
 
+Corners: panes, fields, warnings squircle (`corner-shape: squircle`, radius × 2.5-3) where browser supports it; else plain
+round (`r-card`, `r-field`). Pills and circles stay round.
+
 `surface` = opaque stand-in for glass, where blur is missing or person asked for less transparency.
 
 ## Rules

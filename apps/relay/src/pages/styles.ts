@@ -46,6 +46,13 @@ body:has(.hero)::before { display: none; }
 /* Glass. The hairline is a masked layer: a gradient border cannot follow round corners. The real border is for forced colours. */
 :where(${GLASS}) { position: relative; border: 1px solid transparent; border-radius: var(--r-card); background: linear-gradient(var(--glass-sheen), transparent 6rem) border-box var(--glass); box-shadow: 0 8px 32px var(--glass-shadow); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4); backdrop-filter: blur(var(--blur)) saturate(1.4); }
 :where(${GLASS})::after { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; background: linear-gradient(var(--glass-edge), var(--glass-edge-low)); -webkit-mask: linear-gradient(var(--text) 0 0) content-box, linear-gradient(var(--text) 0 0); -webkit-mask-composite: xor; mask: linear-gradient(var(--text) 0 0) content-box exclude, linear-gradient(var(--text) 0 0); pointer-events: none; }
+/* Squircle corners where the browser has them (Apple-like continuous curve). A squircle reads tighter than a circle arc of
+   the same radius, so the radius grows with it. Others keep plain round corners. */
+@supports (corner-shape: squircle) {
+  :where(${GLASS}), :where(${GLASS})::after, input, select, .check, .url, .warning { corner-shape: squircle; }
+  :where(${GLASS}), .warning { border-radius: calc(var(--r-card) * 3); }
+  input, select, .check, .url { border-radius: calc(var(--r-field) * 2.5); }
+}
 @media (forced-colors: active) {
   body::before, .hero::before, .block::before, :where(${GLASS})::after { display: none; }
   :where(${GLASS}) { background-image: none; }
