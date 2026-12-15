@@ -19,6 +19,8 @@ export const TOKENS_CSS = `:root {
   --on-primary: #FFFFFF;
   --primary-container: #B9F0E6;
   --on-primary-container: #00201C;
+  --accent: #009789;
+  --accent-glow: rgb(0 151 137 / 50%);
   --error: #B3151A;
   --error-container: #FFDAD6;
   --on-error-container: #410002;
@@ -46,6 +48,8 @@ export const TOKENS_CSS = `:root {
     --on-primary: #003731;
     --primary-container: #005048;
     --on-primary-container: #B9F0E6;
+    --accent: #82D5C8;
+    --accent-glow: #82D5C8;
     --error: #FFB4AB;
     --error-container: #93000A;
     --on-error-container: #FFDAD6;
