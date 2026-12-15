@@ -38,6 +38,8 @@ body::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; he
 body:has(.hero)::before { display: none; }
 .hero, .block { position: relative; }
 .hero::before, .block::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+/* The hero light dissolves at its sides and bottom: on wide screens its box ends inside the window and would show an edge. */
+.hero::before { -webkit-mask: linear-gradient(90deg, transparent, var(--text) 25%, var(--text) 75%, transparent), linear-gradient(var(--text) 60%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, var(--text) 25%, var(--text) 75%, transparent) intersect, linear-gradient(var(--text) 60%, transparent); }
 .hero::before { inset: -30% -15% -25% -10%; background: radial-gradient(30% 40% at 50% 76%, var(--glow-1), transparent), radial-gradient(44% 48% at 50% 76%, var(--glow-1), transparent), radial-gradient(30% 30% at 92% 32%, var(--glow-2), transparent), radial-gradient(30% 34% at 12% 20%, var(--glow-3), transparent); }
 .block::before { inset: 15% 5% -5%; background: radial-gradient(closest-side, var(--glow-2), transparent); }
 .block:nth-of-type(3n+3)::before { background: radial-gradient(closest-side, var(--glow-1), transparent); }
