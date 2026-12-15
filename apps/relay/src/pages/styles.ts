@@ -33,7 +33,9 @@ svg { display: block; }
    behind their first panes. Home: the hero's TV lights the room, and each section below gets its own small light behind
    its cards; the gaps between stay plain \`bg\`. */
 body { position: relative; }
-html { overflow-x: clip; }
+/* Lights reach past the window edge. Clip on body, not only html: mobile browsers widen the page to fit content
+   that only the root clips, which lets it scroll sideways. */
+html, body { overflow-x: clip; }
 body::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 100vh; pointer-events: none; background: radial-gradient(70vmax 50vmax at 15% 0%, var(--glow-1), transparent 70%), radial-gradient(60vmax 50vmax at 100% 10%, var(--glow-2), transparent 70%); }
 body:has(.hero)::before { display: none; }
 .hero, .block { position: relative; }
