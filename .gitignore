@@ -25,3 +25,5 @@ marketing/
 evidence/
 # Owner-only local state for agents
 CLAUDE.local.md
+# Reports: local only (security findings, test logs)
+docs/reports/
