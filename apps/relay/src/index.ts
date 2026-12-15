@@ -27,8 +27,8 @@ type Handler = (request: Request, env: Env) => Promise<Response> | Response;
 
 const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> = {
   "/": { GET: accountPage },
-  "/app.js": { GET: () => asset("js") },
-  "/app.css": { GET: () => asset("css") },
+  "/app.js": { GET: (request) => asset("js", request) },
+  "/app.css": { GET: (request) => asset("css", request) },
   "/pricing": { GET: pricingPage },
   "/privacy": { GET: privacyPage },
   "/terms": { GET: termsPage },

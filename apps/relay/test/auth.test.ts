@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOGIN_LIMIT, SIGNUP_LIMIT, signupAllowed, webauthn } from "../src/passkeys";
 import { REGISTER_LIMIT } from "../src/oauth";
+import { SCRIPT_URL, STYLES_URL } from "../src/pages/assets";
 import { createSession } from "../src/sessions";
 import { createUser, fetchRelay, getAccessToken, ORIGIN, pairTv, postForm, postJson, REDIRECT_URI } from "./helpers";
 
@@ -253,6 +254,14 @@ describe("account actions", () => {
     expect(await js.text()).toContain("navigator.credentials");
     expect((await fetchRelay("/app.css")).status).toBe(200);
     expect((await fetchRelay("/nope")).status).toBe(404);
+  });
+
+  it("caches assets for a year only at their current version", async () => {
+    for (const url of [SCRIPT_URL, STYLES_URL]) {
+      expect((await fetchRelay(url)).headers.get("Cache-Control"), url).toBe("public, max-age=31536000, immutable");
+      const path = url.split("?")[0]!;
+      for (const other of [path, `${path}?v=0`]) expect((await fetchRelay(other)).headers.get("Cache-Control"), other).toBe("public, max-age=300");
+    }
   });
 });
 
