@@ -2,6 +2,8 @@
 export const BRAND = {
   name: "AskRemote",
   tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
+  /** Public source code (MIT). */
+  source: "https://github.com/maalfaifi/tv-mcp-server",
 } as const;
 
 /** The one public contact: support and /.well-known/security.txt. Forwarded by Cloudflare Email Routing; never a personal address. */
