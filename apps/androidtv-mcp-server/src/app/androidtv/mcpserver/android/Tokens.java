@@ -20,6 +20,8 @@ final class Tokens {
     static final int ON_PRIMARY = 0xFF003731;
     static final int PRIMARY_CONTAINER = 0xFF005048;
     static final int ON_PRIMARY_CONTAINER = 0xFFB9F0E6;
+    static final int ACCENT = 0xFF82D5C8;
+    static final int ACCENT_GLOW = 0xFF82D5C8;
     static final int ERROR = 0xFFFFB4AB;
     static final int ERROR_CONTAINER = 0xFF93000A;
     static final int ON_ERROR_CONTAINER = 0xFFFFDAD6;

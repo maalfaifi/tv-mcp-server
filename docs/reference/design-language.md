@@ -22,6 +22,8 @@ app. Exceptions: QR code's card pure white (phones scan it); notification icon w
 1. **Backdrop**: `bg` + soft glows (`glow-1` teal, `glow-2` blue-green, `glow-3` leaf) placed behind glass, not across the
    page; they scroll with it. Site home: hero TV lights the room, each section gets one small light behind its cards,
    gaps stay plain `bg`. Other pages: one glow at the top. Nothing else decorative.
+   Illustration icons (landing tiles) take `accent` with an `accent-glow` halo: `primary` lifted in light, where the deep
+   teal reads heavy at that size; same as `primary` in dark.
 2. **Glass** (`glass`): cards, bars. Backdrop shows through blurred. Hairline from `glass-edge` at top to
    `glass-edge-low` at bottom, faint `glass-sheen` at top, as if lit from above.
 3. **Raised** (`glass-raised`): what sits on a pane: fields, chips, quiet buttons. Plain tint, never a second blur.
