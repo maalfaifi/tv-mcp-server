@@ -1,43 +1,69 @@
-# tv-mcp-server
+# AskRemote
 
-LLM agent operates **Android TV / Google TV** like a person with a remote: "open YouTube and search for X". Sideloaded
-TV app = MCP server running every `tv_*` tool. Agent = any MCP client (Claude Code, Claude, ChatGPT, Gemini). Bring your
-own model; none hosted here.
+**Let Claude, ChatGPT or Gemini control your Android TV.** Ask in plain words, "play lofi on YouTube", "open Netflix",
+"turn it down a bit", and the AI does it on your TV, the way you would with the remote.
+
+https://github.com/user-attachments/assets/79ec7593-dc66-430c-b57b-390fe4bf01fc
+
+[Website](https://askremote.app) · [Download the TV app](https://github.com/maalfaifi/tv-mcp-server/releases/latest) ·
+[Set up the TV](docs/getting-started/tv-setup.md)
+
+## Get started
+
+1. **Install the TV app.** On the TV, open the Downloader app and enter `askremote.app/apk`, or download the APK from
+   [Releases](https://github.com/maalfaifi/tv-mcp-server/releases/latest). [Full TV setup](docs/getting-started/tv-setup.md).
+2. **Connect your AI.**
+   - **Claude, ChatGPT or Gemini** (phone or web): pair the TV at [askremote.app](https://askremote.app) and add it as a
+     connector. [How](docs/getting-started/connect-chat-apps.md).
+   - **Claude Code** on the same network: connect straight to the TV, no account needed.
+     [How](docs/getting-started/connect-claude-code-lan.md).
+3. **Ask.** "Open YouTube and search for lofi."
+
+askremote.app is free for everyday use (a daily limit), with a paid plan for unlimited use: [pricing](https://askremote.app/pricing).
+Prefer to run everything yourself? [Deploy your own relay](docs/guides/deploy-relay.md).
+
+## What it can do
+
+- See what's on screen: apps, menus, rows, focused item, playback.
+- Move, select, type, press any remote key, go back or home.
+- Launch apps, open links, control playback and volume, take screenshots.
+
+Full list: 16 `tv_*` tools, [protocol](protocol/README.md). Works best on apps with a readable layout (most of them);
+[capabilities](docs/reference/capabilities.md) has the details.
+
+## Safety and privacy
+
+- **Asks first.** Purchases, rentals, subscriptions, signing in or out and settings changes need confirmation.
+- **Never types passwords.**
+- **Your TV, your model.** The TV app only carries out commands; the AI runs in your own Claude, ChatGPT or Gemini.
+- Relay privacy: [privacy policy](https://askremote.app/privacy).
+
+Tested on one Android 10 TV (Xiaomi). Other Android TV / Google TV devices should work; reports welcome.
 
 ## How it works
 
 ```
- Agent (MCP client)                                    TV = executor only
- ──────────────────                                    ──────────────────
- Claude Code on the Mac  ──MCP (Streamable HTTP)──►    Android TV MCP server (Java, sideloaded)
-                            LAN, bearer token          snapshot, focus, select, key, type,
- Claude / ChatGPT / Gemini ──HTTPS, OAuth 2.1──► relay  launch, link, media, volume, wait,
- (web, phone)                (Cloudflare) ◄──wss──      screenshot + a safety floor
+ Your AI (MCP client)                                  Your TV
+ ────────────────────                                  ───────
+ Claude Code on your network ──MCP over HTTP──►        AskRemote TV app (MCP server)
+                                                        reads the screen, presses keys,
+ Claude / ChatGPT / Gemini ──HTTPS──► askremote.app      types, launches apps
+ (phone, web)                          relay ◄──wss──── (TV connects out)
 ```
 
-Reads screen through AccessibilityService. With USB debugging on, uses TV's own `adbd` for keys, screenshots, playback,
-its keyboard. Safety floor: refuses password typing; asks before purchases, sign-in/out, settings changes.
-[Architecture overview](docs/architecture/overview.md).
+The TV app is an [MCP](https://modelcontextprotocol.io) server. It reads the screen through Android's accessibility
+service and, if you allow it, uses the TV's own debugging connection for screenshots, playback and every remote key.
+[Architecture](docs/architecture/overview.md).
 
-## Quick start
-
-1. [Set up the TV](docs/getting-started/tv-setup.md): install app, accessibility on, USB debugging optional.
-2. Connect: [Claude, ChatGPT or Gemini](docs/getting-started/connect-chat-apps.md) (relay) or
-   [Claude Code](docs/getting-started/connect-claude-code-lan.md) (LAN).
-3. Ask: "open YouTube and search for lofi".
-
-## Repository layout
+## Repository
 
 | Path | What |
 |---|---|
-| [`docs/`](docs/README.md) | Docs index |
-| [`protocol/`](protocol/README.md) | `tv_*` tool contract: JSON Schema, model's guide, examples, tests |
-| [`design/`](docs/reference/design-language.md) | Brand: colour + glass tokens, generated into each app |
-| [`apps/androidtv-mcp-server/`](apps/androidtv-mcp-server/README.md) | TV server, all 16 tools (Java, no-Gradle `build.sh`) |
-| [`apps/relay/`](apps/relay/README.md) | Cloudflare Worker relay: chat apps drive paired TV from anywhere |
-| [`scripts/`](scripts/) | `test.sh` (offline suites), `live-suite.sh` (real TV) |
-
-Not built: `apps/host/` (own agent host, postponed), `apps/ios/` (later).
+| [`apps/androidtv-mcp-server/`](apps/androidtv-mcp-server/README.md) | TV app (Java) |
+| [`apps/relay/`](apps/relay/README.md) | Relay for chat apps (Cloudflare Worker, TypeScript) |
+| [`protocol/`](protocol/README.md) | `tv_*` tool contract and the guide models read |
+| [`design/`](docs/reference/design-language.md) | Brand colours and tokens |
+| [`docs/`](docs/README.md) | All docs |
 
 ## Development
 
@@ -45,7 +71,13 @@ Not built: `apps/host/` (own agent host, postponed), `apps/ios/` (later).
 scripts/test.sh
 ```
 
-All offline suites: contract, design tokens, server Java core (Mac JVM), relay (Node, workerd; `npm ci` first run). No TV
-or API key needed. Non-zero exit on failure.
+Runs every offline test suite; no TV or API key needed. [Build and install](docs/guides/build-and-install.md),
+[live tests on a TV](docs/guides/live-task-suite.md).
 
-[Build and install](docs/guides/build-and-install.md). [Live tests on a TV](docs/guides/live-task-suite.md).
+## Security
+
+Found a vulnerability? Email `support@askremote.app` instead of opening a public issue.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
