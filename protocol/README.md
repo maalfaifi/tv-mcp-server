@@ -163,7 +163,7 @@ carries port. TXT keys:
 Register with Claude Code (one line; keep token in env var or Claude's own config, never in repo):
 
 ```
-claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http tv http://192.168.1.50:8765/mcp --header "Authorization: Bearer <token>"
 ```
 
 ## 6. The snapshot model

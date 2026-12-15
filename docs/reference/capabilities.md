@@ -8,7 +8,7 @@ Server picks path per call (`core/Backends`): **ADB** when local ADB link to `12
 `permission-missing`, `details.permission: "local_adb"`, with reason. Safety floor runs before either path: same on
 both. `tv_info` capabilities + "Keys now: ..." line show current path (link still connecting: accessibility).
 
-Only Android 10 (MiTV) run. What was tried: [AGENTS.md](../../AGENTS.md#current-state).
+Only Android 10 (MiTV) run.
 
 ## Tools
 

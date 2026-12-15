@@ -36,9 +36,11 @@ first build. Overrides: `TVMCP_JDK`, `TVMCP_ANDROID_SDK`, `TVMCP_KEYSTORE`.
 
 ## Install and start
 
+`TV=<tv-ip>:5555` (TV's LAN address).
+
 ```
-adb -s 192.168.8.102:5555 install -r apps/androidtv-mcp-server/build/androidtv-mcp-server.apk
-adb -s 192.168.8.102:5555 shell am start -n app.androidtv.mcpserver/.android.MainActivity
+adb -s $TV install -r apps/androidtv-mcp-server/build/androidtv-mcp-server.apk
+adb -s $TV shell am start -n app.androidtv.mcpserver/.android.MainActivity
 ```
 
 Activity starts foreground service, shows status; LAN URL, token, registration line under **More options** (already
@@ -55,18 +57,18 @@ On TV (Settings → Device Preferences → Accessibility → AskRemote) or over 
 overwrite; note old value:
 
 ```
-adb -s 192.168.8.102:5555 shell settings get secure enabled_accessibility_services   # keep this value
-adb -s 192.168.8.102:5555 shell settings put secure enabled_accessibility_services \
+adb -s $TV shell settings get secure enabled_accessibility_services   # keep this value
+adb -s $TV shell settings put secure enabled_accessibility_services \
     "<old value>:app.androidtv.mcpserver/app.androidtv.mcpserver.android.TvAccessibilityService"   # just ours if old is null
-adb -s 192.168.8.102:5555 shell settings put secure accessibility_enabled 1
+adb -s $TV shell settings put secure accessibility_enabled 1
 ```
 
 Stays enabled across `install -r`; `am force-stop` on app clears it. Turn off (MiTV's values before:
 [device notes](../reference/device-notes.md#values-to-restore)):
 
 ```
-adb -s 192.168.8.102:5555 shell settings delete secure enabled_accessibility_services
-adb -s 192.168.8.102:5555 shell settings put secure accessibility_enabled 0
+adb -s $TV shell settings delete secure enabled_accessibility_services
+adb -s $TV shell settings put secure accessibility_enabled 0
 ```
 
 ## Local ADB prompt

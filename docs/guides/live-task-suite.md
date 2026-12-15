@@ -16,7 +16,7 @@ scripts/live-suite.sh T1 T9      # some of them
 
 - Each task: `claude -p` headless, tools limited to `mcp__tv`.
 - Output: `build/live-suite/<timestamp>/` (not committed): JSON, stderr, final screenshot per task.
-- HOME pressed before each task and at end, over Mac's adb (`TVMCP_ADB_SERIAL`, default `192.168.8.102:5555`).
+- HOME pressed before each task and at end, over Mac's adb (`TVMCP_ADB_SERIAL`, required, e.g. `<tv-ip>:5555`).
 - Every prompt forbids: buying, signing in/out, picking profile/account, changing settings, `confirmed: true`.
 - Target: 8 of 10. Judge from final screenshot/state, never from model's own report.
 

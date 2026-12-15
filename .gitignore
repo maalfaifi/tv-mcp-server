@@ -23,3 +23,5 @@ marketing/
 
 # Security researcher material (logs, masked screenshots, PoC tests): local only, never committed.
 evidence/
+# Owner-only local state for agents
+CLAUDE.local.md

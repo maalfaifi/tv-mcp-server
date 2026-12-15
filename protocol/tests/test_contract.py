@@ -445,7 +445,7 @@ class TestGuide(unittest.TestCase):
 
     def test_readme_documents_claude_code_registration(self):
         readme = read_text(os.path.join(PROTOCOL, "README.md"))
-        self.assertIn('claude mcp add --transport http tv http://192.168.8.102:8765/mcp '
+        self.assertIn('claude mcp add --transport http tv http://192.168.1.50:8765/mcp '
                       '--header "Authorization: Bearer <token>"', readme)
 
 

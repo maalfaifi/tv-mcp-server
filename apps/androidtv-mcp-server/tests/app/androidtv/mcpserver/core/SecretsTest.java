@@ -46,7 +46,7 @@ public class SecretsTest {
     }
 
     public void testClaudeCommand() {
-        T.eq("claude mcp add --transport http tv http://192.168.8.102:8765/mcp --header \"Authorization: Bearer abc\"",
-                Pairing.claudeCommand("192.168.8.102", 8765, "abc"));
+        T.eq("claude mcp add --transport http tv http://192.168.1.50:8765/mcp --header \"Authorization: Bearer abc\"",
+                Pairing.claudeCommand("192.168.1.50", 8765, "abc"));
     }
 }
