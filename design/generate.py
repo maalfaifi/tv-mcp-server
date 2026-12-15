@@ -89,11 +89,31 @@ def android_xml(tokens):
 """
 
 
+def mark_svg(body, dots, bg=None):
+    """The brand mark: a TV, three dots on its screen, on a stand. Same shapes as relay icons.ts and TV res/drawable.
+    With `bg`: a square app icon, full bleed (stores round the corners), mark at 75 %."""
+    mark = (f'<rect x="4" y="7" width="40" height="29" rx="9" fill="{body}"/><g fill="{dots}"><circle cx="15" cy="21.5" r="3"/>'
+            f'<circle cx="24" cy="21.5" r="3"/><circle cx="33" cy="21.5" r="3"/></g>'
+            f'<rect x="16" y="39" width="16" height="4" rx="2" fill="{body}"/>')
+    if bg:
+        mark = f'<rect width="48" height="48" fill="{bg}"/><g transform="translate(6 5) scale(.75)">{mark}</g>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><!-- {NOTE} -->{mark}</svg>\n'
+
+
+def icon(theme, square):
+    return lambda tokens: mark_svg(tokens[theme]["primary"], tokens[theme]["on-primary"],
+                                   tokens[theme]["bg"] if square else None)
+
+
 TV = "apps/androidtv-mcp-server"
 OUTPUTS = {
     "apps/relay/src/generated/tokens.ts": css,
     f"{TV}/src/app/androidtv/mcpserver/android/Tokens.java": java,
     f"{TV}/res/values/colors.xml": android_xml,
+    "design/icons/mark.svg": icon("light", False),
+    "design/icons/mark-on-dark.svg": icon("dark", False),
+    "design/icons/app-icon.svg": icon("dark", True),
+    "design/icons/app-icon-light.svg": icon("light", True),
 }
 
 

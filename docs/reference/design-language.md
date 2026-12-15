@@ -12,6 +12,7 @@ Frosted glass over soft green glow: relay website and TV app look like one produ
 | Website | `apps/relay/src/pages/styles.ts` on `src/generated/tokens.ts` |
 | TV app | `TvUi`, `Glass` on generated `Tokens`; drawables on generated `res/values/colors.xml` |
 | Name and prices | `apps/relay/src/pages/brand.ts` |
+| Logo files (mark, app icons; SVG generated, PNG by `design/icons/render.sh`) | [`design/icons/`](../../design/icons/) |
 
 Change a colour: edit `tokens.json`, run `generate.py`, run `scripts/test.sh`, commit all. Never write a colour in an
 app. Exceptions: QR code's card pure white (phones scan it); notification icon white mask (Android tints it).
