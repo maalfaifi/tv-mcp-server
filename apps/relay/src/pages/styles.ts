@@ -164,15 +164,18 @@ footer { color: var(--muted); font-size: .9375rem; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 40px 32px; }
 .tiles p { margin-top: 4px; color: var(--muted); }
 .tiles li { display: grid; grid-template-columns: 56px 1fr; column-gap: 16px; align-content: start; } /* phone: icon beside text */
-.tiles .tile-icon { grid-row: span 2; }
+.tiles .tile-icon { grid-column: 1; grid-row: 1 / span 2; }
+.tiles h3, .tiles p { grid-column: 2; }
+/* One filter, on the svg itself: a hue-rotate filter on the wrapper around the svg's own drop-shadow made iOS
+   Safari draw the icons in the wrong place or not at all. */
 .tile-icon { display: block; color: var(--primary); }
-.tile-icon .icon { width: 56px; height: 56px; stroke-width: 1.5; filter: drop-shadow(0 6px 14px var(--primary)); }
-.tiles li:nth-child(1) .tile-icon { filter: hue-rotate(-50deg) saturate(1.5); }
-.tiles li:nth-child(2) .tile-icon { filter: hue-rotate(-30deg) saturate(1.5); }
-.tiles li:nth-child(3) .tile-icon { filter: hue-rotate(-10deg) saturate(1.5); }
-.tiles li:nth-child(4) .tile-icon { filter: hue-rotate(10deg) saturate(1.5); }
-.tiles li:nth-child(5) .tile-icon { filter: hue-rotate(30deg) saturate(1.5); }
-.tiles li:nth-child(6) .tile-icon { filter: hue-rotate(50deg) saturate(1.5); }
+.tile-icon .icon { width: 56px; height: 56px; stroke-width: 1.5; filter: drop-shadow(0 6px 14px var(--primary)) saturate(1.5); }
+.tiles li:nth-child(1) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(-50deg) saturate(1.5); }
+.tiles li:nth-child(2) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(-30deg) saturate(1.5); }
+.tiles li:nth-child(3) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(-10deg) saturate(1.5); }
+.tiles li:nth-child(4) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(10deg) saturate(1.5); }
+.tiles li:nth-child(5) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(30deg) saturate(1.5); }
+.tiles li:nth-child(6) .icon { filter: drop-shadow(0 6px 14px var(--primary)) hue-rotate(50deg) saturate(1.5); }
 .block:has(.tiles)::before, #risks::before { display: none; } /* no glass here to light */
 .names { margin-top: 8px; font-size: 1.25rem; }
 
