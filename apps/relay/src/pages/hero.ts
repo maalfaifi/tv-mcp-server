@@ -49,7 +49,9 @@ ${rows.map(([name, value], i) => `<rect x="34" y="${130 + i * 40}" width="322" h
 <text x="50" y="${153 + i * 40}" font-size="17" fill="var(--text)">${name}</text><text x="342" y="${153 + i * 40}" text-anchor="end" font-size="17" fill="var(--text)">${value}</text>`).join("\n")}`;
 
 const SKYLINE = Array.from({ length: 13 }, (_, i) => tower(12 + i * 34, i)).join("");
-const RAIN = Array.from({ length: 36 }, (_, i) => `M${20 + ((i * 67) % 370)} ${-134 + i * 12}l-4 14`).join("");
+/** Rain: 3 repeats of 12 drops, 12 px apart. The loop slides it one repeat (144 px, see HERO_SCRIPT), so each drop's place
+ *  depends only on its slot in the repeat: the last frame matches the first and the loop has no jump. */
+const RAIN = Array.from({ length: 36 }, (_, i) => `M${20 + (((i % 12) * 67) % 370)} ${-134 + i * 12}l-4 14`).join("");
 
 export const HERO_SCENE = `<div class="hero-scene">
 <svg class="hero-art" viewBox="0 0 560 440" aria-hidden="true">
