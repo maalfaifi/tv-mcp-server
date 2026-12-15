@@ -16,6 +16,8 @@ interface PageInit {
   at?: "landing" | "pricing" | "account";
   /** A public page, whose visits Cloudflare may count. Default: no. */
   counted?: boolean;
+  /** One sentence for search results. Default: the brand tagline. */
+  description?: string;
 }
 
 function topBar(at: PageInit["at"]): string {
@@ -27,7 +29,7 @@ function topBar(at: PageInit["at"]): string {
 </header>`;
 }
 
-export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at, counted = false }: PageInit = {}): Response {
+export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at, counted = false, description = BRAND.tagline }: PageInit = {}): Response {
   const headers = securityHeaders(new Headers(extra));
   if (counted) allowVisitCounting(headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
@@ -37,6 +39,7 @@ export function page(title: string, body: string, { status = 200, headers: extra
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} · ${NAME}</title>
+<meta name="description" content="${escapeHtml(description)}">
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="${STYLES_URL}">
 <script src="${SCRIPT_URL}" defer></script>

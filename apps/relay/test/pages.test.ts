@@ -14,6 +14,13 @@ describe("public pages", () => {
     expect(html.toLowerCase()).not.toContain("telly");
   });
 
+  it("every public page has a meta description", async () => {
+    for (const path of ["/", "/pricing", "/privacy", "/terms"]) {
+      const html = await (await fetchRelay(path)).text();
+      expect(html, path).toMatch(/<meta name="description" content="[^"]{20,}">/);
+    }
+  });
+
   it("pricing shows the daily limit and links to the account page's redeem form", async () => {
     const html = await (await fetchRelay("/pricing")).text();
     const [free, pro] = [...html.matchAll(/<section class="card plan">.*?<\/section>/gs)].map((m) => m[0]) as [string, string];
