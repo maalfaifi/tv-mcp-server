@@ -75,5 +75,5 @@ ${section(
 )}
 ${contact()}`;
 
-export const privacyPage = () => page("Privacy", privacy(), { layout: "read", counted: true });
-export const termsPage = () => page("Terms", terms(), { layout: "read", counted: true });
+export const privacyPage = () => page("Privacy", privacy(), { layout: "read", counted: true, description: `How ${BRAND.name} handles your data.` });
+export const termsPage = () => page("Terms", terms(), { layout: "read", counted: true, description: `Terms of use for ${BRAND.name}.` });

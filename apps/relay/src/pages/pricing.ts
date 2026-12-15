@@ -3,7 +3,7 @@ import type { Env } from "../env";
 import { FREE_CALLS_PER_DAY } from "../plans";
 import { salesOpen } from "../subscriptions";
 import { escapeHtml } from "../util";
-import { priceLabel, PRO_PRICE, YEARLY_SAVING } from "./brand";
+import { BRAND, priceLabel, PRO_PRICE, YEARLY_SAVING } from "./brand";
 import { page } from "./shell";
 
 function planCard(name: string, price: string, callsPerDay: string, action: string, billing = ""): string {
@@ -38,6 +38,11 @@ export function pricingPage(_request: Request, env: Env): Response {
 ${planCard("Free", "Free", String(FREE_CALLS_PER_DAY), `<a class="btn primary" href="/#start">Get started</a>`)}
 ${pro}
 </div>`,
-    { layout: "wide", at: "pricing", counted: true },
+    {
+      layout: "wide",
+      at: "pricing",
+      counted: true,
+      description: `${BRAND.name} pricing: the TV server is free; plans cover use of the hosted relay.`,
+    },
   );
 }
