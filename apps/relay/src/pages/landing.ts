@@ -32,7 +32,7 @@ ${HERO_SCENE}
 <ol class="setup">
 <li class="card"><h3>Install the app on your TV</h3>
 <p>On the TV, open Downloader and enter <code>${escapeHtml(new URL(origin).host)}/apk</code></p>
-<p>Or <a href="/apk">download the APK</a> and sideload it.</p></li>
+<p>Or <a href="${BRAND.releases}">download the APK from GitHub</a> and sideload it.</p></li>
 <li class="card"><h3>Pair the TV</h3>
 <p>Open the app on the TV, turn on Remote control and scan the code with your phone. Then type the last 4 letters shown on the TV.</p></li>
 <li class="card"><h3>Add the MCP URL to your AI app</h3>

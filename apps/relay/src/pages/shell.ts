@@ -47,7 +47,7 @@ ${topBar(at)}
 ${body}
 <p id="status" role="status" aria-live="polite"></p>
 </main>
-<footer><span>${NAME}</span><nav aria-label="More"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/apk">APK</a><a href="${BRAND.source}">GitHub</a></nav></footer>
+<footer><span>${NAME}</span><nav aria-label="More"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="${BRAND.releases}">APK</a><a href="${BRAND.source}">GitHub</a></nav></footer>
 </body>
 </html>`;
   return new Response(html, { status, headers });

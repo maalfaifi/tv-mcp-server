@@ -4,6 +4,8 @@ export const BRAND = {
   tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
   /** Public source code (MIT). */
   source: "https://github.com/maalfaifi/tv-mcp-server",
+  /** Signed TV app downloads with checksums. `/apk` stays for typing into the TV's Downloader. */
+  releases: "https://github.com/maalfaifi/tv-mcp-server/releases/latest",
 } as const;
 
 /** The one public contact: support and /.well-known/security.txt. Forwarded by Cloudflare Email Routing; never a personal address. */
