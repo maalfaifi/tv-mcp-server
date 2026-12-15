@@ -10,7 +10,7 @@ describe("public pages", () => {
     const res = await fetchRelay("/");
     const html = await res.text();
     expect(res.status).toBe(200);
-    for (const s of ['id="start"', 'id="risks"', 'href="/apk"', "/mcp", BRAND.name, 'href="/privacy"', 'href="/terms"']) expect(html).toContain(s);
+    for (const s of ['id="start"', 'id="risks"', `href="${BRAND.releases}"`, "/mcp", BRAND.name, 'href="/privacy"', 'href="/terms"']) expect(html).toContain(s);
     expect(html.toLowerCase()).not.toContain("telly");
   });
 

@@ -2,6 +2,26 @@
 // Three requests in one loop; show only what passes in docs/reports/live-suite-results.md.
 // The SVG as drawn is the still picture (no script, reduced motion); HERO_SCRIPT, part of /app.js, plays it.
 
+/** Apple-style continuous corner ("squircle"): each corner a smooth curve reaching 1.53 r along the edges, not a
+ *  circle arc. Same look as the page's CSS `corner-shape: squircle`, which SVG shapes cannot use. */
+const CORNER: [number, number][] = [[1.52866, 0], [1.08849, 0], [0.8684, 0], [0.63149, 0.07491], [0.37282, 0.16905], [0.16905, 0.37282],
+  [0.07491, 0.63149], [0, 0.8684], [0, 1.08849], [0, 1.52866]];
+export function squircle(x: number, y: number, w: number, h: number, radius: number): string {
+  const r = Math.min(radius, Math.min(w, h) / 2 / 1.52866);
+  const n = (v: number): string => String(Math.round(v * 100) / 100);
+  const corners: ((a: number, b: number) => [number, number])[] = [
+    (a, b) => [x + w - a * r, y + b * r], // top right, from the top edge down
+    (a, b) => [x + w - b * r, y + h - a * r], // bottom right
+    (a, b) => [x + a * r, y + h - b * r], // bottom left
+    (a, b) => [x + b * r, y + a * r], // top left
+  ];
+  const parts = corners.map((at, i) => {
+    const p = CORNER.map(([a, b]) => at(a, b).map(n).join(" "));
+    return `${i ? "L" : "M"}${p[0]}C${p[1]} ${p[2]} ${p[3]}C${p[4]} ${p[5]} ${p[6]}C${p[7]} ${p[8]} ${p[9]}`;
+  });
+  return `${parts.join("")}Z`;
+}
+
 /** One line of the chat: the tool the agent calls, its ring while running, its tick when done. */
 const step = (n: number, y: number, tool: string): string => `<g id="h-step${n}">
 <rect x="390" y="${y}" width="150" height="38" rx="12" fill="var(--glass-raised)"/>
@@ -29,16 +49,18 @@ ${rows.map(([name, value], i) => `<rect x="34" y="${130 + i * 40}" width="322" h
 <text x="50" y="${153 + i * 40}" font-size="17" fill="var(--text)">${name}</text><text x="342" y="${153 + i * 40}" text-anchor="end" font-size="17" fill="var(--text)">${value}</text>`).join("\n")}`;
 
 const SKYLINE = Array.from({ length: 13 }, (_, i) => tower(12 + i * 34, i)).join("");
-const RAIN = Array.from({ length: 36 }, (_, i) => `M${20 + ((i * 67) % 370)} ${-134 + i * 12}l-4 14`).join("");
+/** Rain: 3 repeats of 12 drops, 12 px apart. The loop slides it one repeat (144 px, see HERO_SCRIPT), so each drop's place
+ *  depends only on its slot in the repeat: the last frame matches the first and the loop has no jump. */
+const RAIN = Array.from({ length: 36 }, (_, i) => `M${20 + (((i % 12) * 67) % 370)} ${-134 + i * 12}l-4 14`).join("");
 
 export const HERO_SCENE = `<div class="hero-scene">
 <svg class="hero-art" viewBox="0 0 560 440" aria-hidden="true">
 <defs>
 <linearGradient id="art-edge" x2="0" y2="1"><stop stop-color="var(--glass-edge)"/><stop offset="1" stop-color="var(--glass-edge-low)"/></linearGradient>
-<clipPath id="art-screen"><rect x="16" y="82" width="372" height="216" rx="20"/></clipPath>
+<clipPath id="art-screen"><path d="${squircle(16, 82, 372, 216, 26)}"/></clipPath>
 </defs>
 <rect x="137" y="326" width="130" height="14" rx="7" fill="var(--primary)"/>
-<rect x="3" y="69" width="398" height="242" rx="32" fill="var(--glass)" stroke="url(#art-edge)" stroke-width="2"/>
+<path d="${squircle(3, 69, 398, 242, 38)}" fill="var(--glass)" stroke="url(#art-edge)" stroke-width="2"/>
 <g clip-path="url(#art-screen)">
 <rect x="16" y="82" width="372" height="216" fill="var(--surface)"/>
 <g id="h-home" opacity="0">
@@ -77,7 +99,7 @@ export const HERO_SCENE = `<div class="hero-scene">
 <rect id="h-level" x="45" y="196" width="8" height="38" rx="4" fill="var(--primary)"/>
 </g>
 </g>
-<rect x="373" y="21" width="184" height="398" rx="34" fill="var(--surface)" stroke="url(#art-edge)" stroke-width="2"/>
+<path d="${squircle(373, 21, 184, 398, 44)}" fill="var(--surface)" stroke="url(#art-edge)" stroke-width="2"/>
 <rect x="435" y="36" width="60" height="8" rx="4" fill="var(--outline)"/>
 <g id="h-chat1">
 <g id="h-ask1">
