@@ -43,7 +43,7 @@ ${HERO_SCENE}
 
 <section class="block">
 <h2>What your agent can do</h2>
-<ul class="tiles">${ABILITIES.map(([name, title, text]) => `<li class="card">${icon(name)}<h3>${title}</h3><p>${text}</p></li>`).join("")}</ul>
+<ul class="tiles">${ABILITIES.map(([name, title, text]) => `<li><span class="tile-icon">${icon(name)}</span><h3>${title}</h3><p>${text}</p></li>`).join("")}</ul>
 </section>
 
 <section class="block">
@@ -57,14 +57,12 @@ ${HERO_SCENE}
 
 <section class="block" id="risks">
 <h2>Permissions &amp; risks</h2>
-<div class="card">
 ${iconList([
   ["eye", "Uses an Android <strong>accessibility service</strong> to read the screen and send input. That lets it see whatever the TV shows."],
   ["plug", "Optional <strong>ADB power mode</strong> turns on USB debugging for more control. Off by default; not recommended unless you know what ADB allows."],
   ["download", "<strong>Sideload only.</strong> Not on Google Play. Install only from this site."],
   ["alert", "Purchases and sign-outs need an extra confirmation, but the AI agent gives it, not you. <strong>Assume an agent can do anything you could do with the remote.</strong>"],
 ])}
-</div>
 </section>
 
 <section class="block" id="plan">

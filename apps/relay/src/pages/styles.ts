@@ -157,9 +157,21 @@ footer { color: var(--muted); font-size: .9375rem; }
 .setup li { display: grid; align-content: start; gap: 12px; counter-increment: step; }
 .setup li::before { content: counter(step); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
 .setup h3 { font-size: 1.125rem; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 16px; }
-.tiles .icon { margin-bottom: 16px; color: var(--primary); }
+/* Abilities: no panes, no badges: the icon itself, large, in the brand colour turned a little round the colour wheel per
+   item (green to teal to blue), with a soft glow of the same colour beneath it. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 40px 32px; }
 .tiles p { margin-top: 4px; color: var(--muted); }
+.tiles li { display: grid; grid-template-columns: 56px 1fr; column-gap: 16px; align-content: start; } /* phone: icon beside text */
+.tiles .tile-icon { grid-row: span 2; }
+.tile-icon { display: block; color: var(--primary); }
+.tile-icon .icon { width: 56px; height: 56px; stroke-width: 1.5; filter: drop-shadow(0 6px 14px var(--primary)); }
+.tiles li:nth-child(1) .tile-icon { filter: hue-rotate(-50deg) saturate(1.5); }
+.tiles li:nth-child(2) .tile-icon { filter: hue-rotate(-30deg) saturate(1.5); }
+.tiles li:nth-child(3) .tile-icon { filter: hue-rotate(-10deg) saturate(1.5); }
+.tiles li:nth-child(4) .tile-icon { filter: hue-rotate(10deg) saturate(1.5); }
+.tiles li:nth-child(5) .tile-icon { filter: hue-rotate(30deg) saturate(1.5); }
+.tiles li:nth-child(6) .tile-icon { filter: hue-rotate(50deg) saturate(1.5); }
+.block:has(.tiles)::before, #risks::before { display: none; } /* no glass here to light */
 .names { margin-top: 8px; font-size: 1.25rem; }
 
 /* Pricing */
@@ -233,6 +245,8 @@ progress::-moz-progress-bar { border-radius: 4px; background: var(--primary); }
   .bar .btn { padding: 8px 20px; }
 }
 @media (min-width: 56rem) {
+  .tiles li { display: block; }
+  .tiles .tile-icon { margin-bottom: 16px; }
   main, footer { padding-left: 32px; padding-right: 32px; }
   .bar { width: calc(100% - 64px); max-width: 72rem; }
   main { padding-top: 40px; padding-bottom: 96px; }
