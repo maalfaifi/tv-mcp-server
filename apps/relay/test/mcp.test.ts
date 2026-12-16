@@ -100,6 +100,20 @@ describe("/mcp protocol", () => {
 });
 
 describe("/mcp tools/call", () => {
+  it("serves the initialize guide even when the paired TV is offline", async () => {
+    const user = await createUser();
+    await pairTv(user);
+    const { access_token } = await getAccessToken(user);
+    const { instructions } = (await rpc(await mcp(access_token, "initialize", { protocolVersion: "2025-06-18" }))).result;
+    for (const args of [{}, { tv: "living_room" }]) {
+      const { result } = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: args }));
+      expect(result.content).toEqual([{ type: "text", text: instructions }]);
+      expect(result.structuredContent).toEqual({ guide: instructions, contract_version: bundle.contract_version });
+    }
+    const bad = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: { extra: true } }));
+    expect(bad.result).toMatchObject({ isError: true, structuredContent: { error: { code: "bad-args" } } });
+  });
+
   it("routes to the only TV, strips tv, keeps the client's id", async () => {
     const user = await createUser();
     const tv = await pairTv(user);
@@ -156,7 +170,7 @@ describe("/mcp tools/call", () => {
     expect(offline.result).toMatchObject({ isError: true, structuredContent: { error: { code: "tv-offline", retryable: true, committed: false } } });
     await connectTv(tv, { contract: "0.2.0", handler: (m) => ({ jsonrpc: "2.0", id: m.id, result: {} }) });
     const mismatch = await rpc(await mcp(access_token, "tools/call", { name: "info", arguments: {} }));
-    expect(mismatch.result.structuredContent.error).toMatchObject({ code: "contract-mismatch", details: { tv_contract: "0.2.0", relay_contract: "0.3.2" } });
+    expect(mismatch.result.structuredContent.error).toMatchObject({ code: "contract-mismatch", details: { tv_contract: "0.2.0", relay_contract: "0.3.3" } });
     const unknown = await rpc(await mcp(access_token, "tools/call", { name: "tv_info", arguments: {} }));
     expect(unknown.error?.code).toBe(-32602);
   });

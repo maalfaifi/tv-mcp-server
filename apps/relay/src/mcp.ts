@@ -181,6 +181,18 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
   if (typeof name !== "string") return rpcError(id, -32602, "params.name is required");
   if (name === "list_tvs") return rpcResult(id, await listTvs(env, userId));
   const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? { ...(params.arguments as Json) } : {};
+  // The guide belongs to this MCP endpoint, even when the paired APK has older instructions.
+  if (name === "guide") {
+    if ((params.arguments !== undefined && (!params.arguments || typeof params.arguments !== "object" || Array.isArray(params.arguments))) ||
+        Object.keys(args).some((key) => key !== "tv") ||
+        (args.tv !== undefined && (typeof args.tv !== "string" || args.tv.length > 60))) {
+      return rpcResult(id, toolError("bad-args", "guide accepts only an optional TV name (tv)."));
+    }
+    return rpcResult(id, {
+      content: [{ type: "text", text: INSTRUCTIONS }],
+      structuredContent: { guide: INSTRUCTIONS, contract_version: CONTRACT_VERSION },
+    });
+  }
   if (IR_TOOL_NAMES.has(name) && irConfigured(env)) return rpcResult(id, await irCall(env, userId, origin, name, args));
   if (!TV_TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const [user, tvs] = await Promise.all([getUser(env.DB, userId), listUserTvs(env.DB, userId)]);
