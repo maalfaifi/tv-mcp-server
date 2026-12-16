@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.3.1
+# tv-mcp-server tool contract (`tv_*`), contract 0.3.2
 
 Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client** (Claude Code now;
 later Python host, Swift iOS app). Server and client written only from this directory must interoperate.
@@ -68,7 +68,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
 ## 2. Versioning
 
 - `contract_version` semver, in [`VERSION`](VERSION). Started **0.1.0**.
-- Major 0: **minor** bump breaking, **patch** only adds optional output fields or clarifies text. From 1.0.0 normal
+- Major 0: **minor** bump breaking, **patch** adds optional tools or output fields, or clarifies text. From 1.0.0 normal
   semver.
 - Clients detect it:
   1. `initialize` result: `serverInfo.name` `"androidtv-mcp-server"`, `serverInfo.version` = server build version,
@@ -78,6 +78,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   unknown result fields (patch additions), so MUST NOT validate server output against older schema with
   `additionalProperties: false`. Schemas here describe exactly `VERSION`; server tests use them strictly.
 - Changes:
+  - **0.3.2** (patch): optional task lifecycle tools for the activity glow.
   - **0.3.1** (patch, text only): section 1.1 describes accessibility path (default without local ADB link; D-pad,
     media keys, volume work there); `capabilities.local_adb` describes path calls take.
   - **0.3.0** (minor, breaking under 0.x): wire names lose `tv_` prefix (`tv_snapshot` = `snapshot` on wire).
@@ -114,7 +115,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.1"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.2"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools one page (no `nextCursor`), exactly `bundle.py` output |
@@ -139,7 +140,7 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.3.1` | Contract version |
+| `cv` | `0.3.2` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |
@@ -437,7 +438,7 @@ model.
 | Code | When | retryable | committed |
 |---|---|---|---|
 | `bad-args` | Arguments fail input schema or cross-field rule (e.g. `tv_volume set` without `level`) | no | no |
-| `target-stale` | Ref from old epoch or node gone | no | no |
+| `target-stale` | Ref from old epoch, node gone or inactive task ID | no | no |
 | `target-not-found` | Ref never issued this epoch | no | no |
 | `focus-failed` | Could not move focus to target (dead end, loop, lost focus) | no | **usually yes** (keys sent) |
 | `action-unsupported` | Not possible on this device/screen (e.g. `tv_focus` in opaque app, seek without session) | no | no |
@@ -447,7 +448,7 @@ model.
 | `app-not-installed` | No launchable app matches, or no app handles link | no | no |
 | `capture-blocked` | Screenshot refused (secure window) | no | no |
 | `permission-missing` | Prerequisite missing; `details.permission` says which. This server sends `accessibility` (service off) and `local_adb` (section 1.1); `ime`, `notification_listener`, `screen_capture` stay in enum for other servers | no | no |
-| `device-busy` | Another action running | yes | no |
+| `device-busy` | Another action running or task already active | yes | no |
 | `internal` | Server bug or Android exception | no | maybe |
 | `policy-blocked` | Safety floor refuses outright (typing into password/PIN field) | no | no |
 | `needs-confirmation` | Commit action looks like purchase, subscription, sign-in/out, account switch or settings change; ask user, retry with `confirmed: true` only on their yes (section 9.2) | no | no |
@@ -506,6 +507,9 @@ the TV from three things only: `initialize` `instructions`, tool descriptions, r
 
 | Tool | Kind | Input | Success `structuredContent` |
 |---|---|---|---|
+| `tv_task_start` | task | nonblank `goal` | `task_id`, `timeout_ms` |
+| `tv_task_heartbeat` | task | `task_id` | `task_id`, `timeout_ms` |
+| `tv_task_end` | task | `task_id`, `status` (success/failure/cancelled) | `task_id`, `status` |
 | `tv_guide` | read | none | `guide` (markdown), `contract_version` |
 | `tv_info` | read | none | `contract_version`, `device`, `capabilities`, `limits`, current `epoch` and `app` |
 | `tv_snapshot` | read | `region?` all/focus/dialog/ime, `screenshot?`, `max_side?`, `max_elements?` | `snapshot`, `capture?` (+ image block) |
@@ -541,6 +545,13 @@ dialogs or submit forms); `tv_focus`, `tv_launch`, `tv_home` `idempotentHint: tr
 `tv_wait_for` conditions: `settled`, `app` (value = package), `text` / `text_gone` (value = case-insensitive
 substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`. Structured (`condition` + `value`)
 rather than decisions file's `app:<pkg>` strings, so schemas can check them.
+
+### Task lifecycle
+
+One active goal per TV. Prefer host-managed start, heartbeat at half the returned timeout and end in cleanup
+(including errors and cancellation). Other calls neither require a task nor renew it. The accessibility service
+shows the edge glow while connected and the task is active. A second start returns `device-busy`. Only the
+current opaque ID can renew or end a task. Wrong, expired and ended IDs return `target-stale`.
 
 ## 13. Mapping to MCP: a full `tv_select` call
 

@@ -1,0 +1,66 @@
+{
+  "name": "task_end",
+  "title": "End a TV task",
+  "description": "Stop the activity glow when the goal succeeds, fails or is cancelled. Use only the task_id from your own tv_task_start.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "failure",
+          "cancelled"
+        ]
+      }
+    },
+    "required": [
+      "task_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failure",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "$ref": "../schemas/common.json#/$defs/ErrorResult"
+      }
+    ]
+  },
+  "annotations": {
+    "title": "End a TV task",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

@@ -24,6 +24,9 @@ public interface Device {
     /** True while the server's AccessibilityService is connected. */
     boolean accessibility();
 
+    /** Show or hide the accessibility overlay without interrupting input. */
+    default void setTaskActive(boolean active) {}
+
     /** The current screen, or null when the accessibility service is not connected. */
     UiScreen capture();
 

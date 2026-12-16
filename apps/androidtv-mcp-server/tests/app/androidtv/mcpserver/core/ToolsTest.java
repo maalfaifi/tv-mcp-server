@@ -27,9 +27,9 @@ public class ToolsTest {
         return (String) map(((List<?>) result.get("content")).get(0)).get("text");
     }
 
-    public void testContractHasSixteenTools() {
-        T.eq(16, bundle.tools.size());
-        T.eq("0.3.1", bundle.contractVersion);
+    public void testContractHasNineteenTools() {
+        T.eq(19, bundle.tools.size());
+        T.eq("0.3.2", bundle.contractVersion);
     }
 
     public void testGuideIsVerbatim() {
@@ -37,16 +37,16 @@ public class ToolsTest {
         T.check(!r.containsKey("isError"), "success");
         T.eq(bundle.instructions, text(r));
         T.eq(bundle.instructions, map(r.get("structuredContent")).get("guide"));
-        T.eq("0.3.1", map(r.get("structuredContent")).get("contract_version"));
+        T.eq("0.3.2", map(r.get("structuredContent")).get("contract_version"));
     }
 
     static final String WORKING = "back, focus, guide, home, info, key, launch, list_apps, media, open_link, screenshot, "
-            + "select, snapshot, type, volume, wait_for";
+            + "select, snapshot, task_end, task_heartbeat, task_start, type, volume, wait_for";
     public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("info", "{}");
         T.check(!r.containsKey("isError"), "success");
         Map<String, Object> sc = map(r.get("structuredContent"));
-        T.eq("0.3.1", sc.get("contract_version"));
+        T.eq("0.3.2", sc.get("contract_version"));
         T.eq("MiTV-MOOQ0", map(sc.get("device")).get("model"));
         T.eq("{\"accessibility\":true,\"local_adb\":true,\"ime\":false,\"media_session\":true,\"screenshot\":true,\"events\":false}",
                 Json.write(sc.get("capabilities")));
@@ -115,12 +115,58 @@ public class ToolsTest {
             String name = (String) def.get("name");
             T.check(WORKING.contains(name), name + " is implemented");
         }
-        T.eq(16, bundle.tools.size());
+        T.eq(19, bundle.tools.size());
     }
 
     public void testClipCountsCodePoints() {
         T.eq("ab", InfoTool.clip("abc", 2));
         T.eq("📺📺", InfoTool.clip("📺📺📺", 2));
         T.eq("", InfoTool.clip(null, 3));
+    }
+
+    public void testTaskLifecycle() {
+        try {
+            T.eq(true, call("task_start", "{\"goal\":\" \"}").get("isError"));
+            String previous = "stale";
+            for (String status : new String[]{"success", "failure", "cancelled"}) {
+                String goal = Json.write(Json.obj("goal", "Play Lo-fi"));
+                Map<String, Object> started = map(call("task_start", goal).get("structuredContent"));
+                String id = (String) started.get("task_id");
+                T.eq(true, call("task_start", goal).get("isError"));
+                T.eq(true, call("task_end", Json.write(Json.obj("task_id", previous, "status", status))).get("isError"));
+                T.eq(true, call("task_end", Json.write(Json.obj("task_id", id, "status", "unknown"))).get("isError"));
+                String beat = Json.write(Json.obj("task_id", id));
+                T.eq(started, map(call("task_heartbeat", beat).get("structuredContent")));
+                String end = Json.write(Json.obj("task_id", id, "status", status));
+                T.eq(status, map(call("task_end", end).get("structuredContent")).get("status"));
+                T.eq(true, call("task_heartbeat", beat).get("isError"));
+                previous = id;
+            }
+        } finally {
+            server.close();
+        }
+    }
+
+    public void testTaskDeadlineAndShutdown() {
+        FakeTv tv = new FakeTv();
+        TaskTools tasks = new TaskTools(tv, tv::uptimeMs);
+        Map<String, Object> goal = Json.obj("goal", "Play Lo-fi");
+        Map<String, Object> beat = Json.obj("task_id", tasks.start(goal).structured.get("task_id"));
+        T.eq(true, tv.taskActive);
+        tv.now += 100_000;
+        T.eq(false, tasks.update(beat, false).isError);
+        tv.now += 20_000;
+        tasks.expire();
+        T.eq(true, tv.taskActive);
+        tv.now += 100_000;
+        tasks.expire();
+        T.eq(false, tv.taskActive);
+        T.eq(true, tasks.update(beat, false).isError);
+        tasks.start(goal);
+        tv.now += 120_000;
+        T.eq(false, tasks.start(goal).isError);
+        tasks.close();
+        T.eq(false, tv.taskActive);
+        T.eq(true, tasks.start(goal).isError);
     }
 }

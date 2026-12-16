@@ -69,6 +69,7 @@ public final class McpServerService extends Service {
 
     private final Log log = new AndroidLog();
     private HttpServer server;
+    private McpServer mcp;
     private Discovery discovery;
     private boolean destroyed;
 
@@ -131,6 +132,7 @@ public final class McpServerService extends Service {
     public void onDestroy() {
         synchronized (this) {
             destroyed = true;
+            if (mcp != null) mcp.close();
             if (discovery != null) discovery.unregister();
             discovery = null;
             if (server != null) server.stop();
@@ -168,7 +170,7 @@ public final class McpServerService extends Service {
             local.elapsedRealtime = android.os.SystemClock::elapsedRealtime;
             local.imeState = new java.io.File(getFilesDir(), "ime_previous");
             local.input = new AccessibilityInput(this);
-            McpServer mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
+            mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);

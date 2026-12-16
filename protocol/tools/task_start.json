@@ -1,0 +1,53 @@
+{
+  "name": "task_start",
+  "title": "Start a TV task",
+  "description": "Show the activity glow for one user goal. Use a brief, nonblank goal without secrets. Save task_id for tv_task_heartbeat and tv_task_end. Skip if the host manages tasks.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "goal": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    },
+    "required": [
+      "goal"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "task_id",
+          "timeout_ms"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "$ref": "../schemas/common.json#/$defs/ErrorResult"
+      }
+    ]
+  },
+  "annotations": {
+    "title": "Start a TV task",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

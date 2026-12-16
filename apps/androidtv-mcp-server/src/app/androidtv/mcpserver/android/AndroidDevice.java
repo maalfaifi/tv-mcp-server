@@ -33,6 +33,11 @@ final class AndroidDevice implements Device {
     }
 
     @Override
+    public void setTaskActive(boolean active) {
+        TvAccessibilityService.setTaskActive(active);
+    }
+
+    @Override
     public boolean accessibility() {
         return TvAccessibilityService.get() != null;
     }
