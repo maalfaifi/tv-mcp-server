@@ -1,5 +1,7 @@
 # AskRemote
 
+[![CodeQL](https://github.com/maalfaifi/tv-mcp-server/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/maalfaifi/tv-mcp-server/actions/workflows/codeql.yml)
+
 **Let Claude, ChatGPT or Gemini control your Android TV.** Ask in plain words, "play lofi on YouTube", "open Netflix",
 "turn it down a bit", and the AI does it on your TV, the way you would with the remote.
 
