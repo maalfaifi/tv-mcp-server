@@ -39,7 +39,7 @@ jobs:
           upload: never
           category: /language:${{ matrix.language }}
 
-      - name: Filter lower-severity test findings
+      - name: Filter test-only findings
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/filtered"
