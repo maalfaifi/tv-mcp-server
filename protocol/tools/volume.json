@@ -1,11 +1,11 @@
 {
   "name": "volume",
   "title": "Change volume",
-  "description": "Change the TV volume: up or down one step, mute, unmute, or set to a level 0-100 (level required for set). Returns the volume afterwards; level is null when the TV cannot report it (e.g. sound goes to a soundbar over HDMI).",
+  "description": "Change the TV volume directly. Use key for navigating on-screen menus. Only set takes a level (0-100). Omitting it for set or sending it for another action returns bad-args. Returns the resulting volume with a null level if the TV cannot report it, for example with an HDMI soundbar. In that case set returns action-unsupported. Try up or down instead.",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "action": {"type": "string", "enum": ["up", "down", "mute", "unmute", "set"]},
+      "action": {"description": "Use up or down for one step, mute or unmute for sound control, or set for an absolute level.", "type": "string", "enum": ["up", "down", "mute", "unmute", "set"]},
       "level": {"description": "Target level for set, 0-100.", "type": "integer", "minimum": 0, "maximum": 100}
     },
     "required": ["action"],

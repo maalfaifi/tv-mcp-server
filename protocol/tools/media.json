@@ -1,12 +1,12 @@
 {
   "name": "media",
   "title": "Control playback",
-  "description": "Control what is playing: play, pause, toggle, stop, next, previous, fast_forward, rewind, seek_relative (seconds, negative = back) or seek_to (seconds from the start). Works in any app with a media session, including blind ones like Netflix, without needing the screen. Returns the playback state afterwards; check it to confirm the video really plays. Seeking needs an active media session (action-unsupported otherwise); the other commands fall back to media keys.",
+  "description": "Control playback without navigating the screen, even in apps like Netflix. Prefer media for playback and key for navigating player controls. Seeking requires an active media session that supports seeking. If it returns action-unsupported, try fast_forward or rewind. Non-seek actions can fall back to media keys. Check the returned playback state to confirm the result. The via field identifies the session or key path.",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "action": {"type": "string", "enum": ["play", "pause", "toggle", "stop", "next", "previous", "fast_forward", "rewind", "seek_relative", "seek_to"]},
-      "seconds": {"description": "Required for seek_relative (may be negative) and seek_to (0 or more).", "type": "integer", "minimum": -86400, "maximum": 86400}
+      "action": {"description": "Playback command. Use play or pause for a known target state, toggle to reverse it, and seek_to or seek_relative for precise positioning.", "type": "string", "enum": ["play", "pause", "toggle", "stop", "next", "previous", "fast_forward", "rewind", "seek_relative", "seek_to"]},
+      "seconds": {"description": "For seek_relative, signed seconds from now (negative rewinds). For seek_to, seconds from the start (zero or more). Required for both, omitted otherwise.", "type": "integer", "minimum": -86400, "maximum": 86400}
     },
     "required": ["action"],
     "additionalProperties": false

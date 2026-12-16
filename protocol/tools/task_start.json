@@ -1,14 +1,15 @@
 {
   "name": "task_start",
   "title": "Start a TV task",
-  "description": "Call FIRST for every TV request, including read-only checks and single actions. Call tv_task_end before replying. Use a brief, nonblank goal without secrets. Save task_id for tv_task_heartbeat and tv_task_end. Skip only when the host explicitly manages this task or the TV lacks support.",
+  "description": "Call FIRST to start a task for every TV request, including read-only checks and single actions. Skip only when the host explicitly manages this task or the TV lacks support. Keep secrets out of goal. Save the returned task_id and timeout_ms (120000). Call task_heartbeat every 60 seconds while working and task_end before replying. Until the task ends or expires, another start on this TV returns device-busy.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "goal": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "Brief, nonblank summary of the user's request. Omit secrets and personal details."
       }
     },
     "required": [

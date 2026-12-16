@@ -14,9 +14,9 @@ later Python host, Swift iOS app). Server and client written only from this dire
 | `bundle.py` | Emits self-contained `tools/list` array the server serves |
 | `tests/test_contract.py` | Offline contract checks (stdlib only, Python 3.9+) |
 
-**Naming.** Wire names bare (`snapshot`, `open_link`); file `<wire name>.json`. MCP clients prefix with registered
-server name: server `tv` shows `tv_snapshot`. README, `guide.md`, tool descriptions write `tv_` spelling (what the
-model calls).
+**Naming.** Wire names bare (`snapshot`, `open_link`); file `<wire name>.json`. Cross-references in `tools/list` use the
+advertised wire names. This README and `guide.md` use the `tv_` prefix a client may add (e.g. `tv_snapshot`).
+Use the names exposed by the client.
 
 Background: [`docs/architecture/decisions.md`](../docs/architecture/decisions.md) and
 [`docs/architecture/archive/architecture-draft.md`](../docs/architecture/archive/architecture-draft.md) sections 4-6.

@@ -1,7 +1,7 @@
 {
   "name": "home",
   "title": "Go to the home screen",
-  "description": "Return to the Google TV home screen. Use it to reset when lost or stuck. To open an app, tv_launch is better than navigating from home. The result includes the home screen's snapshot.",
+  "description": "Return to the Google TV home screen when lost or stuck. Use back to retreat one step or launch to open a specific app directly. Returns a change summary and a new snapshot if the screen epoch changed. Set screenshot to true for a visual check of the result.",
   "inputSchema": {
     "type": "object",
     "properties": {
