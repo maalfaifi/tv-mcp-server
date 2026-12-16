@@ -52,7 +52,7 @@ const LIST_TVS_TOOL = {
   description:
     "Lists the TVs paired with this account: the name to pass as `tv`, whether each is online, its model and contract version. Call it when a call needs `tv` or a TV is offline.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 
 const TV_TOOL_NAMES = new Set(bundle.tools.map((t) => t.name));
