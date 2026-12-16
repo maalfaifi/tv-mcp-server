@@ -1,7 +1,7 @@
 {
   "name": "task_end",
   "title": "End a TV task",
-  "description": "Stop the activity glow when the goal succeeds, fails or is cancelled. Use only the task_id from your own tv_task_start.",
+  "description": "Call LAST before replying for every task you started, including failures and cancellations. Use only the task_id from your own tv_task_start.",
   "inputSchema": {
     "type": "object",
     "properties": {

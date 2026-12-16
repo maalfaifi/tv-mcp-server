@@ -1,7 +1,7 @@
 {
   "name": "task_start",
   "title": "Start a TV task",
-  "description": "Show the activity glow for one user goal. Use a brief, nonblank goal without secrets. Save task_id for tv_task_heartbeat and tv_task_end. Skip if the host manages tasks.",
+  "description": "Call FIRST for every TV request, including read-only checks and single actions. Call tv_task_end before replying. Use a brief, nonblank goal without secrets. Save task_id for tv_task_heartbeat and tv_task_end. Skip only when the host explicitly manages this task or the TV lacks support.",
   "inputSchema": {
     "type": "object",
     "properties": {
