@@ -35,7 +35,7 @@ export const IR_TOOLS: Json[] = [
     description:
       "Lists the infrared remotes of the user's Smart Life (Tuya) IR hub: each remote's name to pass as `remote`, what it controls (TV, set-top box, air conditioner...) and its keys. IR tools work even when the TV is off: use them for the TV's power, for a satellite or cable receiver, and for the air conditioner. Call it first.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "ir_send",
