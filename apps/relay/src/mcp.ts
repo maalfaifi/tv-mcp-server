@@ -195,6 +195,12 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
   }
   if (IR_TOOL_NAMES.has(name) && irConfigured(env)) return rpcResult(id, await irCall(env, userId, origin, name, args));
   if (!TV_TOOL_NAMES.has(name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
+  // Older TVs only understand cmd. Updated TVs accept it as a legacy alias.
+  if ((name === "media" || name === "volume") && "action" in args) {
+    if ("cmd" in args) return rpcResult(id, toolError("bad-args", "Provide action or legacy cmd, never both."));
+    args.cmd = args.action;
+    delete args.action;
+  }
   const [user, tvs] = await Promise.all([getUser(env.DB, userId), listUserTvs(env.DB, userId)]);
   const resolved = resolveTv(user ? tvs : [], args.tv); // no user = just deleted, its TVs are gone too
   if (!resolved.ok) return rpcResult(id, resolved.result);

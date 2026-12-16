@@ -44,39 +44,45 @@ public class VolumeToolTest {
         return (String) map(map(map(r.get("structuredContent")).get("error"))).get("code");
     }
 
+    public void testLegacyCommand() {
+        T.check(!call("{\"cmd\":\"up\"}").containsKey("isError"), "legacy cmd");
+        T.eq("bad-args", code(call("{\"cmd\":\"up\",\"action\":\"down\"}")));
+        T.eq("bad-args", code(call("{\"cmd\":\"invalid\"}")));
+    }
+
     public void testUpDownWithKeys() {
-        T.eq(Json.obj("level", 6, "muted", false, "controllable", true), volume(call("{\"cmd\":\"up\"}")));
+        T.eq(Json.obj("level", 6, "muted", false, "controllable", true), volume(call("{\"action\":\"up\"}")));
         T.eq("shell:input keyevent 24", tv.adb.last());
-        T.eq(5, volume(call("{\"cmd\":\"down\"}")).get("level"));
+        T.eq(5, volume(call("{\"action\":\"down\"}")).get("level"));
         T.eq("shell:input keyevent 25", tv.adb.last());
     }
 
     public void testSetUsesTheMusicStream() {
-        Map<String, Object> r = call("{\"cmd\":\"set\",\"level\":37}");
+        Map<String, Object> r = call("{\"action\":\"set\",\"level\":37}");
         T.eq(37, volume(r).get("level"));
         T.eq("shell:media volume --stream 3 --set 37", tv.adb.last());
         T.eq("Volume set to 37", map(map(r.get("structuredContent")).get("change")).get("action"));
     }
 
     public void testMuteIsIdempotent() {
-        T.eq(true, volume(call("{\"cmd\":\"mute\"}")).get("muted"));
+        T.eq(true, volume(call("{\"action\":\"mute\"}")).get("muted"));
         int sent = tv.adb.ran.size();
-        T.eq(true, volume(call("{\"cmd\":\"mute\"}")).get("muted"));
+        T.eq(true, volume(call("{\"action\":\"mute\"}")).get("muted"));
         T.eq(sent, tv.adb.ran.size()); // already muted: no key, which would toggle it back
-        T.eq(false, volume(call("{\"cmd\":\"unmute\"}")).get("muted"));
+        T.eq(false, volume(call("{\"action\":\"unmute\"}")).get("muted"));
     }
 
     public void testBadArgsAndNoLink() {
-        T.eq("bad-args", code(call("{\"cmd\":\"set\"}")));
-        T.eq("bad-args", code(call("{\"cmd\":\"up\",\"level\":3}")));
-        T.eq("bad-args", code(call("{\"cmd\":\"set\",\"level\":101}")));
+        T.eq("bad-args", code(call("{\"action\":\"set\"}")));
+        T.eq("bad-args", code(call("{\"action\":\"up\",\"level\":3}")));
+        T.eq("bad-args", code(call("{\"action\":\"set\",\"level\":101}")));
         T.eq(0, tv.adb.ran.size());
         tv.adb.status = new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off");
-        T.eq("permission-missing", code(call("{\"cmd\":\"up\"}")));
+        T.eq("permission-missing", code(call("{\"action\":\"up\"}")));
     }
 
     public void testUnknownRangeCannotSet() {
         tv.adb.output = s -> new byte[0];
-        T.eq("action-unsupported", code(call("{\"cmd\":\"set\",\"level\":10}")));
+        T.eq("action-unsupported", code(call("{\"action\":\"set\",\"level\":10}")));
     }
 }

@@ -134,6 +134,34 @@ describe("/mcp tools/call", () => {
     expect(seen[1]).toMatchObject({ id: 42, params: { name: "snapshot", arguments: {} } });
   });
 
+  it("forwards media and volume as cmd for older TVs and rejects ambiguous arguments", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user);
+    const seen: unknown[] = [];
+    await connectTv(tv, {
+      handler: (m) => {
+        seen.push(m.params);
+        return { jsonrpc: "2.0", id: m.id, result: { content: [] } };
+      },
+    });
+    const { access_token } = await getAccessToken(user);
+    const call = async (name: string, args: object) => rpc(await mcp(access_token, "tools/call", { name, arguments: args }));
+    await call("media", { action: "seek_to", seconds: 42 });
+    await call("volume", { action: "set", level: 10 });
+    await call("media", { cmd: "play" });
+    await call("volume", { cmd: "mute" });
+    for (const cmd of ["play", "pause"]) {
+      const bad = await call("media", { action: "play", cmd });
+      expect(bad.result.structuredContent.error.code).toBe("bad-args");
+    }
+    expect(seen).toEqual([
+      { name: "media", arguments: { cmd: "seek_to", seconds: 42 } },
+      { name: "volume", arguments: { cmd: "set", level: 10 } },
+      { name: "media", arguments: { cmd: "play" } },
+      { name: "volume", arguments: { cmd: "mute" } },
+    ]);
+  });
+
   it("returns the TV's JSON-RPC error with the client's id", async () => {
     const user = await createUser();
     const tv = await pairTv(user);

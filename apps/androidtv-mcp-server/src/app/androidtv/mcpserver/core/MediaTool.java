@@ -34,9 +34,9 @@ public final class MediaTool implements Tool {
         final String cmd;
         final Integer seconds;
         try {
-            Args a = new Args("media", arguments, "cmd", "seconds");
-            cmd = a.oneOf("cmd", null, Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
-                    "fast_forward", "rewind", "seek_relative", "seek_to"), true);
+            Args a = new Args("media", arguments, "action", "cmd", "seconds");
+            cmd = a.action(Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
+                    "fast_forward", "rewind", "seek_relative", "seek_to"));
             boolean has = arguments.containsKey("seconds");
             int s = a.integer("seconds", 0, -86400, 86400);
             seconds = has ? s : null;

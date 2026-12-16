@@ -23,8 +23,8 @@ public final class VolumeTool implements Tool {
         final String cmd;
         final int level;
         try {
-            Args a = new Args("volume", arguments, "cmd", "level");
-            cmd = a.oneOf("cmd", null, Arrays.asList("up", "down", "mute", "unmute", "set"), true);
+            Args a = new Args("volume", arguments, "action", "cmd", "level");
+            cmd = a.action(Arrays.asList("up", "down", "mute", "unmute", "set"));
             boolean has = arguments.containsKey("level");
             level = a.integer("level", -1, 0, 100);
             if (cmd.equals("set") && !has) throw a.bad("set needs level (0-100)");

@@ -523,10 +523,13 @@ the TV from three things only: `initialize` `instructions`, tool descriptions, r
 | `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed via server IME, for fields refusing set-text). `submit` sends field's own editor action (search, go) through IME, else ENTER |
 | `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
 | `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
-| `tv_media` | action | `cmd` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
-| `tv_volume` | action | `cmd` up/down/mute/unmute/set, `level?` 0-100 | `change`, `snapshot?`, `volume` |
+| `tv_media` | action | `action` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
+| `tv_volume` | action | `action` up/down/mute/unmute/set, `level?` 0-100 | `change`, `snapshot?`, `volume` |
 | `tv_back` | action | `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_home` | action | `screenshot?` | `change`, `snapshot?`, `capture?` |
+
+`tv_media` and `tv_volume` accept legacy `cmd` in place of `action` for older clients. Send only the field
+listed by the connected server in `tools/list`. Sending both returns `bad-args`, even if the values match.
 
 "commit" = subject to needs-confirmation check (section 9.2). Action result's `snapshot` present iff
 `change.epoch_changed`. Cross-field rules schemas can't express (server returns `bad-args`): `tv_volume set` needs
