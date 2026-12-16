@@ -1,7 +1,7 @@
 {
   "name": "launch",
   "title": "Open an app",
-  "description": "Open an app by package name (e.g. com.google.android.youtube.tv) or by its exact launcher label (e.g. YouTube). Faster and more reliable than navigating the home screen. If you are not sure of the package, call tv_list_apps first; never guess. Fails with app-not-installed if nothing matches. The result includes the new app's snapshot; some apps start on a profile or account picker, and choosing one is the user's decision.",
+  "description": "Open an app by package name (e.g. com.google.android.youtube.tv) or by its exact launcher label (e.g. YouTube). Faster and more reliable than navigating the home screen. If you are not sure of the package, call list_apps first; never guess. Fails with app-not-installed if nothing matches. Returns the package and a new snapshot if the screen epoch changed; some apps start on a profile or account picker, and choosing one is the user's decision.",
   "inputSchema": {
     "type": "object",
     "properties": {

@@ -1,13 +1,13 @@
 {
   "name": "wait_for",
   "title": "Wait for a condition",
-  "description": "Wait until something happens on the TV, without pressing anything: settled (screen stopped changing), app (value = package in the foreground), text / text_gone (value = text that appears / disappears on screen, case-insensitive substring; unreliable in opaque apps), playing / paused (playback state), ime_shown / ime_hidden (keyboard). Use after an action that starts something slow (app start, video load) instead of repeated snapshots. Fails with timeout if the condition is not met in timeout_s.",
+  "description": "Wait for a TV condition without sending input. Use after slow actions such as opening an app or loading video to avoid polling snapshot. Text checks are unreliable in opaque apps. Playing and paused require playback access (see info). Success returns met=true, waited_ms, a change summary and a snapshot if the screen epoch changed. Returns timeout if the condition is not met within timeout_s.",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "condition": {"type": "string", "enum": ["settled", "app", "text", "text_gone", "playing", "paused", "ime_shown", "ime_hidden"]},
-      "value": {"description": "Required for app, text and text_gone; ignored otherwise.", "type": "string", "minLength": 1, "maxLength": 200},
-      "timeout_s": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10}
+      "condition": {"description": "Choose settled for a stable screen, app for the foreground package, text or text_gone for a case-insensitive substring, playing or paused for playback, or ime_shown or ime_hidden for the keyboard.", "type": "string", "enum": ["settled", "app", "text", "text_gone", "playing", "paused", "ime_shown", "ime_hidden"]},
+      "value": {"description": "Package name for app, substring for text or text_gone. Required for these conditions, ignored otherwise.", "type": "string", "minLength": 1, "maxLength": 200},
+      "timeout_s": {"description": "Maximum wait in seconds. Allow more time for slow app launches.", "type": "integer", "minimum": 1, "maximum": 30, "default": 10}
     },
     "required": ["condition"],
     "additionalProperties": false

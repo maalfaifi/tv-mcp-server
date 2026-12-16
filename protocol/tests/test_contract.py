@@ -328,6 +328,12 @@ class TestSchemas(unittest.TestCase):
             self.assertIn("[ref]", tools()[stem][1]["description"], stem)
         self.assertIn("never guess", tools()["launch"][1]["description"])
 
+    def test_advertised_input_descriptions(self):
+        for tool in bundle.bundle()["tools"]:
+            for key, schema in tool["inputSchema"]["properties"].items():
+                with self.subTest(tool=tool["name"], parameter=key):
+                    self.assertTrue(schema.get("description", "").strip())
+
     def test_bundle_is_self_contained(self):
         b = bundle.bundle()
         self.assertEqual(b["contract_version"], bundle.contract_version())

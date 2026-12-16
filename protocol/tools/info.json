@@ -1,7 +1,7 @@
 {
   "name": "info",
   "title": "TV info",
-  "description": "Describe the TV and the server: device model, screen size, contract version, which capabilities are available (accessibility tree, key injection, Unicode typing, playback state, screenshots) and the limits. Call once after tv_task_start at the start of a session, or after a permission-missing error.",
+  "description": "Check the TV model, screen size, contract version, capabilities (accessibility tree, key injection, Unicode typing, playback state, screenshots) and limits. Call once after task_start at the start of a session, or after a permission-missing error. Use guide for operating instructions and snapshot for current screen content.",
   "inputSchema": {
     "type": "object",
     "properties": {},

@@ -1,7 +1,7 @@
 {
   "name": "guide",
   "title": "How to operate this TV",
-  "description": "Return the operating guide for this TV: how refs and snapshots work, when to use refs versus arrow keys, Google TV launcher quirks, which apps are screenshot-only or blind, deep links, and the needs-confirmation safety flow. Call it once before your first action if you have not read the server instructions.",
+  "description": "Return the TV operating guide and contract version. Call once before your first action if you have not read the server instructions. Covers refs and snapshots, when to use refs versus arrow keys, Google TV launcher quirks, screenshot-only or blind apps, deep links and the needs-confirmation safety flow. Use info for device capabilities.",
   "inputSchema": {
     "type": "object",
     "properties": {},

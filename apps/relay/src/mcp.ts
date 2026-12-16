@@ -42,7 +42,7 @@ export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
 
 const TV_PROPERTY = {
   type: "string",
-  description: "TV name from list_tvs. Omit when the account has one TV.",
+  description: "Use the tv identifier from list_tvs for the target TV. Keep it the same throughout a task. Omit it for a single paired TV.",
   maxLength: 60,
 };
 
@@ -50,7 +50,7 @@ const LIST_TVS_TOOL = {
   name: "list_tvs",
   title: "List TVs",
   description:
-    "Lists the TVs paired with this account: the name to pass as `tv`, whether each is online, its model and contract version. Call it when a call needs `tv` or a TV is offline.",
+    "List paired TVs with their tv identifier, display name, online status, model, contract version and last_seen time. Use tv to choose among multiple TVs or check which are online. Skip this lookup when your only TV is already known and online.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };

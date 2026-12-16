@@ -1,7 +1,7 @@
 {
   "name": "back",
   "title": "Go back",
-  "description": "Press BACK: close a dialog, the keyboard or a menu, or leave the current screen. Works in every app, blind ones included. Read the change summary: if the screen changed, the result includes the new snapshot.",
+  "description": "Press BACK once to close a dialog, keyboard or menu, or leave the current screen. Works even in apps without readable elements. Check the change summary before repeating: another press may exit the app. Use home to return directly to the launcher. A new snapshot is included when the screen epoch changes. Set screenshot=true to see where you landed in an opaque app.",
   "inputSchema": {
     "type": "object",
     "properties": {
