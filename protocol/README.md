@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.3.3
+# tv-mcp-server tool contract (`tv_*`), contract 0.3.4
 
 Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client** (Claude Code now;
 later Python host, Swift iOS app). Server and client written only from this directory must interoperate.
@@ -78,6 +78,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   unknown result fields (patch additions), so MUST NOT validate server output against older schema with
   `additionalProperties: false`. Schemas here describe exactly `VERSION`; server tests use them strictly.
 - Changes:
+  - **0.3.4** (patch): advertise `action` for media and volume, still accept legacy `cmd`.
   - **0.3.3** (patch): clarify task boundaries and serve the relay guide directly.
   - **0.3.2** (patch): optional task lifecycle tools for the activity glow.
   - **0.3.1** (patch, text only): section 1.1 describes accessibility path (default without local ADB link; D-pad,
@@ -116,7 +117,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.3"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.3.4"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools one page (no `nextCursor`), exactly `bundle.py` output |
@@ -141,7 +142,7 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.3.3` | Contract version |
+| `cv` | `0.3.4` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |
