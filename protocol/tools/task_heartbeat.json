@@ -1,0 +1,53 @@
+{
+  "name": "task_heartbeat",
+  "title": "Renew a TV task",
+  "description": "Reset the active task timeout to timeout_ms. Call halfway through the timeout while working on the same goal.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "task_id"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "task_id",
+          "timeout_ms"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "$ref": "../schemas/common.json#/$defs/ErrorResult"
+      }
+    ]
+  },
+  "annotations": {
+    "title": "Renew a TV task",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

@@ -6,11 +6,11 @@
     "content": [
       {
         "type": "text",
-        "text": "Android TV MCP server 0.3.0, contract 0.3.1. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session yes, screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
+        "text": "Android TV MCP server 0.3.0, contract 0.3.2. Xiaomi MiTV_MOOQ0, Android 10 (SDK 29), 1920x1080.\nCapabilities: accessibility yes, local_adb yes, ime yes, media_session yes, screenshot yes, events no.\nForeground: com.google.android.tvlauncher (epoch 7)."
       }
     ],
     "structuredContent": {
-      "contract_version": "0.3.1",
+      "contract_version": "0.3.2",
       "mcp_protocol_versions": [
         "2025-06-18",
         "2025-03-26"

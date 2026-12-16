@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -18,6 +20,34 @@ import app.androidtv.mcpserver.core.UiEvents;
  */
 public final class TvAccessibilityService extends AccessibilityService {
     private static volatile TvAccessibilityService instance;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile boolean taskActive;
+    private TaskGlow glow;
+
+    /** Worker and watchdog threads publish the desired state. Only the main thread owns windows. */
+    public static void setTaskActive(boolean active) {
+        taskActive = active;
+        MAIN.post(() -> {
+            TvAccessibilityService service = instance;
+            if (service != null) service.syncGlow();
+        });
+    }
+
+    private void syncGlow() {
+        if (taskActive) {
+            if (glow == null) glow = new TaskGlow(this);
+            glow.show();
+        } else if (glow != null) {
+            glow.hide();
+        }
+    }
+
+    private void disconnect() {
+        if (instance == this) instance = null;
+        if (glow != null) glow.remove();
+        glow = null;
+    }
+
     /** Static so tools keep a consistent view across service reconnects. */
     static final UiEvents EVENTS = new UiEvents();
     private static final ConcurrentHashMap<String, Boolean> IS_ACTIVITY = new ConcurrentHashMap<>();
@@ -31,20 +61,21 @@ public final class TvAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        syncGlow();
         EVENTS.changed(SystemClock.uptimeMillis());
         android.util.Log.i(AndroidLog.TAG, "accessibility service connected");
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
-        instance = null;
+        disconnect();
         android.util.Log.i(AndroidLog.TAG, "accessibility service unbound");
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        instance = null;
+        disconnect();
         super.onDestroy();
     }
 

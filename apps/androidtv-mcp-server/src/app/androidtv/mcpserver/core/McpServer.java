@@ -48,6 +48,10 @@ public final class McpServer {
         this.log = log;
     }
 
+    public void close() {
+        tools.close();
+    }
+
     /** Handles raw body bytes: parse errors and batches become HTTP 400 with a JSON-RPC error (id null). */
     public Reply handle(byte[] body) {
         Object message;

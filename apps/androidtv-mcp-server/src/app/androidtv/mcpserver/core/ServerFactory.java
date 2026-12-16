@@ -54,6 +54,11 @@ public final class ServerFactory {
         TvState tv = new TvState(device, local, ime);
         tv.log = local.log;
         ToolRegistry registry = new ToolRegistry(bundle.tools);
+        TaskTools tasks = new TaskTools(device, local.elapsedRealtime != null ? local.elapsedRealtime : device::uptimeMs);
+        registry.onClose(tasks::close);
+        registry.implement("task_start", tasks::start);
+        registry.implement("task_end", args -> tasks.update(args, true));
+        registry.implement("task_heartbeat", args -> tasks.update(args, false));
         registry.implement("guide", new GuideTool(bundle));
         registry.implement("info", new InfoTool(bundle, registry, info, tv));
         registry.implement("snapshot", new SnapshotTool(tv));

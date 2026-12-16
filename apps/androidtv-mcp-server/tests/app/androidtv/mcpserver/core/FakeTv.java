@@ -50,6 +50,9 @@ final class FakeTv implements Device {
     /** What dumpsys media_session / audio print on this TV (tests set real dumps). */
     String mediaDump = "";
     String audioDump = "";
+    boolean taskActive;
+    @Override public void setTaskActive(boolean active) { taskActive = active; }
+
     long now = 1_000_000;
     long lastChange = now;
     final Deque<String> stack = new ArrayDeque<>();
