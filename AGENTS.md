@@ -46,3 +46,19 @@ untested, next steps) goes only there; replace old status, don't append.
 - Docs: each fact in one place (docs/README.md index); link, don't copy. Fragments over sentences, no filler, plain
   words. Decision ids only in decisions.md, finding ids only in security review, task ids only in live suite guide.
   Exceptions, full wording: `protocol/guide.md` (prompt; change = behaviour change), `docs/legal/`.
+
+## Releases
+- Version V from `protocol/VERSION`. Run `scripts/test.sh`, build the signed release with
+  `TVMCP_RELAY_URL=https://askremote.app`, verify version and signer against the last release.
+- Open a PR, check CI, merge, sync `main`, delete the local and remote feature branch. Tag the merged commit
+  `vV`. Follow [relay deployment](docs/guides/deploy-relay.md) when deploying. Verify the public APK matches
+  the signed build byte for byte.
+- GitHub title `AskRemote V`, asset `askremote-V.apk`. Follow [v0.3.2](https://github.com/maalfaifi/tv-mcp-server/releases/tag/v0.3.2)
+  in this order, replacing V and computing both hashes from the release artifact.
+  1. AskRemote TV app (Android TV / Google TV), contract V. Same build as https://askremote.app/apk.
+  2. **What’s new** — short user-facing changes and any upgrade steps.
+  3. **Install** — Downloader on TV, `askremote.app/apk` or the attached APK, install and pair.
+  4. **Verify the download** — separate SHA-256 bullets for the named APK and signing certificate.
+     Include `shasum -a 256 askremote-V.apk`, `apksigner verify --print-certs askremote-V.apk` and the
+     same-certificate update requirement.
+- Verify the published tag, notes and asset digest. Replace release status in `CLAUDE.local.md`.
