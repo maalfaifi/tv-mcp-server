@@ -184,10 +184,10 @@ public final class ContractDump {
                 new BearerAuth(() -> Fixtures.TOKEN));
         mt.mediaDump = MediaDumpTest.dump("media_session.playing");
         String[][] media = {
-            {"media.pause-session", "media", "{\"cmd\":\"pause\"}"},
-            {"media.play-session", "media", "{\"cmd\":\"play\"}"},
-            {"media.seek-session", "media", "{\"cmd\":\"seek_relative\",\"seconds\":-30}"},
-            {"media.seek-without-seconds", "media", "{\"cmd\":\"seek_to\"}"},
+            {"media.pause-session", "media", "{\"action\":\"pause\"}"},
+            {"media.play-session", "media", "{\"action\":\"play\"}"},
+            {"media.seek-session", "media", "{\"action\":\"seek_relative\",\"seconds\":-30}"},
+            {"media.seek-without-seconds", "media", "{\"action\":\"seek_to\"}"},
         };
         for (String[] c : media) {
             dump(mh, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
@@ -195,16 +195,16 @@ public final class ContractDump {
         }
         mt.mediaDump = MediaDumpTest.dump("media_session.idle");
         dump(mh, out, "call.media.seek-no-session", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
-                + "\"params\":{\"name\":\"media\",\"arguments\":{\"cmd\":\"seek_to\",\"seconds\":60}}}");
+                + "\"params\":{\"name\":\"media\",\"arguments\":{\"action\":\"seek_to\",\"seconds\":60}}}");
         tv.accessibility = true; // no session and no helper: a media key
         dump(handler, out, "call.media.play-key", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\","
-                + "\"params\":{\"name\":\"media\",\"arguments\":{\"cmd\":\"play\"}}}");
+                + "\"params\":{\"name\":\"media\",\"arguments\":{\"action\":\"play\"}}}");
 
         tv.audioDump = MediaDumpTest.dump("audio.speaker");
         String[][] vol = {
-            {"volume.up", "{\"cmd\":\"up\"}"},
-            {"volume.set", "{\"cmd\":\"set\",\"level\":20}"},
-            {"volume.set-without-level", "{\"cmd\":\"set\"}"},
+            {"volume.up", "{\"action\":\"up\"}"},
+            {"volume.set", "{\"action\":\"set\",\"level\":20}"},
+            {"volume.set-without-level", "{\"action\":\"set\"}"},
         };
         for (String[] c : vol) {
             dump(handler, out, "call." + c[0], "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\","

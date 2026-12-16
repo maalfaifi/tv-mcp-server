@@ -57,6 +57,12 @@ final class Args {
         return s;
     }
 
+    /** Media and volume still accept cmd from clients with the old tool schema. */
+    String action(List<String> values) throws TvState.Failure {
+        if (args.containsKey("cmd") && args.containsKey("action")) throw bad("supply only action or cmd");
+        return oneOf(args.containsKey("cmd") ? "cmd" : "action", null, values, true);
+    }
+
     String oneOf(String key, String dflt, List<String> values, boolean required) throws TvState.Failure {
         Object v = args.get(key);
         if (v == null && !args.containsKey(key)) {

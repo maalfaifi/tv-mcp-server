@@ -1,0 +1,9 @@
+{
+  "tool": "media",
+  "kind": "input",
+  "description": "Seek backwards by 10 seconds.",
+  "payload": {
+    "action": "seek_relative",
+    "seconds": -10
+  }
+}

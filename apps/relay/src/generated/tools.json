@@ -285,7 +285,7 @@
    "inputSchema": {
     "type": "object",
     "properties": {
-     "cmd": {
+     "action": {
       "type": "string",
       "enum": [
        "play",
@@ -308,7 +308,7 @@
      }
     },
     "required": [
-     "cmd"
+     "action"
     ],
     "additionalProperties": false
    },
@@ -634,7 +634,7 @@
    "inputSchema": {
     "type": "object",
     "properties": {
-     "cmd": {
+     "action": {
       "type": "string",
       "enum": [
        "up",
@@ -652,7 +652,7 @@
      }
     },
     "required": [
-     "cmd"
+     "action"
     ],
     "additionalProperties": false
    },

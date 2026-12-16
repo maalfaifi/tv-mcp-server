@@ -3,7 +3,7 @@
   "kind": "input",
   "description": "Set the volume to 20%.",
   "payload": {
-    "cmd": "set",
+    "action": "set",
     "level": 20
   }
 }

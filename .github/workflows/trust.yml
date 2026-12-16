@@ -1,0 +1,72 @@
+name: MCP Trust Checker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    outputs:
+      badge: ${{ steps.scan.outputs.badge }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan the advertised TV tool manifest
+        id: scan
+        env:
+          npm_config_ignore_scripts: 'true'
+        run: |
+          python3 protocol/bundle.py > "$RUNNER_TEMP/tools.json"
+          cd "$RUNNER_TEMP"
+          scan() { npx --yes mcptrustchecker@1.18.1 scan tools.json "$@"; }
+          scan --json > report.json
+          jq -e --slurpfile manifest tools.json '
+            .stats.tools > 0 and .stats.tools == ($manifest[0].tools | length)
+          ' report.json
+          jq '{stats, score, findings}' report.json
+          scan --badge > badge.json
+          jq -e --slurpfile report report.json '
+            .message == ($report[0].score | "\(.grade) (\(.score))")
+          ' badge.json
+          echo "badge=$(jq -c '.label = "MCP trust (manifest)"' badge.json)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: scan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publish-trust-badge
+    steps:
+      - name: Publish badge JSON on the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BADGE: ${{ needs.scan.outputs.badge }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ "$(gh api "$repo/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then exit 0; fi
+          git init -b badges
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          if git ls-remote --exit-code origin refs/heads/badges; then
+            git fetch --depth=1 origin badges
+            git reset --hard FETCH_HEAD
+          fi
+          printf '%s\n' "$BADGE" > trust.json
+          git add trust.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update MCP trust badge for $GITHUB_SHA"
+          git push origin HEAD:refs/heads/badges

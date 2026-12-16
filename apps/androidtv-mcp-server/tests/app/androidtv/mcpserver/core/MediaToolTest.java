@@ -41,13 +41,19 @@ public class MediaToolTest {
         return (String) map(sc(r).get("error")).get("code");
     }
 
+    public void testLegacyCommand() {
+        T.check(!media("{\"cmd\":\"play\"}").containsKey("isError"), "legacy cmd");
+        T.eq("bad-args", code(media("{\"cmd\":\"play\",\"action\":\"pause\"}")));
+        T.eq("bad-args", code(media("{\"cmd\":\"invalid\"}")));
+    }
+
     public void testPauseGoesToTheSessionAndReportsTheNewState() {
         tv.mediaDump = MediaDumpTest.dump("media_session.playing");
         pipe.reply = line -> {
             if (line.startsWith("media ")) tv.mediaDump = MediaDumpTest.dump("media_session.paused");
             return "ok\n";
         };
-        Map<String, Object> r = media("{\"cmd\":\"pause\"}");
+        Map<String, Object> r = media("{\"action\":\"pause\"}");
         T.check(!r.containsKey("isError"), "success: " + r);
         T.eq("[media com.google.android.youtube.tv pause 0]", pipe.written.toString());
         T.eq("session", sc(r).get("via"));
@@ -59,52 +65,52 @@ public class MediaToolTest {
     }
 
     public void testWithoutASessionPlayIsAMediaKey() {
-        Map<String, Object> r = call(noHelper, "media", "{\"cmd\":\"play\"}");
+        Map<String, Object> r = call(noHelper, "media", "{\"action\":\"play\"}");
         T.check(!r.containsKey("isError"), "success: " + r);
         T.eq("key", sc(r).get("via"));
         T.eq("shell:input keyevent 126", tv.adb.last());
         T.eq(null, sc(r).get("playback"));
         T.eq("Media play (media key)", map(sc(r).get("change")).get("action"));
-        call(noHelper, "media", "{\"cmd\":\"toggle\"}");
+        call(noHelper, "media", "{\"action\":\"toggle\"}");
         T.eq("shell:input keyevent 85", tv.adb.last());
     }
 
     public void testAHelperRefusalFallsBackToTheKey() {
         tv.mediaDump = MediaDumpTest.dump("media_session.playing");
         pipe.reply = line -> line.startsWith("media ") ? "error no-session\n" : "ok\n";
-        Map<String, Object> r = media("{\"cmd\":\"next\"}");
+        Map<String, Object> r = media("{\"action\":\"next\"}");
         T.eq("key", sc(r).get("via"));
         T.eq("[media com.google.android.youtube.tv next 0, key 87 1 0 257]", pipe.written.toString());
     }
 
     public void testSeekNeedsASessionThatSeeks() {
-        T.eq("action-unsupported", code(media("{\"cmd\":\"seek_relative\",\"seconds\":30}")));
+        T.eq("action-unsupported", code(media("{\"action\":\"seek_relative\",\"seconds\":30}")));
         T.eq(0, pipe.written.size());
         tv.mediaDump = MediaDumpTest.dump("media_session.playing").replace("actions=379", "actions=6");
-        T.eq("action-unsupported", code(media("{\"cmd\":\"seek_to\",\"seconds\":30}")));
+        T.eq("action-unsupported", code(media("{\"action\":\"seek_to\",\"seconds\":30}")));
         T.eq(0, pipe.written.size());
         tv.mediaDump = MediaDumpTest.dump("media_session.playing");
-        Map<String, Object> r = media("{\"cmd\":\"seek_relative\",\"seconds\":-10}");
+        Map<String, Object> r = media("{\"action\":\"seek_relative\",\"seconds\":-10}");
         T.eq("session", sc(r).get("via"));
         T.eq("[media com.google.android.youtube.tv seek_relative -10000]", pipe.written.toString());
         T.eq("Media seek_relative -10 s (media session of com.google.android.youtube.tv)",
                 map(sc(r).get("change")).get("action"));
         pipe.reply = line -> "error no-seek\n";
-        T.eq("action-unsupported", code(media("{\"cmd\":\"seek_to\",\"seconds\":0}")));
+        T.eq("action-unsupported", code(media("{\"action\":\"seek_to\",\"seconds\":0}")));
     }
 
     public void testBadArgs() {
         T.eq("bad-args", code(media("{}")));
-        T.eq("bad-args", code(media("{\"cmd\":\"seek_relative\"}")));
-        T.eq("bad-args", code(media("{\"cmd\":\"seek_to\",\"seconds\":-1}")));
-        T.eq("bad-args", code(media("{\"cmd\":\"play\",\"seconds\":5}")));
-        T.eq("bad-args", code(media("{\"cmd\":\"record\"}")));
+        T.eq("bad-args", code(media("{\"action\":\"seek_relative\"}")));
+        T.eq("bad-args", code(media("{\"action\":\"seek_to\",\"seconds\":-1}")));
+        T.eq("bad-args", code(media("{\"action\":\"play\",\"seconds\":5}")));
+        T.eq("bad-args", code(media("{\"action\":\"record\"}")));
         T.eq(0, pipe.written.size());
     }
 
     public void testNoLink() {
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
-        Map<String, Object> r = media("{\"cmd\":\"pause\"}");
+        Map<String, Object> r = media("{\"action\":\"pause\"}");
         T.eq("permission-missing", code(r));
         T.eq("local_adb", map(map(sc(r).get("error")).get("details")).get("permission"));
     }
