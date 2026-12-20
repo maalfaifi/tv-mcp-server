@@ -39,7 +39,9 @@ Revoke: Developer options → **Revoke USB debugging authorizations**. Revokes a
 ## The server's screen
 
 Top: pairing code + QR, or **Ready** with example prompt once paired. Buttons:
-- **Turn on/off remote control**
+- **New code** (not paired): a fresh code, replacing the one shown. Opening the screen shows one by itself; an
+  expired code stays expired until you press this.
+- **Turn on/off remote control** (paired)
 - **Allow full access** (while local ADB link not connected)
 - **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**, **Unpair**
   (last two: press twice)

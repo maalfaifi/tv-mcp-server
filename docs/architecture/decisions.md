@@ -48,6 +48,10 @@ docs use plain words. Never reuse an id.
   AC). Relay calls Tuya itself; TV app and contract untouched. Access Secret sealed, AES-GCM with `TUYA_KEY_SECRET`;
   unset = feature off. Tools listed only to linked accounts. Learned keys sent as learned codes, library keys by key id,
   AC as whole state. Not on LAN. User renews Tuya's free trial. (A26)
+- Pairing is an owner action, never stored state: one code when the TV's screen opens unpaired or on **New code**,
+  polled until approved, refused or expired, never retried, renewed or resumed. Remote control on/off is for a paired
+  TV only. Rejected: pairing as a step of "remote control on" (0.3.4 and before): it inherited that state's restart and
+  retry rules, so TVs renewed codes forever. The relay refuses old TVs' codes after 9 min until none are left. (A27)
 
 ## Waiting for own host
 

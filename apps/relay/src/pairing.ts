@@ -6,10 +6,10 @@ import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToke
 export const PAIRING_TTL_S = 600;
 export const POLL_INTERVAL_S = 3;
 /**
- * TV apps before 0.3.5 renew an expired code by themselves, forever (0.3.4 and older even off screen and after a
- * boot); they check expiry by their own clock, so they never see `expired_token`. `access_denied` is the one answer
+ * TV apps before 0.3.5 renew an expired code by themselves, forever, even off screen and after a boot; they check expiry by their own clock, so they never see `expired_token`. `access_denied` is the one answer
  * that stops them, so their codes still unapproved after 9 minutes get it. 0.3.5+ asks for a code only when the owner
- * does: plain RFC 8628.
+ * does: plain RFC 8628. Delete this rule (and renewsCodes) once no TV older than 0.3.5 is left:
+ * `SELECT server, COUNT(*) FROM tvs GROUP BY server` and the `contract` of recent pairings.
  */
 export const OLD_TV_GIVE_UP_S = 540;
 const FIRST_ONE_CODE_TV = [0, 3, 5];
