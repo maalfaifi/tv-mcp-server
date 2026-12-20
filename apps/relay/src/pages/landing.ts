@@ -21,7 +21,7 @@ export function landingBody(origin: string, signupOpen: boolean): string {
   return `<section class="hero">
 <div>
 <h1>${escapeHtml(BRAND.tagline)}</h1>
-<p class="lead">${NAME} lets your AI agent read the TV's screen and press its remote, at home or from anywhere.</p>
+<p class="lead">${escapeHtml(BRAND.description)}</p>
 <div class="actions"><a class="btn primary" href="#start">Get started</a><a class="btn" href="/pricing">Pricing</a></div>
 </div>
 ${HERO_SCENE}

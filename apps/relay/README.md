@@ -40,7 +40,7 @@ Sign-up: first account ever may register; after that only with `ALLOW_SIGNUP` = 
 | `src/passkeys.ts`, `src/sessions.ts` | WebAuthn ceremonies, cookie sessions, Origin check |
 | `src/db.ts` | D1 queries, slugs, rate limits |
 | `src/tuya.ts`, `src/tuya-link.ts`, `src/ir.ts` | Tuya cloud client (signing, IR API); user's sealed Tuya keys; IR tools |
-| `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy, terms); `brand.ts`: name, tagline, prices, support, refund rule |
+| `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy, terms); `brand.ts`: name, tagline, description, prices, support, refund rule |
 | `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame + message page; shared pieces; our mark + icons |
 | `src/pages/hero.ts` | Landing page's animated scene: SVG + its Web Animations part of `/app.js` |
 | `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet ([frosted glass](../../docs/reference/design-language.md); one `GLASS` list of panes), script, versioned URLs |

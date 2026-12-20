@@ -1,7 +1,10 @@
 // Brand and launch constants: rename or reprice here only. No imports: scripts/paypal-setup.mjs runs this in Node.
 export const BRAND = {
   name: "AskRemote",
-  tagline: "An MCP server on your Android TV. Drive it from any AI agent.",
+  /** The landing page headline. */
+  tagline: "An MCP server for your Android TV",
+  /** The line under the headline, and the default description in search results. */
+  description: "AskRemote lets your AI agent read the TV's screen and press its remote, at home or from anywhere.",
   /** Public source code (MIT). */
   source: "https://github.com/maalfaifi/tv-mcp-server",
   /** Signed TV app downloads with checksums. `/apk` stays for typing into the TV's Downloader. */

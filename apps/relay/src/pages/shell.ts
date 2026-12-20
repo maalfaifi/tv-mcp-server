@@ -18,7 +18,7 @@ interface PageInit {
   at?: "landing" | "pricing" | "account";
   /** A public page, whose visits Cloudflare may count. Default: no. */
   counted?: boolean;
-  /** One sentence for search results. Default: the brand tagline. */
+  /** One sentence for search results. Default: the brand description. */
   description?: string;
 }
 
@@ -31,7 +31,7 @@ function topBar(at: PageInit["at"]): string {
 </header>`;
 }
 
-export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at, counted = false, description = BRAND.tagline }: PageInit = {}): Response {
+export function page(title: string, body: string, { status = 200, headers: extra, layout = "focus", at, counted = false, description = BRAND.description }: PageInit = {}): Response {
   const headers = securityHeaders(new Headers(extra));
   if (counted) allowVisitCounting(headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
