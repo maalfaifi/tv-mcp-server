@@ -37,7 +37,7 @@ server restart resets.
 | `--es input_backend accessibility` | Every call takes accessibility path ([input paths](../architecture/input-paths.md)) | `--es input_backend auto` |
 | `--es input_backend adb` | Every call takes ADB path | `--es input_backend auto` |
 | `--es relay_url https://relay.example.com` | Debug build. Sets `files/relay/url` (persists); restarts server | `--es relay_url none` |
-| `--ez relay_on true` / `relay_off` / `relay_unpair` | Debug build. Remote control on, off, unpair | |
+| `--ez relay_pair true` / `relay_on` / `relay_off` / `relay_unpair` | Debug build. New code (not paired), remote control on, off (paired), unpair | |
 
 ## Restore the keyboard
 

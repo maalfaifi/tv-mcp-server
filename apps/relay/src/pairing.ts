@@ -6,16 +6,22 @@ import { clientIp, json, jsonError, now, parseTvBearer, randomString, randomToke
 export const PAIRING_TTL_S = 600;
 export const POLL_INTERVAL_S = 3;
 /**
- * Codes past the first few of the day from one IP poll slowly: a TV left on its pairing screen renews its code
- * forever (app 0.3.4 and older even with the screen closed). 60 s is the most a TV accepts.
+ * TV apps before 0.3.5 renew an expired code by themselves, forever (0.3.4 and older even off screen and after a
+ * boot); they check expiry by their own clock, so they never see `expired_token`. `access_denied` is the one answer
+ * that stops them, so their codes still unapproved after 9 minutes get it. 0.3.5+ asks for a code only when the owner
+ * does: plain RFC 8628.
  */
-export const SLOW_POLL_INTERVAL_S = 60;
-const FAST_CODES = { count: 3, windowMs: 24 * 3600_000 }; // per IP; 24 h is the most cleanup.ts keeps
-/**
- * A slow code still unapproved this long after it was made is refused (`access_denied`): the one answer that makes a
- * 0.3.4 TV stop pairing for good. A person still pairing gets a fresh code with New code on the TV.
- */
-export const ABANDONED_AFTER_S = 540;
+export const OLD_TV_GIVE_UP_S = 540;
+const FIRST_ONE_CODE_TV = [0, 3, 5];
+
+/** Whether a TV with this contract renews codes by itself (before 0.3.5, or no contract sent). */
+export function renewsCodes(contract: string | null): boolean {
+  const v = (contract ?? "").split(".").map((n) => Number.parseInt(n, 10));
+  if (v.length !== 3 || v.some((n) => !Number.isInteger(n) || n < 0)) return true;
+  const [major, minor, patch] = v as [number, number, number];
+  const [m0, m1, m2] = FIRST_ONE_CODE_TV as [number, number, number];
+  return major !== m0 ? major < m0 : minor !== m1 ? minor < m1 : patch < m2;
+}
 const INIT_LIMIT = { count: 10, windowMs: 3600_000 }; // per IP
 export const APPROVAL_FAILURE_LIMIT = { count: 10, windowMs: 15 * 60_000 }; // wrong codes per user
 
@@ -56,9 +62,6 @@ export async function tvInit(request: Request, env: Env): Promise<Response> {
   if (!(await rateLimit(env.DB, `tv_init:${ip}`, INIT_LIMIT.count, INIT_LIMIT.windowMs))) {
     return jsonError(429, "slow_down", "Too many pairing requests; try again later.");
   }
-  const interval = (await rateLimit(env.DB, `tv_codes:${ip}`, FAST_CODES.count, FAST_CODES.windowMs))
-    ? POLL_INTERVAL_S
-    : SLOW_POLL_INTERVAL_S;
   const body = (await readJsonObject(request)) ?? {};
   const t = now();
   const deviceCode = randomToken(32);
@@ -70,7 +73,7 @@ export async function tvInit(request: Request, env: Env): Promise<Response> {
         `INSERT INTO pairings (device_code_hash, user_code, model, contract, server, created_at, expires_at, interval_s)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-        .bind(await sha256Hex(deviceCode), userCode, str(body.model, 60), str(body.contract, 20), str(body.server, 40), t, t + PAIRING_TTL_S * 1000, interval)
+        .bind(await sha256Hex(deviceCode), userCode, str(body.model, 60), str(body.contract, 20), str(body.server, 40), t, t + PAIRING_TTL_S * 1000, POLL_INTERVAL_S)
         .run();
       break;
     } catch (e) {
@@ -84,7 +87,7 @@ export async function tvInit(request: Request, env: Env): Promise<Response> {
     verification_uri: `${base}/pair`,
     verification_uri_complete: `${base}/pair?code=${userCode}`,
     expires_in: PAIRING_TTL_S,
-    interval,
+    interval: POLL_INTERVAL_S,
   });
 }
 
@@ -104,7 +107,7 @@ export async function tvToken(request: Request, env: Env): Promise<Response> {
     await env.DB.prepare("DELETE FROM pairings WHERE device_code_hash = ?").bind(hash).run();
     return jsonError(400, "access_denied");
   }
-  if (!p.approved_by && p.interval_s >= SLOW_POLL_INTERVAL_S && t - p.created_at >= ABANDONED_AFTER_S * 1000) {
+  if (!p.approved_by && renewsCodes(p.contract) && t - p.created_at >= OLD_TV_GIVE_UP_S * 1000) {
     await env.DB.prepare("DELETE FROM pairings WHERE device_code_hash = ?").bind(hash).run();
     return jsonError(400, "access_denied");
   }

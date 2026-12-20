@@ -78,7 +78,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   unknown result fields (patch additions), so MUST NOT validate server output against older schema with
   `additionalProperties: false`. Schemas here describe exactly `VERSION`; server tests use them strictly.
 - Changes:
-  - **0.3.5** (patch, no tool change): pairing stops when its code expires off the server's screen and never resumes unseen at boot.
+  - **0.3.5** (patch, no tool change): pairing is an action separate from remote control on/off: one code per screen open or New code press, never stored, resumed, retried or renewed by itself.
   - **0.3.4** (patch): advertise `action` for media and volume, still accept legacy `cmd`.
   - **0.3.3** (patch): clarify task boundaries and serve the relay guide directly.
   - **0.3.2** (patch): optional task lifecycle tools for the activity glow.

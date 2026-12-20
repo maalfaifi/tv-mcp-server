@@ -23,7 +23,6 @@ public class RelayLinkTest {
     private final FakeRelayHttp http = new FakeRelayHttp();
     private final RelayStore store;
     private final FakeWsServer relay;
-    private volatile boolean showing = true;
 
     public RelayLinkTest() throws Exception {
         File dir = Files.createTempDirectory("tvmcp-relaylink").toFile();
@@ -41,7 +40,6 @@ public class RelayLinkTest {
         o.backoffMinMs = 20;
         o.backoffMaxMs = 40;
         o.sleeper = ms -> Thread.sleep(Math.min(ms, 30));
-        o.showingCode = () -> showing;
         return new RelayLink(relay.url("http"), store, http, d,
                 Json.obj("model", "MiTV-MOOQ0", "contract", "0.3.0", "server", "0.3.1"), o, Log.NONE);
     }
@@ -89,7 +87,7 @@ public class RelayLinkTest {
                 .on("/tv/token", FakeRelayHttp.token());
         RelayLink link = link(mcp());
         T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
-        link.enable();
+        link.pair();
         try (FakeWsServer.Conn c = connected(link)) {
             T.eq("Connected as Living Room (Sam)", link.status().text());
             T.eq(FakeRelayHttp.TV_ID, store.credentials().tvId);
@@ -253,34 +251,47 @@ public class RelayLinkTest {
         T.check(!store.enabled(), "off");
     }
 
-    public void testPairingRefusedTurnsOff() throws Exception {
-        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1))
-                .on("/tv/token", FakeRelayHttp.error(400, "access_denied"));
-        RelayLink link = link(mcp());
-        link.enable();
-        waitFor(() -> link.status().reason != null, "refusal");
-        T.eq("Not paired (refused on the phone)", link.status().text());
-        T.check(!store.enabled(), "off");
+    public void testPairingEndsWithOneCode() throws Exception {
+        for (String error : new String[] {"access_denied", "expired_token"}) {
+            http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1)).on("/tv/token", FakeRelayHttp.error(400, error));
+            RelayLink link = link(mcp());
+            link.pair();
+            waitFor(() -> link.status().reason != null, "pairing to end");
+            T.eq(error.equals("access_denied") ? "Not paired (refused on the phone)" : "Not paired (code expired)",
+                    link.status().text());
+            T.check(store.credentials() == null, "not paired");
+            T.check(!store.enabled(), "remote control stays off");
+        }
+        T.eq(2L, http.count("/tv/init"));
     }
 
-    public void testCodeExpiredOffScreenTurnsOff() throws Exception {
+    public void testNewCodeReplacesTheOneShown() throws Exception {
         http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1))
-                .on("/tv/token", FakeRelayHttp.error(400, "expired_token"));
-        showing = false;
+                .on("/tv/init", FakeRelayHttp.init("LMNP-QRST", 600, 1));
+        for (int i = 0; i < 400; i++) http.on("/tv/token", FakeRelayHttp.error(400, "authorization_pending"));
         RelayLink link = link(mcp());
-        link.enable();
-        waitFor(() -> !link.status().text().startsWith("Pairing"), "pairing to end");
+        link.pair();
+        waitFor(() -> link.status().code != null, "first code");
+        link.pair();
+        waitFor(() -> link.status().code != null && "LMNP-QRST".equals(link.status().code.userCode), "second code");
+        link.stop();
         T.eq("Not paired", link.status().text());
-        T.check(!store.enabled(), "off");
-        T.eq(1L, http.count("/tv/init"));
     }
 
-    public void testPairingLeftOnDoesNotResumeAtStart() throws Exception {
-        store.setEnabled(true);
+    public void testPairingAndTurningOnAreSeparate() throws Exception {
+        RelayLink link = link(mcp());
+        T.throwsA(IllegalStateException.class, link::enable);
+        T.throwsA(IllegalStateException.class, link::disable);
+        store.saveCredentials(FakeRelayHttp.credentials());
+        T.throwsA(IllegalStateException.class, link::pair);
+        T.eq(0L, http.count("/tv/init"));
+    }
+
+    public void testStartNeverPairs() throws Exception {
+        store.setEnabled(true); // left by 0.3.4 or 0.3.5 while pairing
         RelayLink link = link(mcp());
         link.startIfEnabled();
         T.eq("Not paired", link.status().text());
-        T.check(!store.enabled(), "off");
         T.eq(0L, http.count("/tv/init"));
     }
 }

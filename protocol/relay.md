@@ -24,9 +24,11 @@ Response 200:
 }
 ```
 `user_code`: 8 chars from `BCDFGHJKLMNPQRSTVWXZ`, shown `XXXX-XXXX`; input case- and dash-insensitive.
-Rate limit: 429 `{"error": "slow_down"}`. `interval`: 3 s for an IP's first 3 codes in 24 h, then 60 s (TV left on its
-pairing screen). TVs accept up to 60 s. A 60 s code still unapproved 9 min after it was made is answered
-`access_denied` (abandoned; the TV stops pairing until the owner asks for a new code).
+Rate limit (10 codes an hour per IP): 429 `{"error": "slow_down"}`. `interval`: 3 s (TVs accept up to 60 s). One code
+per owner request: the TV never asks for another by itself.
+
+TVs before contract 0.3.5 (or sending none) renew codes by themselves, by their own clock, so they never see
+`expired_token`. Their codes still unapproved 9 min after `/tv/init` are answered `access_denied`, which stops them.
 
 ### `POST <relay>/tv/token`
 
@@ -34,7 +36,7 @@ Request: `{"device_code": "…"}`. Poll no faster than `interval` s.
 
 - 400 `{"error": "authorization_pending"}`: keep polling.
 - 400 `{"error": "slow_down"}`: interval +5 s, keep polling.
-- 400 `{"error": "expired_token"}`: restart with `/tv/init` while the code is on screen; else stop pairing.
+- 400 `{"error": "expired_token"}`: stop pairing; a new `/tv/init` only when the owner asks.
 - 400 `{"error": "access_denied"}`: user refused; restart only when owner asks.
 - 200 (returned **once**; pairing row deleted):
   ```json

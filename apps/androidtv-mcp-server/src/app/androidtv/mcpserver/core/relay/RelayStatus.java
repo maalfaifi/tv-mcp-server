@@ -21,7 +21,7 @@ public final class RelayStatus {
         this.reason = reason;
     }
 
-    /** Remote control turned off: OFF when paired, else NOT_PAIRED. */
+    /** Nothing running: OFF when paired (remote control off), else NOT_PAIRED. */
     static RelayStatus idle(RelayStore.Credentials c) {
         return c == null ? new RelayStatus(State.NOT_PAIRED, null, null, null) : new RelayStatus(State.OFF, null, c, null);
     }
