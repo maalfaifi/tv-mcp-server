@@ -89,7 +89,7 @@ function nextStep(host: string, mcpUrl: string, hasTv: boolean, hasApp: boolean)
   if (!hasTv) {
     return `${steps(2)}
 <section class="card next"><h2>Link your TV</h2>
-<p>On your TV, open the ${escapeHtml(BRAND.name)} app, turn on Remote control and scan the code. Or type the code here.</p>
+<p>On your TV, open the ${escapeHtml(BRAND.name)} app: it shows a code. Scan it with your phone, or type it here.</p>
 <a class="btn primary" href="/pair">Enter the TV's code</a>
 <p>No app on the TV yet? Open Downloader there and enter <code>${escapeHtml(host)}/apk</code></p>
 </section>`;

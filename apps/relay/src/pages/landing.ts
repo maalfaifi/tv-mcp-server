@@ -34,7 +34,7 @@ ${HERO_SCENE}
 <p>On the TV, open Downloader and enter <code>${escapeHtml(new URL(origin).host)}/apk</code></p>
 <p>Or <a href="${BRAND.releases}">download the APK from GitHub</a> and sideload it.</p></li>
 <li class="card"><h3>Pair the TV</h3>
-<p>Open the app on the TV, turn on Remote control and scan the code with your phone. Then type the last 4 letters shown on the TV.</p></li>
+<p>Open the app on the TV: it shows a code. Scan it with your phone, then type the last 4 letters shown on the TV.</p></li>
 <li class="card"><h3>Add the MCP URL to your AI app</h3>
 <code class="url">${escapeHtml(`${origin}/mcp`)}</code>
 <p class="muted">On your LAN you can also point a client at <code>http://&lt;tv-ip&gt;:8765/mcp</code> with the server's auth token.</p></li>
