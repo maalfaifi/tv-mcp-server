@@ -11,6 +11,11 @@ export const POLL_INTERVAL_S = 3;
  */
 export const SLOW_POLL_INTERVAL_S = 60;
 const FAST_CODES = { count: 3, windowMs: 24 * 3600_000 }; // per IP; 24 h is the most cleanup.ts keeps
+/**
+ * A slow code still unapproved this long after it was made is refused (`access_denied`): the one answer that makes a
+ * 0.3.4 TV stop pairing for good. A person still pairing gets a fresh code with New code on the TV.
+ */
+export const ABANDONED_AFTER_S = 540;
 const INIT_LIMIT = { count: 10, windowMs: 3600_000 }; // per IP
 export const APPROVAL_FAILURE_LIMIT = { count: 10, windowMs: 15 * 60_000 }; // wrong codes per user
 
@@ -96,6 +101,10 @@ export async function tvToken(request: Request, env: Env): Promise<Response> {
     return jsonError(400, "expired_token");
   }
   if (p.denied) {
+    await env.DB.prepare("DELETE FROM pairings WHERE device_code_hash = ?").bind(hash).run();
+    return jsonError(400, "access_denied");
+  }
+  if (!p.approved_by && p.interval_s >= SLOW_POLL_INTERVAL_S && t - p.created_at >= ABANDONED_AFTER_S * 1000) {
     await env.DB.prepare("DELETE FROM pairings WHERE device_code_hash = ?").bind(hash).run();
     return jsonError(400, "access_denied");
   }

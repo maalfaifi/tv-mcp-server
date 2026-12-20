@@ -25,7 +25,8 @@ Response 200:
 ```
 `user_code`: 8 chars from `BCDFGHJKLMNPQRSTVWXZ`, shown `XXXX-XXXX`; input case- and dash-insensitive.
 Rate limit: 429 `{"error": "slow_down"}`. `interval`: 3 s for an IP's first 3 codes in 24 h, then 60 s (TV left on its
-pairing screen). TVs accept up to 60 s.
+pairing screen). TVs accept up to 60 s. A 60 s code still unapproved 9 min after it was made is answered
+`access_denied` (abandoned; the TV stops pairing until the owner asks for a new code).
 
 ### `POST <relay>/tv/token`
 
