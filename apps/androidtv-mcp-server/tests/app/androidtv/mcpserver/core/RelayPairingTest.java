@@ -13,10 +13,11 @@ public class RelayPairingTest {
     private final List<RelayPairing.Code> codes = new ArrayList<>();
     private final List<Long> sleeps = new ArrayList<>();
     private long now;
+    private boolean showing = true;
 
     private RelayPairing pairing() {
         return new RelayPairing(http, Json.obj("model", "MiTV-MOOQ0", "contract", "0.3.0", "server", "0.3.0"),
-                codes::add, ms -> {
+                codes::add, () -> showing, ms -> {
                     sleeps.add(ms);
                     now += ms;
                 }, () -> now, Log.NONE);
@@ -72,6 +73,15 @@ public class RelayPairingTest {
         // 3 s: pending; 6 s: past 5 s, a new code without polling the old one.
         T.eq(2L, http.count("/tv/token"));
         T.eq("{\"device_code\":\"dc-LMNP-QRST\"}", Json.write(http.sent.get(3).body));
+    }
+
+    public void testCodeExpiredOffScreenStops() throws Exception {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
+                .on("/tv/token", FakeRelayHttp.error(400, "expired_token"));
+        showing = false;
+        T.eq(null, pairing().run());
+        T.eq(1, codes.size());
+        T.eq(1L, http.count("/tv/init"));
     }
 
     public void testAccessDeniedStops() {

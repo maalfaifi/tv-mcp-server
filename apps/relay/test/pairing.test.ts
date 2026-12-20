@@ -30,6 +30,24 @@ describe("POST /tv/init", () => {
     const last = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.9" });
     expect(await last.json()).toEqual({ error: "slow_down", error_description: expect.any(String) });
   });
+
+  it("polls slowly after the first 3 codes of the day from one IP", async () => {
+    const intervals: unknown[] = [];
+    for (let i = 0; i < 5; i++) {
+      const res = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.30" });
+      intervals.push((await res.json<{ interval: number }>()).interval);
+    }
+    expect(intervals).toEqual([3, 3, 3, 60, 60]);
+    const other = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.31" });
+    expect((await other.json<{ interval: number }>()).interval).toBe(3);
+  });
+
+  it("answers polls faster than a slow code's interval with slow_down", async () => {
+    for (let i = 0; i < 3; i++) await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.32" });
+    const init = await (await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.32" })).json<{ device_code: string }>();
+    expect(await (await postJson("/tv/token", { device_code: init.device_code })).json()).toEqual({ error: "authorization_pending" });
+    expect(await (await postJson("/tv/token", { device_code: init.device_code })).json()).toEqual({ error: "slow_down" });
+  });
 });
 
 describe("user codes", () => {

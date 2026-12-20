@@ -2,6 +2,7 @@ package app.androidtv.mcpserver.core.relay;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
@@ -11,8 +12,9 @@ import app.androidtv.mcpserver.core.Log;
 /**
  * The TV side of the device grant (protocol/relay.md section 1, RFC 8628): {@code /tv/init} for a code, shown to
  * the owner, then {@code /tv/token} every {@code interval} s ({@code slow_down} adds 5 s) until approved; an
- * expired code starts over, a refusal stops. Network errors retry: {@code /tv/init} with backoff up to 60 s,
- * polls at the next interval.
+ * expired code starts over while the code is on screen, else pairing ends (a TV left on it must not poll the relay
+ * forever); a refusal stops. Network errors retry: {@code /tv/init} with backoff up to 60 s, polls at the next
+ * interval.
  */
 public final class RelayPairing {
     static final long SLOW_DOWN_MS = 5000;
@@ -57,28 +59,37 @@ public final class RelayPairing {
     private final RelayHttp http;
     private final Map<String, Object> device;
     private final Consumer<Code> onCode;
+    private final BooleanSupplier showing;
     private final Sleeper sleeper;
     private final LongSupplier clockMs;
     private final Log log;
 
-    /** {@code device}: the {@code /tv/init} body (model, contract, server). */
-    public RelayPairing(RelayHttp http, Map<String, Object> device, Consumer<Code> onCode, Sleeper sleeper,
-            LongSupplier clockMs, Log log) {
+    /**
+     * {@code device}: the {@code /tv/init} body (model, contract, server); {@code showing}: whether the code is on
+     * screen, asked when one expires.
+     */
+    public RelayPairing(RelayHttp http, Map<String, Object> device, Consumer<Code> onCode, BooleanSupplier showing,
+            Sleeper sleeper, LongSupplier clockMs, Log log) {
         this.http = http;
         this.device = device;
         this.onCode = onCode;
+        this.showing = showing;
         this.sleeper = sleeper;
         this.clockMs = clockMs;
         this.log = log;
     }
 
-    /** Pairs and returns the credentials (not yet stored). */
+    /** Pairs and returns the credentials (not yet stored); null when a code expired off screen. */
     public RelayStore.Credentials run() throws InterruptedException, Denied {
         while (true) {
             Code code = init();
             onCode.accept(code);
             RelayStore.Credentials c = poll(code);
             if (c != null) return c;
+            if (!showing.getAsBoolean()) {
+                log.info("relay pairing: the code expired off screen, stopping");
+                return null;
+            }
         }
     }
 

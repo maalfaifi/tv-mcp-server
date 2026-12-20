@@ -23,6 +23,7 @@ public class RelayLinkTest {
     private final FakeRelayHttp http = new FakeRelayHttp();
     private final RelayStore store;
     private final FakeWsServer relay;
+    private volatile boolean showing = true;
 
     public RelayLinkTest() throws Exception {
         File dir = Files.createTempDirectory("tvmcp-relaylink").toFile();
@@ -40,6 +41,7 @@ public class RelayLinkTest {
         o.backoffMinMs = 20;
         o.backoffMaxMs = 40;
         o.sleeper = ms -> Thread.sleep(Math.min(ms, 30));
+        o.showingCode = () -> showing;
         return new RelayLink(relay.url("http"), store, http, d,
                 Json.obj("model", "MiTV-MOOQ0", "contract", "0.3.0", "server", "0.3.1"), o, Log.NONE);
     }
@@ -259,5 +261,26 @@ public class RelayLinkTest {
         waitFor(() -> link.status().reason != null, "refusal");
         T.eq("Not paired (refused on the phone)", link.status().text());
         T.check(!store.enabled(), "off");
+    }
+
+    public void testCodeExpiredOffScreenTurnsOff() throws Exception {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 1))
+                .on("/tv/token", FakeRelayHttp.error(400, "expired_token"));
+        showing = false;
+        RelayLink link = link(mcp());
+        link.enable();
+        waitFor(() -> !link.status().text().startsWith("Pairing"), "pairing to end");
+        T.eq("Not paired", link.status().text());
+        T.check(!store.enabled(), "off");
+        T.eq(1L, http.count("/tv/init"));
+    }
+
+    public void testPairingLeftOnDoesNotResumeAtStart() throws Exception {
+        store.setEnabled(true);
+        RelayLink link = link(mcp());
+        link.startIfEnabled();
+        T.eq("Not paired", link.status().text());
+        T.check(!store.enabled(), "off");
+        T.eq(0L, http.count("/tv/init"));
     }
 }

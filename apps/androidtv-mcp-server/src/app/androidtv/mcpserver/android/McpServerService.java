@@ -195,6 +195,7 @@ public final class McpServerService extends Service {
             if (url == null) return null;
             RelayLink.Options options = new RelayLink.Options();
             options.dialer = WebSocketClient.dialer(HttpsURLConnection.getDefaultHostnameVerifier());
+            options.showingCode = MainActivity::inFront;
             RelayLink link = new RelayLink(url, relayStore(this), new RelayHttp.Client(url), rpc -> mcp.handle(rpc).body,
                     Json.obj("model", Build.MODEL, "contract", contract, "server", version), options, log);
             link.startIfEnabled();
