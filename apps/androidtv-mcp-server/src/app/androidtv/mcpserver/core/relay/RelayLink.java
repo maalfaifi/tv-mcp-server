@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 import app.androidtv.mcpserver.core.Json;
@@ -13,7 +14,7 @@ import app.androidtv.mcpserver.core.Log;
 
 /**
  * The TV's link to the relay (decision A25, protocol/relay.md): while remote control is on, pairs if there are no
- * credentials, then keeps one WebSocket to {@code <relay>/tv/connect} open, reconnecting with backoff 1, 2, 4 … 60
+ * credentials (only started from the server's screen, and ended when a code expires off it), then keeps one WebSocket to {@code <relay>/tv/connect} open, reconnecting with backoff 1, 2, 4 … 60
  * s (±25% jitter). Incoming JSON-RPC goes to the same {@link Dispatcher} as the LAN {@code /mcp}, so the safety
  * floor is the same. A 401 at connect, close code 4401 or {@code {"type":"unpaired"}} deletes the credentials and
  * turns remote control off ("Not paired").
@@ -41,6 +42,8 @@ public final class RelayLink {
         /** Monotonic, for the pairing code's expiry. */
         public LongSupplier clockMs = () -> System.nanoTime() / 1_000_000;
         public Random random = new Random();
+        /** Whether the server's screen (the pairing code) is in front: an expired code is renewed only then. */
+        public BooleanSupplier showingCode = () -> true;
     }
 
     private final String url;
@@ -74,10 +77,15 @@ public final class RelayLink {
         return status;
     }
 
-    /** At service start: runs if remote control was left on (paired or pairing), else shows the idle state. */
+    /**
+     * At service start: connects if remote control was left on and paired, else shows the idle state. Pairing left
+     * on is turned off: it starts again from the server's screen, never unseen after a boot.
+     */
     public synchronized void startIfEnabled() throws IOException {
+        RelayStore.Credentials c = store.credentials();
+        if (store.enabled() && c == null) store.setEnabled(false);
         if (store.enabled()) start();
-        else status = RelayStatus.idle(store.credentials());
+        else status = RelayStatus.idle(c);
     }
 
     /** "Turn on": persists the flag and pairs or connects. */
@@ -187,20 +195,20 @@ public final class RelayLink {
         }
     }
 
-    /** Pairs and stores the credentials; null when refused or stopped. */
+    /** Pairs and stores the credentials; null when refused, expired off screen or stopped. */
     private RelayStore.Credentials pair() throws InterruptedException, IOException {
         if (!publish(RelayStatus.pairing(null))) return null;
         RelayStore.Credentials c;
         try {
-            c = new RelayPairing(http, device, code -> publish(RelayStatus.pairing(code)), o.sleeper, o.clockMs, log)
-                    .run();
+            c = new RelayPairing(http, device, code -> publish(RelayStatus.pairing(code)), o.showingCode, o.sleeper,
+                    o.clockMs, log).run();
         } catch (RelayPairing.Denied e) {
-            synchronized (this) {
-                if (publish(RelayStatus.notPaired("refused on the phone"))) {
-                    thread = null;
-                    store.setEnabled(false);
-                }
-            }
+            endPairing("refused on the phone");
+            return null;
+        }
+        if (c == null) {
+            // Not paired with no reason: the screen asks for a fresh code when it opens again.
+            endPairing(null);
             return null;
         }
         synchronized (this) {
@@ -209,6 +217,13 @@ public final class RelayLink {
         }
         log.info("relay: paired");
         return c;
+    }
+
+    /** Turns remote control off after pairing ended without credentials (reason null: the code expired). */
+    private synchronized void endPairing(String reason) throws IOException {
+        if (!publish(RelayStatus.notPaired(reason))) return;
+        thread = null;
+        store.setEnabled(false);
     }
 
     private synchronized void unpaired() throws IOException {

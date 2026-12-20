@@ -24,7 +24,8 @@ Response 200:
 }
 ```
 `user_code`: 8 chars from `BCDFGHJKLMNPQRSTVWXZ`, shown `XXXX-XXXX`; input case- and dash-insensitive.
-Rate limit: 429 `{"error": "slow_down"}`.
+Rate limit: 429 `{"error": "slow_down"}`. `interval`: 3 s for an IP's first 3 codes in 24 h, then 60 s (TV left on its
+pairing screen). TVs accept up to 60 s.
 
 ### `POST <relay>/tv/token`
 
@@ -32,7 +33,7 @@ Request: `{"device_code": "…"}`. Poll no faster than `interval` s.
 
 - 400 `{"error": "authorization_pending"}`: keep polling.
 - 400 `{"error": "slow_down"}`: interval +5 s, keep polling.
-- 400 `{"error": "expired_token"}`: restart with `/tv/init`.
+- 400 `{"error": "expired_token"}`: restart with `/tv/init` while the code is on screen; else stop pairing.
 - 400 `{"error": "access_denied"}`: user refused; restart only when owner asks.
 - 200 (returned **once**; pairing row deleted):
   ```json

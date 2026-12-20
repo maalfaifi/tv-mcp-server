@@ -42,7 +42,7 @@ Also rejected: `cloudflared` tunnel (needs always-on Mac/box; hard on TV), route
 Pairing **separate from** connecting Claude. TV paired once to account; Claude's OAuth signs in to that account, sees its TVs.
 
 1. Owner opens server's screen on TV. Never-paired TV starts pairing itself; **New code** does it by hand. TV calls `POST /tv/init` → Worker stores pairing row (`device_code`, `user_code` like `BCDF-GHJK`, expires 10 min, single use), returns them with `verification_uri_complete` = `https://<relay>/pair?code=BCDFGHJK`.
-2. TV shows QR + typed code, polls `POST /tv/token` (see [relay.md](../../protocol/relay.md)) (`authorization_pending` / `slow_down` / `expired_token` as RFC 8628).
+2. TV shows QR + typed code, polls `POST /tv/token` (see [relay.md](../../protocol/relay.md)) (`authorization_pending` / `slow_down` / `expired_token` as RFC 8628). Expired code: new one only while the screen is in front, else pairing stops (0.3.4 renewed forever, even off screen and after boot; relay slows repeat codes from one IP to 60 s polls for those).
 3. On phone, QR opens `/pair`: sign in with passkey (see Sign-in), type last 4 letters from TV (link alone must not link a stranger's TV), check model + pairing age, name TV ("Living Room"), Link TV.
 4. Worker creates `tv_id` + 32-byte `device_secret` (stores only hash), links TV to user, marks pairing done. Next poll returns `tv_id` + `device_secret` once.
 5. TV stores both in private storage (`files/relay/`, like `auth_token`; key wrapped with Android Keystore), shows "Paired with <account label> as Living Room", opens WebSocket.

@@ -67,7 +67,7 @@ final class FakeRelayHttp implements RelayHttp {
     /** Credentials as a pairing returns them. */
     static RelayStore.Credentials credentials() throws Exception {
         FakeRelayHttp http = new FakeRelayHttp().on("/tv/init", init("BCDF-GHJK", 600, 1)).on("/tv/token", token());
-        return new RelayPairing(http, Json.obj(), c -> { }, ms -> { }, () -> 0, Log.NONE).run();
+        return new RelayPairing(http, Json.obj(), c -> { }, () -> true, ms -> { }, () -> 0, Log.NONE).run();
     }
 
     static Response token() {
