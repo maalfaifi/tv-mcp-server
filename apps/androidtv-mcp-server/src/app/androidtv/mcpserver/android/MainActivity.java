@@ -477,18 +477,14 @@ public final class MainActivity extends Activity {
 
     // Remote control.
 
-    /**
-     * The primary button. Not paired or pairing: turn on (a fresh code while pairing: off, then on again). Paired:
-     * turn remote control on or off.
-     */
+    /** The primary button. Not paired: New code (a fresh one replaces one on screen). Paired: turn remote control on or off. */
     private void remoteAction() {
         RelayLink link = McpServerService.relay();
         if (link == null) return;
         RelayStatus s = link.status();
         try {
-            if (s.state == RelayStatus.State.PAIRING) {
-                link.disable();
-                link.enable();
+            if (s.name == null) {
+                link.pair();
             } else if (remoteOn(s)) {
                 link.disable();
             } else {
@@ -536,12 +532,12 @@ public final class MainActivity extends Activity {
         }
         RelayLink link = McpServerService.relay();
         RelayStatus s = link == null ? null : link.status();
-        // Opens straight to a code: once per screen, only when never paired and nothing failed or was undone.
+        // Opening the screen on a TV that is not paired shows one code; while it stays open, only New code makes more.
         if (!autoPairTried && s != null) {
             autoPairTried = true;
-            if (s.state == RelayStatus.State.NOT_PAIRED && s.reason == null && remoteNote == null) {
+            if (s.state == RelayStatus.State.NOT_PAIRED) {
                 try {
-                    link.enable();
+                    link.pair();
                     s = link.status();
                 } catch (IOException e) {
                     remoteNote = "Could not start pairing: " + e.getMessage();
@@ -614,8 +610,9 @@ public final class MainActivity extends Activity {
         int tail = Math.max(0, letters.length() - CODE_TAIL);
         codeHeadView.setText(letters.substring(0, tail));
         codeTailView.setText(letters.substring(tail));
-        pairingDetailView.setText((code == null ? s.text()
-                : "Or open " + host(code.verificationUri) + " and type the whole code.") + note);
+        pairingDetailView.setText((code != null ? "Or open " + host(code.verificationUri) + " and type the whole code."
+                : s.state == RelayStatus.State.NOT_PAIRED ? s.text() + ". Press New code for a code."
+                : s.text()) + note);
         if (code == null) {
             shownQr = null;
             qrView.setVisibility(View.GONE);

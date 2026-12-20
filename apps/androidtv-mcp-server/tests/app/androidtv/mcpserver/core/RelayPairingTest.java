@@ -13,11 +13,10 @@ public class RelayPairingTest {
     private final List<RelayPairing.Code> codes = new ArrayList<>();
     private final List<Long> sleeps = new ArrayList<>();
     private long now;
-    private boolean showing = true;
 
     private RelayPairing pairing() {
         return new RelayPairing(http, Json.obj("model", "MiTV-MOOQ0", "contract", "0.3.0", "server", "0.3.0"),
-                codes::add, () -> showing, ms -> {
+                codes::add, ms -> {
                     sleeps.add(ms);
                     now += ms;
                 }, () -> now, Log.NONE);
@@ -52,64 +51,56 @@ public class RelayPairingTest {
         T.eq("[3000, 8000, 13000]", sleeps.toString());
     }
 
-    public void testExpiredTokenStartsOver() throws Exception {
-        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
-                .on("/tv/init", FakeRelayHttp.init("LMNP-QRST", 600, 3))
-                .on("/tv/token", FakeRelayHttp.error(400, "expired_token"))
-                .on("/tv/token", FakeRelayHttp.token());
-        pairing().run();
-        T.eq(2, codes.size());
-        T.eq("LMNP-QRST", codes.get(1).userCode);
-        T.eq("{\"device_code\":\"dc-LMNP-QRST\"}", Json.write(http.sent.get(3).body));
-    }
-
-    public void testExpiryByTheClockStartsOverWithoutPolling() throws Exception {
-        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 5, 3))
-                .on("/tv/init", FakeRelayHttp.init("LMNP-QRST", 600, 3))
-                .on("/tv/token", FakeRelayHttp.error(400, "authorization_pending"))
-                .on("/tv/token", FakeRelayHttp.token());
-        pairing().run();
-        T.eq(2, codes.size());
-        // 3 s: pending; 6 s: past 5 s, a new code without polling the old one.
-        T.eq(2L, http.count("/tv/token"));
-        T.eq("{\"device_code\":\"dc-LMNP-QRST\"}", Json.write(http.sent.get(3).body));
-    }
-
-    public void testCodeExpiredOffScreenStops() throws Exception {
+    public void testExpiredTokenEndsWithOneCode() {
         http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
                 .on("/tv/token", FakeRelayHttp.error(400, "expired_token"));
-        showing = false;
-        T.eq(null, pairing().run());
+        T.eq(RelayPairing.Ended.Why.EXPIRED, T.throwsA(RelayPairing.Ended.class, () -> pairing().run()).why);
         T.eq(1, codes.size());
         T.eq(1L, http.count("/tv/init"));
     }
 
-    public void testAccessDeniedStops() {
-        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
-                .on("/tv/token", FakeRelayHttp.error(400, "access_denied"));
-        T.throwsA(RelayPairing.Denied.class, () -> pairing().run());
+    public void testExpiryByTheClockEndsWithoutPollingAgain() {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 5, 3))
+                .on("/tv/token", FakeRelayHttp.error(400, "authorization_pending"));
+        T.eq(RelayPairing.Ended.Why.EXPIRED, T.throwsA(RelayPairing.Ended.class, () -> pairing().run()).why);
+        // 3 s: pending; 6 s: past 5 s, over without polling or asking for a new code.
+        T.eq(1L, http.count("/tv/token"));
         T.eq(1L, http.count("/tv/init"));
     }
 
-    public void testInitFailuresBackOffAndPollErrorsKeepPolling() throws Exception {
+    public void testAccessDeniedEnds() {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
+                .on("/tv/token", FakeRelayHttp.error(400, "access_denied"));
+        T.eq(RelayPairing.Ended.Why.REFUSED, T.throwsA(RelayPairing.Ended.class, () -> pairing().run()).why);
+        T.eq(1L, http.count("/tv/init"));
+    }
+
+    public void testNoCodeEndsAtOnce() {
         http.on("/tv/init", new IOException("offline"))
                 .on("/tv/init", FakeRelayHttp.error(429, "slow_down"))
-                .on("/tv/init", new RelayHttp.Response(200, Json.obj("user_code", "missing the rest")))
-                .on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 2))
+                .on("/tv/init", new RelayHttp.Response(200, Json.obj("user_code", "missing the rest")));
+        for (int i = 0; i < 3; i++) {
+            T.eq(RelayPairing.Ended.Why.FAILED, T.throwsA(RelayPairing.Ended.class, () -> pairing().run()).why);
+        }
+        T.eq(3L, http.count("/tv/init"));
+        T.eq("[]", sleeps.toString());
+        T.eq(0, codes.size());
+    }
+
+    public void testPollErrorsKeepPolling() throws Exception {
+        http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 2))
                 .on("/tv/token", new IOException("blip"))
                 .on("/tv/token", FakeRelayHttp.error(500, "internal"))
                 .on("/tv/token", FakeRelayHttp.token());
-        pairing().run();
-        T.eq("[5000, 10000, 20000, 2000, 2000, 2000]", sleeps.toString());
+        T.eq(FakeRelayHttp.TV_ID, pairing().run().tvId);
+        T.eq("[2000, 2000, 2000]", sleeps.toString());
     }
 
-    public void testMalformedCredentialsStartOver() throws Exception {
+    public void testMalformedCredentialsEnd() {
         http.on("/tv/init", FakeRelayHttp.init("BCDF-GHJK", 600, 3))
-                .on("/tv/init", FakeRelayHttp.init("LMNP-QRST", 600, 3))
                 .on("/tv/token", new RelayHttp.Response(200, Json.obj("tv_id", "tv_short", "device_secret", "x",
-                        "name", "n", "account_label", "a")))
-                .on("/tv/token", FakeRelayHttp.token());
-        T.eq(FakeRelayHttp.TV_ID, pairing().run().tvId);
-        T.eq(2, codes.size());
+                        "name", "n", "account_label", "a")));
+        T.eq(RelayPairing.Ended.Why.FAILED, T.throwsA(RelayPairing.Ended.class, () -> pairing().run()).why);
+        T.eq(1, codes.size());
     }
 }

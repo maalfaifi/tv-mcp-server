@@ -2,7 +2,6 @@ package app.androidtv.mcpserver.core.relay;
 
 import java.io.IOException;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
@@ -10,16 +9,13 @@ import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Log;
 
 /**
- * The TV side of the device grant (protocol/relay.md section 1, RFC 8628): {@code /tv/init} for a code, shown to
- * the owner, then {@code /tv/token} every {@code interval} s ({@code slow_down} adds 5 s) until approved; an
- * expired code starts over while the code is on screen, else pairing ends (a TV left on it must not poll the relay
- * forever); a refusal stops. Network errors retry: {@code /tv/init} with backoff up to 60 s, polls at the next
- * interval.
+ * One pairing attempt, the TV side of the device grant (protocol/relay.md section 1, RFC 8628): one {@code /tv/init}
+ * for a code, shown to the owner, then {@code /tv/token} every {@code interval} s ({@code slow_down} adds 5 s) until
+ * approved, refused or expired ({@link Ended}). The owner started it and asks again for another; nothing here retries
+ * or renews. A failed poll is tried again at the next interval, until the code expires.
  */
 public final class RelayPairing {
     static final long SLOW_DOWN_MS = 5000;
-    static final long INIT_RETRY_MIN_MS = 5000;
-    static final long INIT_RETRY_MAX_MS = 60_000;
     private static final int MAX_TEXT = 300;
 
     /** Waits; tests advance a fake clock instead. */
@@ -47,77 +43,75 @@ public final class RelayPairing {
         }
     }
 
-    /** The owner refused the pairing on the phone ({@code access_denied}). */
-    public static final class Denied extends Exception {
+    /** Pairing ended without credentials. */
+    public static final class Ended extends Exception {
         private static final long serialVersionUID = 1L;
 
-        Denied() {
-            super("pairing refused");
+        public enum Why {
+            REFUSED("refused on the phone"), EXPIRED("code expired"), FAILED("could not reach the relay");
+
+            /** For the screen. */
+            public final String text;
+
+            Why(String text) {
+                this.text = text;
+            }
+        }
+
+        public final Why why;
+
+        Ended(Why why) {
+            super(why.text);
+            this.why = why;
         }
     }
 
     private final RelayHttp http;
     private final Map<String, Object> device;
     private final Consumer<Code> onCode;
-    private final BooleanSupplier showing;
     private final Sleeper sleeper;
     private final LongSupplier clockMs;
     private final Log log;
 
-    /**
-     * {@code device}: the {@code /tv/init} body (model, contract, server); {@code showing}: whether the code is on
-     * screen, asked when one expires.
-     */
-    public RelayPairing(RelayHttp http, Map<String, Object> device, Consumer<Code> onCode, BooleanSupplier showing,
-            Sleeper sleeper, LongSupplier clockMs, Log log) {
+    /** {@code device}: the {@code /tv/init} body (model, contract, server). */
+    public RelayPairing(RelayHttp http, Map<String, Object> device, Consumer<Code> onCode, Sleeper sleeper,
+            LongSupplier clockMs, Log log) {
         this.http = http;
         this.device = device;
         this.onCode = onCode;
-        this.showing = showing;
         this.sleeper = sleeper;
         this.clockMs = clockMs;
         this.log = log;
     }
 
-    /** Pairs and returns the credentials (not yet stored); null when a code expired off screen. */
-    public RelayStore.Credentials run() throws InterruptedException, Denied {
-        while (true) {
-            Code code = init();
-            onCode.accept(code);
-            RelayStore.Credentials c = poll(code);
-            if (c != null) return c;
-            if (!showing.getAsBoolean()) {
-                log.info("relay pairing: the code expired off screen, stopping");
-                return null;
-            }
-        }
+    /** Gets one code, shows it and returns the credentials once approved (not yet stored). */
+    public RelayStore.Credentials run() throws InterruptedException, Ended {
+        Code code = init();
+        onCode.accept(code);
+        return poll(code);
     }
 
-    private Code init() throws InterruptedException {
-        long retry = INIT_RETRY_MIN_MS;
-        while (true) {
-            String why;
-            try {
-                RelayHttp.Response r = http.post("/tv/init", device, null);
-                Code code = r.status == 200 && r.json != null ? parse(r.json) : null;
-                if (code != null) return code;
-                why = "HTTP " + r.status + (r.error() == null ? "" : " " + clip(r.error()));
-            } catch (IOException e) {
-                why = e.getClass().getSimpleName();
-            }
-            log.info("relay pairing: no code (" + why + "), retrying in " + retry / 1000 + " s");
-            sleeper.sleep(retry);
-            retry = Math.min(retry * 2, INIT_RETRY_MAX_MS);
+    private Code init() throws Ended {
+        String why;
+        try {
+            RelayHttp.Response r = http.post("/tv/init", device, null);
+            Code code = r.status == 200 && r.json != null ? parse(r.json) : null;
+            if (code != null) return code;
+            why = "HTTP " + r.status + (r.error() == null ? "" : " " + clip(r.error()));
+        } catch (IOException e) {
+            why = e.getClass().getSimpleName();
         }
+        log.info("relay pairing: no code (" + why + ")");
+        throw new Ended(Ended.Why.FAILED);
     }
 
-    /** Polls until approved (credentials) or the code expired (null). */
-    private RelayStore.Credentials poll(Code code) throws InterruptedException, Denied {
+    /** Polls until approved; an expired code or a refusal ends pairing. */
+    private RelayStore.Credentials poll(Code code) throws InterruptedException, Ended {
         long expiresAt = clockMs.getAsLong() + code.expiresInMs;
         long interval = code.intervalMs;
         while (true) {
             sleeper.sleep(interval);
-            if (clockMs.getAsLong() >= expiresAt) return null;
+            if (clockMs.getAsLong() >= expiresAt) throw new Ended(Ended.Why.EXPIRED);
             RelayHttp.Response r;
             try {
                 r = http.post("/tv/token", Json.obj("device_code", code.deviceCode), null);
@@ -128,16 +122,16 @@ public final class RelayPairing {
                 RelayStore.Credentials c = r.json == null ? null
                         : RelayStore.Credentials.from(r.json, secret(r.json));
                 if (c != null) return c;
-                log.info("relay pairing: malformed credentials, starting over");
-                return null;
+                log.info("relay pairing: malformed credentials");
+                throw new Ended(Ended.Why.FAILED);
             }
             String error = r.error();
             if ("slow_down".equals(error)) {
                 interval += SLOW_DOWN_MS;
             } else if ("expired_token".equals(error)) {
-                return null;
+                throw new Ended(Ended.Why.EXPIRED);
             } else if ("access_denied".equals(error)) {
-                throw new Denied();
+                throw new Ended(Ended.Why.REFUSED);
             }
             // authorization_pending, or a server error: poll again.
         }

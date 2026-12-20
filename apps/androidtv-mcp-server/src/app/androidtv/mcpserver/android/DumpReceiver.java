@@ -34,11 +34,11 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  * ({@link Backends}).
  *
  * <p>Relay knobs (debuggable builds only): {@code --es relay_url https://…} sets the relay URL override ({@code none}
- * removes it) and restarts the server; {@code --ez relay_on true}, {@code relay_off}, {@code relay_unpair} act like
- * the screen's buttons. The result is the relay status line.
+ * removes it) and restarts the server; {@code --ez relay_pair true}, {@code relay_on}, {@code relay_off},
+ * {@code relay_unpair} act like the screen's buttons. The result is the relay status line.
  */
 public final class DumpReceiver extends BroadcastReceiver {
-    private static final String[] RELAY_KNOBS = {"relay_url", "relay_on", "relay_off", "relay_unpair"};
+    private static final String[] RELAY_KNOBS = {"relay_url", "relay_pair", "relay_on", "relay_off", "relay_unpair"};
     /** Between stopping and starting the server again, as the screen's New token does. */
     private static final long RESTART_DELAY_MS = 500;
 
@@ -119,7 +119,8 @@ public final class DumpReceiver extends BroadcastReceiver {
                     pending.setResultData("no relay link: server stopped or no relay URL");
                     return;
                 }
-                if (intent.hasExtra("relay_on")) link.enable();
+                if (intent.hasExtra("relay_pair")) link.pair();
+                else if (intent.hasExtra("relay_on")) link.enable();
                 else if (intent.hasExtra("relay_off")) link.disable();
                 else link.unpair();
                 pending.setResultData("relay: " + link.status().text());

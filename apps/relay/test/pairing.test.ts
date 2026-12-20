@@ -31,45 +31,32 @@ describe("POST /tv/init", () => {
     expect(await last.json()).toEqual({ error: "slow_down", error_description: expect.any(String) });
   });
 
-  it("polls slowly after the first 3 codes of the day from one IP", async () => {
-    const intervals: unknown[] = [];
-    for (let i = 0; i < 5; i++) {
-      const res = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.30" });
-      intervals.push((await res.json<{ interval: number }>()).interval);
-    }
-    expect(intervals).toEqual([3, 3, 3, 60, 60]);
-    const other = await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.31" });
-    expect((await other.json<{ interval: number }>()).interval).toBe(3);
-  });
-
-  it("refuses a slow code still unapproved after 9 minutes, and only that", async () => {
+  it("stops TVs before 0.3.5: their code still unapproved after 9 minutes is refused", async () => {
     const age = async (deviceCode: string, ms: number) =>
       env.DB.prepare("UPDATE pairings SET created_at = created_at - ? WHERE device_code_hash = ?").bind(ms, await sha256Hex(deviceCode)).run();
-    const init = async (ip: string) => (await postJson("/tv/init", {}, { "CF-Connecting-IP": ip })).json<{ device_code: string; user_code: string }>();
-    for (let i = 0; i < 3; i++) await init("203.0.113.40");
-    const slow = await init("203.0.113.40");
-    await age(slow.device_code, 539_000);
-    expect(await (await pollToken(slow.device_code)).json()).toEqual({ error: "authorization_pending" });
-    await age(slow.device_code, 1_000);
-    expect(await (await pollToken(slow.device_code)).json()).toEqual({ error: "access_denied" });
-    expect(await env.DB.prepare("SELECT 1 FROM pairings WHERE device_code_hash = ?").bind(await sha256Hex(slow.device_code)).first()).toBeNull();
-    // A fast code of the same age keeps waiting.
-    const fast = await init("203.0.113.41");
-    await age(fast.device_code, 540_000);
-    expect(await (await pollToken(fast.device_code)).json()).toEqual({ error: "authorization_pending" });
-    // An approved slow code still pairs.
+    const init = async (contract?: string) =>
+      (await postJson("/tv/init", contract ? { contract } : {}, { "CF-Connecting-IP": "203.0.113.40" })).json<{ device_code: string; user_code: string; interval: number }>();
+    for (const contract of ["0.3.4", "0.2.9", undefined]) {
+      const old = await init(contract);
+      expect(old.interval).toBe(3);
+      await age(old.device_code, 539_000);
+      expect(await (await pollToken(old.device_code)).json()).toEqual({ error: "authorization_pending" });
+      await age(old.device_code, 4_000);
+      expect(await (await pollToken(old.device_code)).json()).toEqual({ error: "access_denied" });
+      expect(await env.DB.prepare("SELECT 1 FROM pairings WHERE device_code_hash = ?").bind(await sha256Hex(old.device_code)).first()).toBeNull();
+    }
+    // 0.3.5+ keeps waiting until the code expires.
+    for (const contract of ["0.3.5", "0.4.0", "1.0.0"]) {
+      const current = await init(contract);
+      await age(current.device_code, 590_000);
+      expect(await (await pollToken(current.device_code)).json()).toEqual({ error: "authorization_pending" });
+    }
+    // An approved old code still pairs.
     const user = await createUser();
-    const approved = await init("203.0.113.40");
-    await age(approved.device_code, 540_000);
+    const approved = await init("0.3.4");
+    await age(approved.device_code, 590_000);
     expect((await postForm("/pair", { code: approved.user_code, name: "Den", decision: "approve" }, { Cookie: user.cookie })).status).toBe(200);
     expect(await (await pollToken(approved.device_code)).json()).toMatchObject({ name: "Den" });
-  });
-
-  it("answers polls faster than a slow code's interval with slow_down", async () => {
-    for (let i = 0; i < 3; i++) await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.32" });
-    const init = await (await postJson("/tv/init", {}, { "CF-Connecting-IP": "203.0.113.32" })).json<{ device_code: string }>();
-    expect(await (await postJson("/tv/token", { device_code: init.device_code })).json()).toEqual({ error: "authorization_pending" });
-    expect(await (await postJson("/tv/token", { device_code: init.device_code })).json()).toEqual({ error: "slow_down" });
   });
 });
 
