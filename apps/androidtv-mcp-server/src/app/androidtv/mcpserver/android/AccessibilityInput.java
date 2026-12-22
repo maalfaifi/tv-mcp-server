@@ -1,18 +1,25 @@
 package app.androidtv.mcpserver.android;
 
+import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.KeyEvent;
+
+import java.util.concurrent.CompletableFuture;
 
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.InputBackend;
+import app.androidtv.mcpserver.core.ScreenCapture;
 
 /**
  * {@link InputBackend} on the TV without USB debugging: the AccessibilityService's global actions (the D-pad ones
- * from API 33, passed as ints: this build compiles against platform 29) and AudioManager for media keys and the
- * music stream.
+ * from API 33) and AudioManager for media keys and the
+ * music stream, and the service's screenshots (API 30).
  */
 final class AccessibilityInput implements InputBackend {
     private final AudioManager audio;
@@ -81,6 +88,50 @@ final class AccessibilityInput implements InputBackend {
             return true;
         } catch (RuntimeException e) {
             return false;
+        }
+    }
+
+    @Override
+    public CompletableFuture<ScreenCapture.Frame> screenshot() {
+        CompletableFuture<ScreenCapture.Frame> answer = new CompletableFuture<>();
+        TvAccessibilityService s = TvAccessibilityService.get();
+        if (s == null) {
+            answer.completeExceptionally(new ScreenshotFailed(SCREENSHOT_NO_ACCESS));
+            return answer;
+        }
+        try {
+            // Runnable::run: on the binder thread that brings the answer, never the main thread.
+            s.takeScreenshot(Display.DEFAULT_DISPLAY, Runnable::run, new AccessibilityService.TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    try {
+                        answer.complete(frame(result));
+                    } catch (RuntimeException | OutOfMemoryError e) {
+                        answer.completeExceptionally(e);
+                    }
+                }
+
+                @Override
+                public void onFailure(int code) {
+                    answer.completeExceptionally(new ScreenshotFailed(code));
+                }
+            });
+        } catch (SecurityException e) { // the running service was bound without the capability
+            answer.completeExceptionally(new ScreenshotFailed(SCREENSHOT_NO_ACCESS));
+        } catch (RuntimeException e) {
+            answer.completeExceptionally(e);
+        }
+        return answer;
+    }
+
+    private static ScreenCapture.Frame frame(AccessibilityService.ScreenshotResult result) {
+        try (HardwareBuffer buffer = result.getHardwareBuffer()) {
+            Bitmap onGpu = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
+            if (onGpu == null) throw new IllegalStateException("unreadable screenshot buffer");
+            Bitmap pixels = onGpu.copy(Bitmap.Config.ARGB_8888, false);
+            onGpu.recycle();
+            if (pixels == null) throw new IllegalStateException("screenshot copy failed");
+            return AndroidCodec.frame(pixels);
         }
     }
 }

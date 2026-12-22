@@ -41,7 +41,7 @@ untested, next steps) goes only there; replace old status, don't append.
 
 ## Working style
 - Small, verified commits: one change per commit, `scripts/test.sh` green at every commit.
-- No-Gradle `build.sh`: JDK 17, Android build-tools 34, platform 29 `android.jar` (paths: `build.sh` header).
+- No-Gradle `build.sh`: JDK 17, Android build-tools 34, platform 34 `android.jar` (paths: `build.sh` header).
 - Never reinstall toolchains that already exist.
 - Docs: each fact in one place (docs/README.md index); link, don't copy. Fragments over sentences, no filler, plain
   words. Decision ids only in decisions.md, finding ids only in security review, task ids only in live suite guide.

@@ -60,7 +60,7 @@ public class ToolsTest {
         T.contains(t, "Tools that work in this server build: " + WORKING + ".");
         T.contains(t, "Foreground app: com.google.android.tvlauncher/.MainActivity (epoch 1, tree good).");
         T.check(!t.contains("Living Room TV"), "the user-set (untrusted) device name stays out of the text");
-        T.contains(t, "Local ADB (keys, screenshots): connected.");
+        T.contains(t, "Local ADB: connected.");
     }
 
     public void testInfoConnectsLocalAdbLazilyAndSaysWhatTheUserMustDo() throws Exception {
@@ -71,7 +71,7 @@ public class ToolsTest {
                 + "{\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
         T.check(tv.adb.connectCalls >= 1, "info connects the link");
         T.eq(false, map(map(r.get("structuredContent")).get("capabilities")).get("local_adb"));
-        T.contains(text(r), "Local ADB (keys, screenshots): waiting-for-user: the TV shows \"Allow USB debugging?\"");
+        T.contains(text(r), "Local ADB: waiting-for-user: the TV shows \"Allow USB debugging?\"");
     }
 
     public void testInfoWithAccessibilityOff() throws Exception {

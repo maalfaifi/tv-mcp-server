@@ -38,6 +38,7 @@ public final class TestMain {
             KeyServerClientTest.class,
             ScreenshotTest.class,
             ScreencapTest.class,
+            StandardScreenshotsTest.class,
             SafetyFloorTest.class,
             NavigatorTest.class,
             SearchNavigationTest.class,

@@ -52,7 +52,7 @@ final class StandardKeys implements Keys {
                 ? " Earlier presses went through; call tv_snapshot." : " Nothing was pressed."), false, any));
     }
 
-    private static Refusal accessibilityOff(int pressed) {
+    static Refusal accessibilityOff(int pressed) {
         return new Refusal("accessibility is off", pressed, (platform, any) -> TvState.permissionMissing(any));
     }
 

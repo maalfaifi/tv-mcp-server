@@ -17,7 +17,7 @@ package app.androidtv.mcpserver.core;
  * spinner or splash page has at most 4% content cells, a results page 22-84%, the launcher 37%.
  */
 public final class ScreenStill {
-    /** One signature of the screen now, or null when the screen cannot be seen (no link, secure window). */
+    /** One signature of the screen now, or null when the screen cannot be seen (no screenshots, secure window). */
     public interface Source {
         int[] grab();
     }
@@ -33,9 +33,8 @@ public final class ScreenStill {
     /** A cell whose mean luma (0-255) moves by more than this has changed. Static UI moves by 0. */
     static final int CELL_DELTA = 3;
     /**
-     * Equal signatures after the first one of a still run. One is enough: a grab takes about 1 s on the MiTV
-     * (the 8 MB raw frame crosses a socket), so one match already spans the quiet window, and the sparse screens a
-     * spinner turns on need {@link #SPARSE_QUIET_MS}.
+     * Equal signatures after the first one of a still run. One is enough: it also has to span the quiet window, and
+     * the sparse screens a spinner turns on need {@link #SPARSE_QUIET_MS}.
      */
     static final int MATCHES = 1;
     /** Frames of a run before it can count as a settled loop. */
@@ -50,7 +49,7 @@ public final class ScreenStill {
     static final int CONTENT_DELTA = 12;
     /** Quiet window on a sparse screen. */
     static final long SPARSE_QUIET_MS = 2500;
-    /** Pause between grabs (a grab itself takes about 0.3-1 s on the MiTV). */
+    /** Pause between grabs (a grab itself takes up to about 1 s: docs/reference/device-notes.md). */
     static final long GAP_MS = 50;
 
     private ScreenStill() {}
@@ -84,14 +83,20 @@ public final class ScreenStill {
         return n;
     }
 
+    /** Why a grab brought nothing: a cancelled call says nothing about the screen. */
+    private static String unseen() {
+        return Cancellation.requested() ? MOVING : BLIND;
+    }
+
     /**
      * Grabs until the screen settles (see the class comment), or until deadline on the device's uptime clock.
      * Returns {@link #STILL}, {@link #ANIMATED}, {@link #MOVING} or {@link #BLIND}.
      */
     public static String await(Source source, Device clock, long quietMs, long deadline) throws InterruptedException {
-        long t0 = clock.uptimeMs();
         int[] first = source.grab();
-        if (first == null) return BLIND;
+        if (first == null) return unseen();
+        // Frames are timed when they arrive: a grab may first wait for its turn (StandardScreenshots).
+        long t0 = clock.uptimeMs();
         // Two runs: the still run restarts on any change; the animation run only when the change grows past
         // MAX_ANIMATED_PERCENT of the screen. Both compare against their first frame, so slow drift (a fade)
         // cannot pass as still.
@@ -107,14 +112,13 @@ public final class ScreenStill {
             // A cancelled call (only possible before its commit point, e.g. tv_wait_for) stops watching.
             if (now >= deadline || Cancellation.requested()) return MOVING;
             clock.sleep(Math.min(GAP_MS, Math.max(1, deadline - now)));
-            long at = clock.uptimeMs();
             int[] cur = source.grab();
-            if (cur == null) return BLIND;
-            long after = clock.uptimeMs();
+            if (cur == null) return unseen();
+            long at = clock.uptimeMs();
             boolean rich = contentPercent(cur) >= RICH_PERCENT;
             if (same(still, cur)) {
                 matches++;
-                if (matches >= MATCHES && after - stillAt >= (rich ? quietMs : Math.max(quietMs, SPARSE_QUIET_MS))) {
+                if (matches >= MATCHES && at - stillAt >= (rich ? quietMs : Math.max(quietMs, SPARSE_QUIET_MS))) {
                     return STILL;
                 }
             } else {
@@ -127,7 +131,7 @@ public final class ScreenStill {
                 animAt = at;
                 moved = new boolean[cur.length];
                 frames = 1;
-            } else if (++frames >= MIN_LOOP_FRAMES && after - animAt >= STEADY_MS && rich) {
+            } else if (++frames >= MIN_LOOP_FRAMES && at - animAt >= STEADY_MS && rich) {
                 return ANIMATED;
             }
         }

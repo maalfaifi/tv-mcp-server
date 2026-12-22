@@ -111,7 +111,8 @@ public final class TvState {
         try {
             return platform.screenshots().take(maxSide, png);
         } catch (IOException e) {
-            return ScreenCapture.Shot.unavailable(platform.why(Platform.Gap.ATTACHED_SCREENSHOT));
+            return ScreenCapture.Shot.unavailable(platform.screenshots().available() ? "the capture failed; ask again"
+                    : platform.why(Platform.Gap.ATTACHED_SCREENSHOT));
         }
     }
 

@@ -38,7 +38,7 @@ public class LegacyPlatformTest {
         LegacyPlatform.Parts parts = Platforms.parts(tv.adb, new FakeTv().codec);
         parts.imeState = imeState;
         return (LegacyPlatform) new TvState(tv, state -> {
-            standard = new StandardPlatform(state, input);
+            standard = new StandardPlatform(state, input, parts.codec);
             return new LegacyPlatform(state, standard, parts);
         }).platform;
     }
@@ -69,6 +69,20 @@ public class LegacyPlatformTest {
         picksAdb();
         Platform.Status s = platform.status();
         T.check(s.localAdb && s.screenshots && s.playbackState && s.keyboard, "everything works");
+    }
+
+    public void testFromAndroid11ScreenshotsNeedNoAdb() {
+        input.sdk = 30;
+        T.check(platform.screenshots() == standard.screenshots(), "the standard ones with the link up");
+        link(LocalAdb.UNAVAILABLE);
+        T.check(platform.screenshots() == standard.screenshots(), "and without it");
+        T.check(platform.status().screenshots, "reported");
+        try {
+            LegacyPlatform.override(LegacyPlatform.ADB);
+            T.check(platform.screenshots() instanceof Screencap, "the debug override still forces ADB");
+        } finally {
+            LegacyPlatform.override(LegacyPlatform.AUTO);
+        }
     }
 
     public void testNotConnectedFallsThroughAndKicksAReconnect() {

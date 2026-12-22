@@ -3,7 +3,7 @@
 Per tool: what works with/without USB debugging, by Android version. Wire contract:
 [protocol/README.md](../../protocol/README.md). Why two paths: [input paths](../architecture/input-paths.md).
 
-Server picks path per call (`core/legacy/LegacyPlatform`, on every Android version for now): **ADB** when local ADB link to `127.0.0.1:5555` connected, else
+Three columns = three paths. Server picks one per call (`core/legacy/LegacyPlatform`, on every Android version for now): **ADB** when local ADB link to `127.0.0.1:5555` connected, else
 **accessibility** (AccessibilityService global + node actions, AudioManager). Unsupported on a path:
 `permission-missing`, `details.permission: "local_adb"`, with reason. Safety floor runs before either path: same on
 both. `tv_info` capabilities + "Keys now: ..." line show current path (link still connecting: accessibility).
@@ -17,10 +17,10 @@ Run on real TVs: Android 10 (MiTV) with ADB; Android 12 (TCL) with and without. 
 | `tv_info`, `tv_guide` | yes | yes | yes |
 | `tv_snapshot` (tree) | yes | yes | yes |
 | `tv_snapshot` `playback` | `dumpsys media_session`, else `dumpsys audio` players | always `null` | always `null` |
-| `screenshot: true` on snapshot and actions | image | no image, `capture.status: unavailable` | same |
-| `tv_screenshot` | raw `screencap` | `permission-missing` | same |
+| `screenshot: true` on snapshot and actions | image | image | API 30+: image. Below: no image, `capture.status: unavailable` |
+| `tv_screenshot` | API 30+: accessibility `takeScreenshot`. Below, or service off: raw `screencap` | `takeScreenshot` | API 30+: `takeScreenshot`. Below: `permission-missing` |
 | `tv_list_apps`, `tv_launch`, `tv_open_link` | yes | yes | yes |
-| Still-screen settle (opaque apps) | yes | no: settles on accessibility events only | same |
+| Still-screen settle (opaque apps) | yes | yes | API 30+: yes. Below: settles on accessibility events only |
 | `tv_back`, `tv_home` | global actions | global actions | global actions |
 | `tv_key` | every key, `times`, long press | see Keys below | see Keys below |
 | `tv_focus` | `ACTION_FOCUS`, then D-pad navigation | `ACTION_FOCUS`, then D-pad global actions | `ACTION_FOCUS` only |
@@ -53,6 +53,6 @@ refused on every path (safety floor).
 |---|---|
 | 8.x (API 26-27) | minSdk 26. Pane titles, headings missing (API 28 calls guarded) |
 | 9+ (API 28) | Server IME switches itself away when a field starts input and no `tv_type` is typing through it (works without ADB) |
-| 11+ (API 30) | `QUERY_ALL_PACKAGES` keeps app lists, launches, snapshot labels working (sideloaded: no Play policy) |
+| 11+ (API 30) | Screenshots without ADB (`takeScreenshot`; at most one per 1 s on 11, per 333 ms from 12: server waits its turn). Secure windows come out `black`. `QUERY_ALL_PACKAGES` keeps app lists, launches, snapshot labels working (sideloaded: no Play policy) |
 | 13+ (API 33) | D-pad global actions: real D-pad navigation without ADB |
 | 14+ (API 34) | `foregroundServiceType="connectedDevice"` with `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `CHANGE_NETWORK_STATE`. targetSdk 34 |

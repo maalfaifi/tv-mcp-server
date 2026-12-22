@@ -9,12 +9,12 @@ public final class Platforms {
 
     /** The standard platform alone; input may be null. */
     public static Platform.Factory standard(InputBackend input) {
-        return tv -> new StandardPlatform(tv, input);
+        return tv -> new StandardPlatform(tv, input, new FakeCodec());
     }
 
     /** What the app ships: ADB when the link is up, else the standard platform; input may be null. */
     public static Platform.Factory legacy(InputBackend input, LegacyPlatform.Parts parts) {
-        return tv -> new LegacyPlatform(tv, new StandardPlatform(tv, input), parts);
+        return tv -> new LegacyPlatform(tv, new StandardPlatform(tv, input, parts.codec), parts);
     }
 
     public static LegacyPlatform.Parts parts(LocalAdb adb, ScreenCapture.Codec codec) {

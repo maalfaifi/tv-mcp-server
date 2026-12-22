@@ -6,7 +6,7 @@ accessibility service or connecting server to local ADB.
 ## Build
 
 Needs only what's installed (nothing downloaded): Homebrew `openjdk@17` at `/opt/homebrew/opt/openjdk@17`,
-`~/Android/sdk-min` (`android-14` = build-tools 34, `android-10/android.jar` = platform 29), `python3`, `zip`. Never
+`~/Android/sdk-min` (`android-14` = build-tools 34, `platform-34/android.jar` = platform 34), `python3`, `zip`. Never
 reinstall toolchains that exist.
 
 ```

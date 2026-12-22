@@ -13,14 +13,16 @@ public final class StandardPlatform implements Platform {
     private final Keys keys;
     private final Media media;
     private final Volume volume;
-    private final Screenshots screenshots = new NoScreenshots();
+    private final StandardScreenshots screenshots;
     private final Keyboard keyboard = new NoKeyboard();
 
-    public StandardPlatform(TvState tv, InputBackend input) {
+    /** codec: image encoder; null: no screenshots. */
+    public StandardPlatform(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
         this.input = input;
         keys = new StandardKeys(tv, input);
         media = new StandardMedia(keys);
         volume = new StandardVolume(input);
+        screenshots = new StandardScreenshots(tv, input, codec);
     }
 
     @Override
@@ -55,7 +57,7 @@ public final class StandardPlatform implements Platform {
 
     @Override
     public boolean hasScreenshots() {
-        return false;
+        return screenshots.supported();
     }
 
     @Override
@@ -74,7 +76,8 @@ public final class StandardPlatform implements Platform {
                 : "arrows move focus along the accessibility tree and CENTER clicks the focused element (not in opaque "
                         + "apps)")
                 + ", media keys and volume via AudioManager; no long presses, MENU, channels, SEARCH, CAPTIONS, INFO, "
-                + "GUIDE, SETTINGS or DEL, no seeking, playback state, screenshots or server keyboard.";
+                + "GUIDE, SETTINGS or DEL, no seeking, playback state" + (screenshots.supported() ? "" : ", screenshots")
+                + " or server keyboard.";
     }
 
     @Override
@@ -82,7 +85,7 @@ public final class StandardPlatform implements Platform {
         switch (gap) {
             case SCREENSHOT:
             case ATTACHED_SCREENSHOT:
-                return "this server cannot capture the screen";
+                return "it needs Android 11 or newer";
             case PLAYBACK_STATE:
                 return "This server cannot read the playback state.";
             case SEEKING:
@@ -116,24 +119,6 @@ public final class StandardPlatform implements Platform {
 
     public static String capitalized(String s) {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
-    /** A normal app cannot capture other apps' windows on API 29. */
-    private static final class NoScreenshots implements Screenshots {
-        @Override
-        public boolean available() {
-            return false;
-        }
-
-        @Override
-        public ScreenCapture.Shot take(int maxSide, boolean png) throws IOException {
-            throw new Unsupported("Taking a screenshot", Gap.SCREENSHOT);
-        }
-
-        @Override
-        public int[] signature() {
-            return null;
-        }
     }
 
     /** Switching input methods needs WRITE_SECURE_SETTINGS: tv_type has set_text only. */

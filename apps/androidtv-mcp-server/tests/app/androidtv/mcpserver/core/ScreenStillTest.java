@@ -68,7 +68,7 @@ public class ScreenStillTest {
         long start = tv.now;
         String r = ScreenStill.await(script(400, Arrays.asList(sig(40)), grabs), tv, 600, start + 10_000);
         T.eq(ScreenStill.STILL, r);
-        T.eq(2, grabs[0]);
+        T.eq(3, grabs[0]); // 400 ms apart: the second match spans the 600 ms
         T.check(tv.now - start < 1500, "fast on a still screen: " + (tv.now - start));
     }
 
@@ -87,7 +87,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
-        T.eq(8, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs one match
+        T.eq(9, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs 600 ms
     }
 
     public void testAStillPageAfterASmallChangeIsStill() throws Exception {
@@ -95,7 +95,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig(200), sig(40)), grabs), tv, 600,
                 tv.now + 10_000));
-        T.eq(3, grabs[0]);
+        T.eq(4, grabs[0]);
     }
 
     public void testASmallLoopingRegionSettlesAfterTheSteadyTime() throws Exception {
@@ -126,7 +126,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
-        T.eq(8, grabs[0]); // the results page, plus one match
+        T.eq(9, grabs[0]); // the results page, plus 600 ms of it
     }
 
     public void testContentPercent() {

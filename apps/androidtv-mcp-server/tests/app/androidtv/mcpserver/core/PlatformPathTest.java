@@ -336,9 +336,15 @@ public class PlatformPathTest {
         String refused = (String) error(call("select", "{\"ref\":1}")).get("message");
         T.contains(refused, links);
         for (String s : new String[] {hint(), refused}) T.check(!s.contains("request a screenshot"), s);
-        input.sdk = 33; // real arrows, still no screenshots
-        T.contains(hint(), "navigate with tv_key");
-        T.check(!hint().contains("screenshot"), hint());
+        input.sdk = 31; // screenshots, still no arrows: seeing is not pressing
+        refused = (String) error(call("select", "{\"ref\":1}")).get("message");
+        for (String s : new String[] {hint(), refused}) {
+            T.contains(s, "request a screenshot to see it");
+            T.contains(s, links);
+            T.check(!s.contains("tv_key"), s);
+        }
+        input.sdk = 33;
+        T.contains(hint(), "request a screenshot and navigate with tv_key");
     }
 
     public void testUnlabeledElementsSuggestAScreenshotOnlyWhenThereIsOne() {

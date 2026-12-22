@@ -38,7 +38,8 @@ final class PlatformFactory implements Platform.Factory {
         parts.codec = new AndroidCodec();
         parts.keyServerApk = context.getPackageCodePath();
         parts.imeState = new File(context.getFilesDir(), "ime_previous");
-        return new LegacyPlatform(tv, new StandardPlatform(tv, new AccessibilityInput(context)), parts);
+        return new LegacyPlatform(tv, new StandardPlatform(tv, new AccessibilityInput(context), parts.codec),
+                parts);
     }
 
     /** The server is up: the setup on its screen works on this platform. */

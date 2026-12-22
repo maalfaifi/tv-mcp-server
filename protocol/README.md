@@ -25,8 +25,8 @@ This file wins over the draft for the wire contract.
 ## 1. Roles
 
 - **Server** (MCP server): executes every `tv_*` tool on TV. AccessibilityService: tree, focus, click, `set_text`
-  typing. Own local ADB connection (section 1.1): keys, screenshots, playback state (`dumpsys media_session`), volume,
-  Unicode typing via own IME. No notification-listener permission. Enforces **safety floor** (section 9): small,
+  typing. Screenshots from Android 11. Own local ADB connection (section 1.1): keys, screenshots before Android 11, playback
+  state (`dumpsys media_session`), volume, Unicode typing via own IME. No notification-listener permission. Enforces **safety floor** (section 9): small,
   non-negotiable minimum, since any MCP client may drive it with no policy of its own.
 - **Client / agent**: any MCP client. Currently **Claude Code itself**, connected straight to server: no host, no
   prompt of ours; model knows only server `instructions`, tool descriptions, results (section 12). Claude Code's
@@ -40,26 +40,26 @@ This file wins over the draft for the wire contract.
 Per call, server picks one path for every capability that can use TV's `adbd`:
 
 - **ADB path** when link to TV's `adbd` at `127.0.0.1:5555` is connected. Needs network debugging on + owner accepts
-  server's key once on TV ("Allow USB debugging?", "Always allow" ticked). Gives every key, screenshots, playback
-  state, transport controls, server IME.
+  server's key once on TV ("Allow USB debugging?", "Always allow" ticked). Gives every key, screenshots before
+  Android 11, playback state, transport controls, server IME.
 - **Accessibility path** otherwise (default): server's AccessibilityService + public Android APIs, no Developer
   options.
 
-`tv_info.capabilities.local_adb` true = calls take ADB path; `screenshot`, `media_session`, `ime` true only then. On
-accessibility path:
+`tv_info.capabilities.local_adb` true = calls take ADB path; `media_session`, `ime` true only then. `screenshot` true then,
+and on Android 11+ whenever the accessibility service is on. On accessibility path:
 
 | Tool / feature | On accessibility path (no local ADB link) |
 |---|---|
 | `tv_info`, `tv_guide`, `tv_snapshot`, `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home` | Work (`tv_back`/`tv_home` = accessibility global actions on both paths) |
 | `tv_key` `UP` `DOWN` `LEFT` `RIGHT` `CENTER` | Android 13+: accessibility D-pad global actions, every app. Older: arrows move input focus to nearest focusable in that direction, `CENTER` clicks focused element; opaque/tree-less screens (YouTube, Prime Video) or no target: `permission-missing` (`local_adb`) |
 | `tv_key` media keys, `VOLUME_UP` `VOLUME_DOWN` `MUTE`; `tv_media` play/pause/stop/next/previous/fast-forward/rewind; `tv_volume` | Work via `AudioManager`; fixed-volume output (HDMI ARC) may not follow |
-| `tv_key` long presses, `MENU`, `CHANNEL_*`, `SEARCH`, `CAPTIONS`, `INFO`, `GUIDE`, `SETTINGS`, `DEL`; `tv_media` seeking; `tv_screenshot` | `permission-missing`, `details.permission: "local_adb"`; message says what user must do (turn on network debugging, accept prompt) |
+| `tv_key` long presses, `MENU`, `CHANNEL_*`, `SEARCH`, `CAPTIONS`, `INFO`, `GUIDE`, `SETTINGS`, `DEL`; `tv_media` seeking; `tv_screenshot` before Android 11 | `permission-missing`, `details.permission: "local_adb"`; message says what user must do (turn on network debugging, accept prompt) |
 | `tv_focus`, `tv_select` | Work: `ACTION_FOCUS` / `ACTION_CLICK`, or D-pad path above |
 | `tv_type` | `set_text` fields work; fields needing server IME, and `submit` (needs `ENTER` or IME editor action): `permission-missing` (`local_adb`) |
 | `tv_wait_for` | `playing` / `paused`: `action-unsupported`; other conditions work |
-| `screenshot: true` on `tv_snapshot` and actions | Not an error: `capture.status` `unavailable`, no image |
+| `tv_screenshot`, `screenshot: true` on `tv_snapshot` and actions | Android 11+: work. Older: `screenshot: true` is not an error, `capture.status` `unavailable`, no image |
 | `snapshot.playback` | Always `null` |
-| Settling on opaque/tree-less screens | No still-screen check (needs captures): settles on accessibility events only; result can return while app still loading |
+| Settling on opaque/tree-less screens | Android 11+: as on ADB path. Older: no still-screen check (needs captures), settles on accessibility events only; result can return while app still loading |
 
 A call takes one path start to end. Server reconnects link in background (`tv_info` also triggers retry); link drop
 mid-call → `permission-missing`, no path switch. Key by key and per Android version:
@@ -130,7 +130,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   Unknown method → JSON-RPC error `-32601`. Malformed JSON → HTTP 400 with JSON-RPC error body, code `-32700`,
   `id: null`. Batches unsupported in v0.1: same HTTP 400.
 - **Time limits:** no single per-call deadline; each tool bounded by own limits: settle maxima (section 8),
-  navigator cap of 25 key presses, local ADB I/O timeouts (10 s per screenshot or key command). Typical on reference
+  navigator cap of 25 key presses, I/O timeouts (10 s per local ADB command, 5 s per accessibility screenshot). Typical on reference
   TV: reads up to ~1.5 s, key ~0.6 s, launch/deep link 2-8 s. Upper bounds: `tv_launch` / `tv_open_link` ~16 s (8 s
   to arrive and settle, up to 6 s watching screen go still in opaque apps, optional screenshot); `tv_focus` /
   `tv_select` ~25 s worst case (25 presses, each settled ≤0.8 s; usually <3 s); `tv_wait_for` its `timeout_s` (≤30)
@@ -268,8 +268,8 @@ items). Otherwise `source` is `media_session` (optional; absent = `media_session
 `perception.tree`: `good` (≥80% focusables labeled and focus found), `partial` (30-80%), `opaque` (focusables exist
 but mostly unlabeled, e.g. YouTube, Prime Video), `none` (no usable nodes, e.g. Netflix's secure empty frame; one
 unlabeled focusable covering ≥90% of screen counts as none). `perception.capture`: last screenshot result in this
-epoch: `ok`, `blocked` (secure window, 0 bytes), `black` (≥98% near-black luminance, typically video),
-`unavailable` (no capture path), `unknown` (not attempted this epoch). `hint` = server-authored advice that
+epoch: `ok`, `blocked` (secure window, 0 bytes), `black` (≥98% near-black luminance: video, or a secure window
+on Android 11+), `unavailable` (no capture path), `unknown` (not attempted this epoch). `hint` = server-authored advice that
 names only what works at that moment, e.g. "Tree is opaque: request a screenshot and navigate with tv_key", or, without
 screenshots and arrow keys, to use `tv_open_link`, `tv_back` and `tv_home`.
 
@@ -314,8 +314,8 @@ fields outside an untrusted wrapper.
 
 Screenshots = MCP `image` content blocks (`{"type": "image", "data": "<base64>", "mimeType": "image/jpeg"}`), never
 inside `structuredContent`; `structuredContent.capture` carries metadata only. Small JPEGs: longest side `max_side`
-(default 960), quality ~70 (PNG only via `tv_screenshot(format="png")`). Black frame (video) reported `black`, not
-sent; secure window `blocked`. Text a model reads off a screenshot is untrusted too.
+(default 960), quality ~70 (PNG only via `tv_screenshot(format="png")`). Black frame (video; secure window on Android 11+)
+reported `black`, not sent; secure window without pixels `blocked`. Text a model reads off a screenshot is untrusted too.
 
 ### 7.4 Text content block
 

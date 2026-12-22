@@ -109,7 +109,9 @@ public final class LegacyPlatform implements Platform {
     }
 
     private Screenshots screenshots(boolean useAdb) {
-        return useAdb && screenshots != null ? screenshots : standard.screenshots();
+        // The standard ones are at least as good where Android has them (docs/reference/device-notes.md).
+        boolean preferStandard = standard.screenshots().available() && !ADB.equals(override);
+        return useAdb && screenshots != null && !preferStandard ? screenshots : standard.screenshots();
     }
 
     @Override

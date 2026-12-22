@@ -6,7 +6,7 @@
 #
 # Inputs (override with env vars; nothing is downloaded or installed):
 #   TVMCP_JDK          JDK 17 bin dir           (default /opt/homebrew/opt/openjdk@17/bin)
-#   TVMCP_ANDROID_SDK  dir with android-14/ (build-tools 34) and android-10/android.jar (platform 29)
+#   TVMCP_ANDROID_SDK  dir with android-14/ (build-tools 34) and platform-34/android.jar
 #                                                 (default ~/Android/sdk-min)
 #   TVMCP_KEYSTORE     signing keystore, created once if missing, password "android"
 #                                                 (default ~/.android-keys/tvmcp-debug.keystore, outside the repo)
@@ -19,7 +19,7 @@ ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 JDK=${TVMCP_JDK:-/opt/homebrew/opt/openjdk@17/bin}
 SDK=${TVMCP_ANDROID_SDK:-$HOME/Android/sdk-min}
 BT="$SDK/android-14"
-JAR="$SDK/android-10/android.jar"
+JAR="$SDK/platform-34/android.jar"
 KEYSTORE=${TVMCP_KEYSTORE:-$HOME/.android-keys/tvmcp-debug.keystore}
 OUT="$HERE/build/apk"
 if [ "${TVMCP_DEBUG:-}" = 1 ]; then
@@ -39,7 +39,7 @@ need "$BT/zipalign" "build-tools 34; set TVMCP_ANDROID_SDK"
 need "$BT/apksigner" "build-tools 34; set TVMCP_ANDROID_SDK"
 need "$BT/lib/d8.jar" "build-tools 34; set TVMCP_ANDROID_SDK"
 need "$BT/core-lambda-stubs.jar" "build-tools 34; set TVMCP_ANDROID_SDK"
-need "$JAR" "platform 29 android.jar; set TVMCP_ANDROID_SDK"
+need "$JAR" "platform 34 android.jar; set TVMCP_ANDROID_SDK"
 command -v python3 >/dev/null || fail "python3 not found (runs protocol/bundle.py)"
 command -v zip >/dev/null || fail "zip not found"
 

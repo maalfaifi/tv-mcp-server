@@ -17,7 +17,6 @@ import app.androidtv.mcpserver.core.Screenshots;
 final class Screencap implements Screenshots {
     static final long TIMEOUT_MS = 10_000;
     static final int MAX_BYTES = 64 * 1024 * 1024;
-    static final int JPEG_QUALITY = 70;
 
     private final LocalAdb adb;
     private final Codec codec;
@@ -44,14 +43,7 @@ final class Screencap implements Screenshots {
             int start = pngStart(p);
             f = start < 0 ? null : codec.decodePng(p, start, p.length - start);
         }
-        long captureMs = (System.nanoTime() - t0) / 1_000_000L;
-        if (f == null) return new Shot("blocked", null, 0, 0, null, captureMs, captureMs);
-        if (ScreenCapture.isBlack(f)) return new Shot("black", null, 0, 0, null, captureMs, (System.nanoTime() - t0) / 1_000_000L);
-        int[] size = ScreenCapture.scaledSize(f.width, f.height, maxSide);
-        int[] argb = ScreenCapture.downscale(f, size[0], size[1]);
-        byte[] data = codec.encode(argb, size[0], size[1], png, JPEG_QUALITY);
-        return new Shot("ok", png ? "image/png" : "image/jpeg", size[0], size[1], data, captureMs,
-                (System.nanoTime() - t0) / 1_000_000L);
+        return ScreenCapture.shot(f, maxSide, png, codec, t0);
     }
 
     /**

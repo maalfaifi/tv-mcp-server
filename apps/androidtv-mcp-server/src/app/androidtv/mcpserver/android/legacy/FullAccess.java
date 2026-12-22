@@ -37,7 +37,7 @@ public final class FullAccess implements PlatformSetup {
     @Override
     public String status() {
         LocalAdbLink l = link;
-        return l == null ? null : "Local ADB (keys, screenshots): " + l.status().state;
+        return l == null ? null : "Local ADB: " + l.status().state;
     }
 
     @Override
