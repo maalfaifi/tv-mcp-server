@@ -173,6 +173,7 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 - YouTube videos sit in a hardware overlay here: their captures are black except captions and controls.
 - YouTube can stay black for 4.2 s before its "Who's watching?" picker (seen once, opening a video link). The 2.5 s
   sparse window called that settled at 3.8 s; hence 5 s on a blank screen while nothing plays.
+  Cost: always-black apps (Netflix) settle ~2.5 s later than before, 5.5-6.4 s after the tree in simulation.
 - Settle times before → after that change, YouTube, few runs each, so differences are noise unless named. "Not settled":
   still changing after the 6 s watch.
 
@@ -184,7 +185,7 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 | `tv_wait_for settled` during a video | 3.3-3.7 s | 3.4-3.6 s, also 5.9 and 6.7 s | 3.4 s; one timeout after 6.7 s |
 | Launch, already running | 2.7 s | 4.5 s, on a video | not settled at 7.6 s, on a video |
 | Launch, force-stopped | not measured | 7.0-7.6 s, page drawn | not measured |
-| Netflix launch (captures always black) | not measured | not settled at 8.3 s | not measured |
+| Netflix launch (captures always black) | not measured | not settled at 8.3 s, before blank settled at the deadline; not measured since | not measured |
 | Settings / HOME | 1.4-1.7 / 1.2 s | 2.5 / 1.4 s | 1.7 / 1.2 s |
 
 - Speed-ups looked at and dropped: watching pixels while the tree settles gains nothing on results (drawn at 1.5-2.4 s,

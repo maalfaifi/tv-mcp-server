@@ -169,6 +169,36 @@ public class ScreenStillTest {
         T.check(grabs[0] > 11, "settled on the page, not on black: " + grabs[0]);
     }
 
+    /** What an action's watch says of a page that is there for pageMs and then black, or black with a spinner. */
+    private String pageThenBlack(long pageMs, boolean spinner, long watchMs) throws Exception {
+        long start = tv.now;
+        int[] n = {0};
+        return ScreenStill.await(() -> {
+            tv.now += 300;
+            if (tv.now - start <= pageMs) return page(40 + 10 * n[0]++); // a splash fading in
+            return spinner ? blank(n[0]++ % 2 == 0 ? 200 : 90) : blank(3);
+        }, tv, () -> false, TvState.STILL_QUIET_MS, start + watchMs);
+    }
+
+    public void testAnAppCapturesCannotShowSettlesByTheDeadline() throws Exception {
+        // As Netflix on Android 11+: its splash shows, then every capture is black.
+        T.eq(ScreenStill.STILL, pageThenBlack(1500, false, TvState.STILL_MAX_MS));
+        T.eq(ScreenStill.STILL, pageThenBlack(3000, false, TvState.STILL_MAX_MS));
+    }
+
+    public void testAScreenThatWentBlankJustBeforeTheDeadlineIsNotSettled() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(4000, false, TvState.STILL_MAX_MS));
+    }
+
+    public void testASpinnerOnABlankScreenIsNotBlankAtTheDeadline() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(1500, true, TvState.STILL_MAX_MS));
+        T.eq(ScreenStill.MOVING, pageThenBlack(0, true, TvState.STILL_MAX_MS));
+    }
+
+    public void testAShortWatchCannotTellABlankScreenFromASlowStart() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(0, false, 4000));
+    }
+
     public void testASpinnerOnABlankScreenIsNeverASettledLoop() throws Exception {
         List<int[]> frames = new ArrayList<>();
         for (int i = 0; i < 40; i++) frames.add(blank(i % 2 == 0 ? 200 : 90));
@@ -347,8 +377,22 @@ public class ScreenStillTest {
         long start = tv.now;
         Map<String, Object> r = call(server, "wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
         T.eq("timeout", map(sc(r).get("error")).get("code"));
-        T.contains((String) map(sc(r).get("error")).get("message"), "still changing");
+        T.contains((String) map(sc(r).get("error")).get("message"), "had not settled");
         T.check(tv.now - start < 5000, "bounded by timeout_s");
+    }
+
+    public void testWaitForSettledOnABlackScreen() throws Exception {
+        McpServer server = RealContract.server(tv);
+        tv.show("youtube");
+        Function<String, byte[]> base = tv.adb.output;
+        tv.adb.output = service -> {
+            if (!service.equals("exec:screencap")) return base.apply(service);
+            tv.now += 400;
+            return FakeCodec.raw(192, 108, true);
+        };
+        Map<String, Object> r = call(server, "wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
+        T.eq("timeout", map(sc(r).get("error")).get("code")); // too short to tell it from a slow start
+        T.eq(true, sc(call(server, "wait_for", "{\"condition\":\"settled\"}")).get("met"));
     }
 
     public void testTreeScreensSkipTheScreenWatch() throws Exception {

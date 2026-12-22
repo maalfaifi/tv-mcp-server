@@ -96,6 +96,14 @@ public final class ScreenStill {
         return Math.max(quietMs, content > 0 || playing.getAsBoolean() ? SPARSE_QUIET_MS : BLANK_QUIET_MS);
     }
 
+    /**
+     * At the deadline: a screen that went blank too late for {@link #BLANK_QUIET_MS} and stayed so is most likely an app
+     * captures cannot show (a secure window is black in them). Not after a watch too short to tell it from a slow start.
+     */
+    private static boolean staysBlank(int[] sig, long stillMs, long watchedMs) {
+        return contentPercent(sig) == 0 && stillMs >= SPARSE_QUIET_MS && watchedMs >= BLANK_QUIET_MS;
+    }
+
     /** Why a grab brought nothing: a cancelled call says nothing about the screen. */
     private static String unseen() {
         return Cancellation.requested() ? MOVING : BLIND;
@@ -125,7 +133,8 @@ public final class ScreenStill {
         while (true) {
             long now = clock.uptimeMs();
             // A cancelled call (only possible before its commit point, e.g. tv_wait_for) stops watching.
-            if (now >= deadline || Cancellation.requested()) return MOVING;
+            if (Cancellation.requested()) return MOVING;
+            if (now >= deadline) return staysBlank(still, now - stillAt, now - t0) ? STILL : MOVING;
             clock.sleep(Math.min(GAP_MS, Math.max(1, deadline - now)));
             int[] cur = source.grab();
             if (cur == null) return unseen();

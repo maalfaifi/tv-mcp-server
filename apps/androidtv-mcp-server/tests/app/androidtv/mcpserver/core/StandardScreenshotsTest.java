@@ -164,7 +164,7 @@ public class StandardScreenshotsTest {
         start = tv.now;
         Map<String, Object> e = map(sc(call("wait_for", "{\"condition\":\"settled\",\"timeout_s\":30}")).get("error"));
         T.eq("timeout", e.get("code"));
-        T.contains((String) e.get("message"), "still changing after 6 s");
+        T.contains((String) e.get("message"), "had not settled after 6 s");
         T.check(tv.now - start < most, "took " + (tv.now - start));
     }
 
