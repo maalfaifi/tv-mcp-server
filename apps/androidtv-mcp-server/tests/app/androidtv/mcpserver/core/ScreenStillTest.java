@@ -185,6 +185,21 @@ public class ScreenStillTest {
         T.eq(3, before[0]); // near-black frame: luma 3 everywhere
     }
 
+    public void testSignatureOfAHalvedFrameIsTheSame() {
+        byte[] raw = FakeCodec.raw(1920, 1080, false);
+        ScreenCapture.Frame full = FakeCodec.frame(raw);
+        int[] argb = ScreenCapture.downscale(full, 960, 540);
+        byte[] small = new byte[argb.length * 4];
+        for (int i = 0; i < argb.length; i++) {
+            small[4 * i] = (byte) (argb[i] >> 16);
+            small[4 * i + 1] = (byte) (argb[i] >> 8);
+            small[4 * i + 2] = (byte) argb[i];
+        }
+        ScreenCapture.Frame half = new ScreenCapture.Frame(small, 0, 960, 540, false);
+        T.check(ScreenStill.same(ScreenCapture.signature(full), ScreenCapture.signature(half)), "same screen");
+        T.eq(ScreenCapture.isBlack(full), ScreenCapture.isBlack(half));
+    }
+
     public void testSignatureIgnoresTheServersOwnGlow() {
         byte[] raw = FakeCodec.raw(1920, 1080, true);
         ScreenCapture.Frame f = FakeCodec.frame(raw);

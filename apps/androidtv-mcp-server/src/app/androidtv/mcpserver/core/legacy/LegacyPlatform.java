@@ -61,6 +61,7 @@ public final class LegacyPlatform implements Platform {
     private final Volume volume;
     /** Null without a codec. */
     private final Screenshots screenshots;
+    private final Screenshots standardThenAdb;
     /** Null when the device has no server IME. */
     private final ImeSwitch keyboard;
 
@@ -75,6 +76,7 @@ public final class LegacyPlatform implements Platform {
         media = new LegacyMedia(adb, new PlaybackSource(adb, tv.device), helper, keys, tv.device);
         volume = new LegacyVolume(adb, keys);
         screenshots = parts.codec == null ? null : new Screencap(adb, parts.codec);
+        standardThenAdb = new ScreenshotFallback(standard.screenshots(), screenshots);
         String imeId = tv.device.imeId();
         keyboard = imeId == null ? null : new ImeSwitch(adb, imeId, parts.imeState);
     }
@@ -109,9 +111,9 @@ public final class LegacyPlatform implements Platform {
     }
 
     private Screenshots screenshots(boolean useAdb) {
-        // The standard ones are at least as good where Android has them (docs/reference/device-notes.md).
-        boolean preferStandard = standard.screenshots().available() && !ADB.equals(override);
-        return useAdb && screenshots != null && !preferStandard ? screenshots : standard.screenshots();
+        if (!useAdb || screenshots == null) return standard.screenshots();
+        // The standard ones are faster where Android has them (docs/reference/device-notes.md).
+        return standard.screenshots().available() && !ADB.equals(override) ? standardThenAdb : screenshots;
     }
 
     @Override

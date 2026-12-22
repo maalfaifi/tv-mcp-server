@@ -7,13 +7,17 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
+import app.androidtv.mcpserver.core.FakeCodec;
 import app.androidtv.mcpserver.core.FakeInput;
 import app.androidtv.mcpserver.core.FakeTv;
 import app.androidtv.mcpserver.core.FieldTv;
+import app.androidtv.mcpserver.core.InputBackend;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Platform;
 import app.androidtv.mcpserver.core.Platforms;
+import app.androidtv.mcpserver.core.Refusal;
 import app.androidtv.mcpserver.core.StandardPlatform;
 import app.androidtv.mcpserver.core.T;
 import app.androidtv.mcpserver.core.ToolResult;
@@ -73,7 +77,7 @@ public class LegacyPlatformTest {
 
     public void testFromAndroid11ScreenshotsNeedNoAdb() {
         input.sdk = 30;
-        T.check(platform.screenshots() == standard.screenshots(), "the standard ones with the link up");
+        T.check(platform.screenshots() instanceof ScreenshotFallback, "the standard ones with the link up");
         link(LocalAdb.UNAVAILABLE);
         T.check(platform.screenshots() == standard.screenshots(), "and without it");
         T.check(platform.status().screenshots, "reported");
@@ -82,6 +86,26 @@ public class LegacyPlatformTest {
             T.check(platform.screenshots() instanceof Screencap, "the debug override still forces ADB");
         } finally {
             LegacyPlatform.override(LegacyPlatform.AUTO);
+        }
+    }
+
+    public void testAdbStepsInOnlyWhenAndroidFailsToTakeAScreenshot() throws Exception {
+        input.sdk = 30;
+        tv.adb.output = s -> FakeCodec.raw(192, 108, false);
+        T.eq("ok", platform.screenshots().take(960, false).status);
+        T.eq(0, tv.adb.ran.size());
+        input.screen = () -> FakeInput.fails(1); // internal error
+        T.eq("ok", platform.screenshots().take(960, false).status);
+        T.check(platform.screenshots().signature() != null, "settling too");
+        T.eq(2, tv.adb.ran.size());
+        input.screen = () -> FakeInput.fails(InputBackend.SCREENSHOT_SECURE);
+        T.eq("blocked", platform.screenshots().take(960, false).status);
+        input.screen = CompletableFuture::new; // no answer
+        try {
+            platform.screenshots().take(960, false);
+            T.check(false, "a timeout");
+        } catch (Refusal expected) {
+            T.eq(2, tv.adb.ran.size()); // neither asked ADB
         }
     }
 

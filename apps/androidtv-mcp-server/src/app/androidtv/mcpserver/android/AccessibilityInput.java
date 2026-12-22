@@ -3,6 +3,9 @@ package app.androidtv.mcpserver.android;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Paint;
+import android.graphics.Picture;
+import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
 import android.media.AudioManager;
 import android.os.Build;
@@ -19,8 +22,7 @@ import app.androidtv.mcpserver.core.ScreenCapture;
 
 /**
  * {@link InputBackend} on the TV without USB debugging: the AccessibilityService's global actions (the D-pad ones
- * from API 33) and AudioManager for media keys and the
- * music stream, and the service's screenshots (API 30).
+ * from API 33) and screenshots (API 30), and AudioManager for media keys and the music stream.
  */
 final class AccessibilityInput implements InputBackend {
     private final AudioManager audio;
@@ -93,14 +95,14 @@ final class AccessibilityInput implements InputBackend {
     }
 
     @Override
-    public CompletableFuture<ScreenCapture.Frame> screenshot() {
+    public CompletableFuture<ScreenCapture.Frame> screenshot(int minSide) {
         CompletableFuture<ScreenCapture.Frame> answer = new CompletableFuture<>();
         TvAccessibilityService s = TvAccessibilityService.get();
         if (s == null) {
             answer.completeExceptionally(new ScreenshotFailed(SCREENSHOT_NO_ACCESS));
             return answer;
         }
-        // The system keeps the callback long after its answer: it must let go of the 8 MB frame, or they pile up.
+        // The system keeps the callback long after its answer: it must let go of the frame, or they pile up.
         AtomicReference<CompletableFuture<ScreenCapture.Frame>> pending = new AtomicReference<>(answer);
         try {
             // Runnable::run: on the binder thread that brings the answer, never the main thread.
@@ -109,7 +111,7 @@ final class AccessibilityInput implements InputBackend {
                 public void onSuccess(AccessibilityService.ScreenshotResult result) {
                     CompletableFuture<ScreenCapture.Frame> to = pending.getAndSet(null);
                     try {
-                        to.complete(frame(result));
+                        to.complete(frame(result, minSide));
                     } catch (RuntimeException | OutOfMemoryError e) {
                         to.completeExceptionally(e);
                     }
@@ -128,14 +130,28 @@ final class AccessibilityInput implements InputBackend {
         return answer;
     }
 
-    private static ScreenCapture.Frame frame(AccessibilityService.ScreenshotResult result) {
+    private static ScreenCapture.Frame frame(AccessibilityService.ScreenshotResult result, int minSide) {
         try (HardwareBuffer buffer = result.getHardwareBuffer()) {
             Bitmap onGpu = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
             if (onGpu == null) throw new IllegalStateException("unreadable screenshot buffer");
-            Bitmap pixels = onGpu.copy(Bitmap.Config.ARGB_8888, false);
+            boolean half = Math.max(onGpu.getWidth(), onGpu.getHeight()) / 2 >= minSide;
+            Bitmap pixels = half ? half(onGpu) : onGpu.copy(Bitmap.Config.ARGB_8888, false);
             onGpu.recycle();
             if (pixels == null) throw new IllegalStateException("screenshot copy failed");
             return AndroidCodec.frame(pixels);
         }
+    }
+
+    /**
+     * Halved on the GPU, so that only a quarter of the pixels is copied to memory. At exactly half size its filter
+     * averages 2x2 pixels, like {@link ScreenCapture#downscale}; smaller sizes would skip pixels.
+     */
+    private static Bitmap half(Bitmap onGpu) {
+        int w = onGpu.getWidth() / 2;
+        int h = onGpu.getHeight() / 2;
+        Picture picture = new Picture();
+        picture.beginRecording(w, h).drawBitmap(onGpu, null, new Rect(0, 0, w, h), new Paint(Paint.FILTER_BITMAP_FLAG));
+        picture.endRecording();
+        return Bitmap.createBitmap(picture, w, h, Bitmap.Config.ARGB_8888);
     }
 }

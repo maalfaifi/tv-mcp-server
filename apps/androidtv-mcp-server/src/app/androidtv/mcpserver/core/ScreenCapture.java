@@ -99,6 +99,8 @@ public final class ScreenCapture {
     static final int DARK_LUMA = 24;
     static final int GRID_W = 64;
     static final int GRID_H = 36;
+    /** A frame this long still has every detail {@link #signature} looks for. */
+    static final int SIGNATURE_SIDE = 960;
 
     /**
      * Mean luma per cell of a gw x gh grid, reading every stride-th pixel of every stride-th row (a box
@@ -129,7 +131,7 @@ public final class ScreenCapture {
      * glow ({@link ActivityGlow}) would look like a screen that never stops changing.
      */
     public static int[] signature(Frame f) {
-        int[] grid = lumaGrid(f, GRID_W, GRID_H, 2);
+        int[] grid = lumaGrid(f, GRID_W, GRID_H, f.width > SIGNATURE_SIDE ? 2 : 1);
         int w = GRID_W - 2;
         int[] inner = new int[w * (GRID_H - 2)];
         for (int y = 0; y < GRID_H - 2; y++) System.arraycopy(grid, (y + 1) * GRID_W + 1, inner, y * w, w);

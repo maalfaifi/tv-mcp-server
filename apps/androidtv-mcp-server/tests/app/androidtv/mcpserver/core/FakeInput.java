@@ -25,14 +25,14 @@ public final class FakeInput implements InputBackend {
         return CompletableFuture.completedFuture(FakeCodec.frame(FakeCodec.raw(192, 108, black)));
     }
 
-    static CompletableFuture<ScreenCapture.Frame> fails(int code) {
+    public static CompletableFuture<ScreenCapture.Frame> fails(int code) {
         CompletableFuture<ScreenCapture.Frame> f = new CompletableFuture<>();
         f.completeExceptionally(new ScreenshotFailed(code));
         return f;
     }
 
     @Override
-    public CompletableFuture<ScreenCapture.Frame> screenshot() {
+    public CompletableFuture<ScreenCapture.Frame> screenshot(int minSide) {
         screenshots++;
         return screen.get();
     }

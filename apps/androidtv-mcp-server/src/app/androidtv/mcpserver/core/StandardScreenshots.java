@@ -39,23 +39,23 @@ final class StandardScreenshots implements Screenshots {
     @Override
     public ScreenCapture.Shot take(int maxSide, boolean png) throws IOException {
         long startedAt = System.nanoTime();
-        return ScreenCapture.shot(capture(), maxSide, png, codec, startedAt);
+        return ScreenCapture.shot(capture(maxSide), maxSide, png, codec, startedAt);
     }
 
     @Override
     public int[] signature() throws IOException {
-        ScreenCapture.Frame f = capture();
+        ScreenCapture.Frame f = capture(ScreenCapture.SIGNATURE_SIDE);
         return f == null ? null : ScreenCapture.signature(f);
     }
 
     /** The screen now, or null when it is a secure window. */
-    private ScreenCapture.Frame capture() throws IOException {
+    private ScreenCapture.Frame capture(int minSide) throws IOException {
         if (!supported()) throw new Unsupported("Taking a screenshot", Platform.Gap.SCREENSHOT);
         if (!tv.device.accessibility()) throw StandardKeys.accessibilityOff(0);
         long deadline = tv.device.uptimeMs() + TIMEOUT_MS;
         while (true) {
             try {
-                return await(input.screenshot(), deadline);
+                return await(input.screenshot(minSide), deadline);
             } catch (InputBackend.ScreenshotFailed e) {
                 if (!tv.device.accessibility() || e.code == InputBackend.SCREENSHOT_NO_ACCESS) {
                     throw StandardKeys.accessibilityOff(0);

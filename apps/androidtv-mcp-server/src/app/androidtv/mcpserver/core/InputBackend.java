@@ -5,10 +5,9 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * The platform calls behind the accessibility path ({@link StandardKeys}, {@link StandardVolume},
- * {@link StandardScreenshots}): what
- * a normal app with the server's AccessibilityService can do without Developer options: global actions, media
- * keys and the music stream through AudioManager, screenshots. Android: {@code android/AccessibilityInput}; tests use
- * a fake.
+ * {@link StandardScreenshots}): what a normal app with the server's AccessibilityService can do without Developer
+ * options: global actions, media keys and the music stream through AudioManager, screenshots. Android:
+ * {@code android/AccessibilityInput}; tests use a fake.
  */
 public interface InputBackend {
     /** AccessibilityService.GLOBAL_ACTION_* ids (the D-pad ones exist from API 33). */
@@ -68,7 +67,8 @@ public interface InputBackend {
 
     /**
      * Asks once for the pixels of the screen (from {@link #SDK_SCREENSHOT}); returns at once. The answer is the
-     * frame or {@link ScreenshotFailed}, and may never come.
+     * frame or {@link ScreenshotFailed}, and may never come. The frame may come at half size when its longest side
+     * still has minSide pixels.
      */
-    CompletableFuture<ScreenCapture.Frame> screenshot();
+    CompletableFuture<ScreenCapture.Frame> screenshot(int minSide);
 }
