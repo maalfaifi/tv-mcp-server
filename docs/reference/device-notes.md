@@ -156,10 +156,11 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 - The system keeps the `takeScreenshot` callback after answering: one that still holds its 8 MB frame runs the app out
   of memory after ~25 screenshots. 80 in a row work since the callback lets go of it (Java heap 24 MB).
 - Typing and submit through accessibility, Play Store search (the one real text field found; set_text + field's enter
-  action): Arabic 2.6 s, English 3.1 s, right results. ADB, same field: server IME's editor action 2.6 s, enter action
+  action): Arabic 2.6 s, English 3.1 s, right results; USB debugging off 1.9 s and 2.2 s. ADB, same field: server IME's editor action 2.6 s, enter action
   3.4 s, ENTER key 2.8 s; no clear winner, so ADB's order stays.
 - YouTube has no text field at all, so nothing can be typed or submitted there: search deep link. Google TV's search
   (`GLOBAL_SEARCH`) did not open.
 - Playback from audio alone, YouTube video, against `dumpsys`: play and pause seen in 0.5 s each, toggle right both ways.
+  Same with USB debugging off.
 - Media keys fast forward / rewind in YouTube are no seek: they open its scrubber and leave the video paused; `play`
   resumes. A link with `&t=120s` did land at 120 s.
