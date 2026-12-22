@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="a11y_label">AskRemote</string>
-    <string name="a11y_description">Lets AskRemote read the screen and press Back and Home for the MCP client you paired with it.</string>
+    <string name="a11y_description">Lets AskRemote read the screen, take screenshots and press Back and Home for the MCP client you paired with it.</string>
     <string name="ime_label">AskRemote keyboard</string>
 </resources>

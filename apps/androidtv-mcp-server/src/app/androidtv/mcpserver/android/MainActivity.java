@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -33,14 +34,14 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
  * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
  * open. Paired: the link's state and an example prompt. Then the buttons: "New code" (pairs, or a fresh code while
- * pairing; turns remote control on/off once paired), the platform's setup and "More options". More options reveals the
+ * pairing; turns remote control on/off once paired), the setup and "More options". More options reveals the
  * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh /
  * Start-Stop / New token, and Unpair. No relay URL: the local section starts open. "New token" replaces the pairing
  * token (protocol/README.md section 5) after a second press, then restarts a running server so the old token stops
  * working at once and every client must register again. Unpair (second press within 5 s) deletes the pairing.
  *
- * <p>The platform's setup ({@link PlatformSetup}, shown while there is something to set up) has the screen to itself
- * while it asks for confirmation and while it runs. Only its button starts it.
+ * <p>The setup button, shown while something is left to set up: with the accessibility service off it opens the TV's
+ * Accessibility settings; then the platform's own setup ({@link PlatformSetup}) explains itself on a page of its own.
  *
  * <p>Agents never see or act on this screen: its window is secure (FLAG_SECURE: no screenshots), and while it is
  * resumed {@link #inFront()} makes the server refuse actions on it (core OwnScreen).
@@ -61,8 +62,8 @@ public final class MainActivity extends Activity {
         return resumed;
     }
 
-    /** What the screen shows: everything, or the setup asking for confirmation or running. */
-    private enum Page { HOME, CONFIRM, SETUP }
+    private static final String TURN_ON_ACCESSIBILITY = "Turn on AskRemote under Accessibility. Already on? Turn it "
+            + "off, then on. Not listed? Choose it under Accessibility shortcut, then hold Down and Back.";
 
     private final PlatformSetup setup = PlatformFactory.setup();
 
@@ -80,7 +81,8 @@ public final class MainActivity extends Activity {
     private TvUi.SignView pillSign;
     private TextView pillText;
 
-    private Page page = Page.HOME;
+    /** The platform setup's page is open, instead of the home page. */
+    private boolean setupOpen;
     private View home;
     private View buttons;
     private Button remoteButton;
@@ -123,19 +125,13 @@ public final class MainActivity extends Activity {
     private long unpairArmedUntil;
 
     private View setupCard;
-    private TextView setupTitleView;
     private TextView setupTextView;
-    private View confirmButtons;
-    private Button setupCancel;
-    private Button setupStop;
-    private boolean confirming;
-    /** The setup was resumed on this visit. */
-    private boolean setupResumed;
-    /** Why the setup cannot start (accessibility off, server stopped), or how its last run ended. */
+    private Button setupOpenButton;
+    /** What to do in Settings, after the setup button opened it. */
     private TextView setupNoteView;
     private String setupNote;
     /** The note on screen, to scroll to a new one. */
-    private String shownNote = setup.progress();
+    private String shownNote;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -159,8 +155,8 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        setup.visit();
         handler.post(refresher);
-        setupResumed = false;
     }
 
     @Override
@@ -216,7 +212,7 @@ public final class MainActivity extends Activity {
         LinearLayout row = ui.row();
         remoteButton = ui.button("New code", TvUi.Role.MAIN, v -> remoteAction());
         remoteButton.setVisibility(View.GONE);
-        setupButton = ui.button(setup.action(), TvUi.Role.PLAIN, v -> askSetup());
+        setupButton = ui.button("", TvUi.Role.PLAIN, v -> startSetup());
         moreButton = ui.button("", TvUi.Role.PLAIN, v -> toggleMore());
         for (Button b : new Button[] {remoteButton, setupButton, moreButton}) row.addView(b, buttonGap());
         buttons = row;
@@ -343,21 +339,18 @@ public final class MainActivity extends Activity {
 
     private View buildSetupCard() {
         LinearLayout card = ui.card(ui.column(), 32);
-        setupTitleView = ui.text("", 34, TvUi.MEDIUM, Tokens.TEXT);
-        card.addView(setupTitleView);
+        card.addView(ui.text(setup.action(), 34, TvUi.MEDIUM, Tokens.TEXT));
         setupTextView = ui.text("", 24, TvUi.REGULAR, Tokens.MUTED);
         card.addView(setupTextView, ui.below(12));
 
         LinearLayout choices = ui.row();
-        choices.addView(ui.button("Continue", TvUi.Role.MAIN, v -> startSetup()), buttonGap());
-        setupCancel = ui.button("Cancel", TvUi.Role.PLAIN, v -> closeSetupConfirm());
-        choices.addView(setupCancel);
-        confirmButtons = choices;
-        card.addView(confirmButtons, ui.below(28));
-        setupStop = ui.button("Cancel setup", TvUi.Role.PLAIN, v -> setup.cancel());
-        LinearLayout.LayoutParams lp = ui.after(0);
-        lp.topMargin = ui.dp(28);
-        card.addView(setupStop, lp);
+        setupOpenButton = ui.button("", TvUi.Role.MAIN, v -> {
+            setupNote = setup.open(this);
+            refresh();
+        });
+        choices.addView(setupOpenButton, buttonGap());
+        choices.addView(ui.button("Back", TvUi.Role.PLAIN, v -> showSetup(false)));
+        card.addView(choices, ui.below(28));
         return card;
     }
 
@@ -375,82 +368,61 @@ public final class MainActivity extends Activity {
         moreButton.setText(show ? "Fewer options" : "More options");
     }
 
-    // The platform's setup.
+    // Setup.
 
-    /** The button: explains what is missing, else asks for confirmation (Cancel focused). */
-    private void askSetup() {
-        setupNote = setup.blocked();
-        if (setupNote == null && !McpServerService.status().running) setupNote = "Start the server first.";
-        confirming = setupNote == null;
-        refresh();
+    private static boolean accessibilityOn() {
+        return TvAccessibilityService.get() != null;
     }
 
-    private void closeSetupConfirm() {
-        confirming = false;
-        refresh();
-    }
-
+    /** The button: accessibility first, everything needs it; then what the platform has to offer. */
     private void startSetup() {
-        confirming = false;
-        setupNote = null;
-        setup.start(this);
+        if (accessibilityOn()) {
+            showSetup(true);
+            return;
+        }
+        String problem = SettingsPage.open(this, Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility");
+        setupNote = problem == null ? TURN_ON_ACCESSIBILITY : problem + "\n" + TURN_ON_ACCESSIBILITY;
         refresh();
     }
 
     @Override
     public void onBackPressed() {
-        if (confirming) {
-            closeSetupConfirm();
-        } else if (setup.running()) {
-            setup.cancel();
-        } else {
-            super.onBackPressed();
-        }
+        if (setupOpen) showSetup(false);
+        else super.onBackPressed();
     }
 
     private void refreshSetup() {
-        boolean needed = setup.needed();
-        if (!setupResumed) setupResumed = setup.resume(this);
-        String progress = setup.progress();
-        boolean running = setup.running();
-        boolean showButton = !running && needed;
-        if (!showButton && setupButton.hasFocus()) moreButton.requestFocus();
-        setupButton.setVisibility(showButton ? View.VISIBLE : View.GONE);
+        setup.refresh(this);
+        boolean accessibility = accessibilityOn();
+        boolean needed = !accessibility || setup.needed();
+        if (needed) setupButton.setText(accessibility ? setup.action() : "Turn on accessibility");
+        else if (setupButton.hasFocus()) moreButton.requestFocus();
+        setupButton.setVisibility(needed ? View.VISIBLE : View.GONE);
 
-        if (running) setupTextView.setText(progress);
-        Page next = confirming ? Page.CONFIRM : running ? Page.SETUP : Page.HOME;
-        if (next != page) showPage(next);
+        if (setupOpen && (!accessibility || !needed)) showSetup(false); // done, or something else comes first
+        if (accessibility && !setupOpen) setupNote = null;
+        if (setupOpen) {
+            setupTextView.setText(setup.explanation(this) + (setupNote == null ? "" : "\n" + setupNote));
+            setupOpenButton.setText(setup.openAction(this));
+        }
 
-        String note = running ? null : setupNote != null ? setupNote : progress;
-        setupNoteView.setText(note);
-        setupNoteView.setVisibility(note == null ? View.GONE : View.VISIBLE);
-        if (note != null && !note.equals(shownNote)) {
+        setupNoteView.setText(setupNote);
+        setupNoteView.setVisibility(setupNote == null ? View.GONE : View.VISIBLE);
+        if (setupNote != null && !setupNote.equals(shownNote)) {
             scroll.post(() -> setupNoteView.requestRectangleOnScreen(
                     new Rect(0, 0, setupNoteView.getWidth(), setupNoteView.getHeight())));
         }
-        shownNote = note;
+        shownNote = setupNote;
     }
 
-    /** Shows a page and puts the focus on its safe choice. */
-    private void showPage(Page next) {
-        page = next;
-        home.setVisibility(next == Page.HOME ? View.VISIBLE : View.GONE);
-        setupCard.setVisibility(next == Page.HOME ? View.GONE : View.VISIBLE);
-        confirmButtons.setVisibility(next == Page.CONFIRM ? View.VISIBLE : View.GONE);
-        setupStop.setVisibility(next == Page.SETUP ? View.VISIBLE : View.GONE);
-        switch (next) {
-            case CONFIRM:
-                setupTitleView.setText(setup.question());
-                setupTextView.setText(setup.explanation());
-                setupCancel.requestFocus();
-                break;
-            case SETUP:
-                setupTitleView.setText(setup.runningTitle());
-                setupStop.requestFocus();
-                break;
-            default:
-                optionalAction().requestFocus();
-        }
+    /** Opens or closes the platform setup's page. */
+    private void showSetup(boolean open) {
+        setupOpen = open;
+        setupNote = null;
+        home.setVisibility(open ? View.GONE : View.VISIBLE);
+        setupCard.setVisibility(open ? View.VISIBLE : View.GONE);
+        refresh();
+        (open ? setupOpenButton : optionalAction()).requestFocus();
     }
 
     /** What is left to do once remote control works: the setup, else nothing that changes anything. */
@@ -546,10 +518,10 @@ public final class MainActivity extends Activity {
             remoteButton.setText(!paired ? "New code" : turnsOff ? "Turn off remote control" : "Turn on remote control");
             ui.setRole(remoteButton, turnsOff ? TvUi.Role.PLAIN : TvUi.Role.MAIN);
             // First look, or just paired: the main action, never "Turn off" under a thumb about to press OK.
-            if (page == Page.HOME && (shownPaired == null || (paired != shownPaired && remoteButton.hasFocus()))) {
+            if (!setupOpen && (shownPaired == null || (paired != shownPaired && remoteButton.hasFocus()))) {
                 (turnsOff ? optionalAction() : remoteButton).requestFocus();
             }
-            if (page == Page.HOME) shownPaired = paired;
+            if (!setupOpen) shownPaired = paired;
         }
         unpairCard.setVisibility(paired ? View.VISIBLE : View.GONE);
         boolean armed = android.os.SystemClock.uptimeMillis() <= unpairArmedUntil;

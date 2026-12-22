@@ -1,12 +1,16 @@
 package app.androidtv.mcpserver.core;
 
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+
 /**
- * The platform calls behind the accessibility path ({@link StandardKeys}, {@link StandardVolume}): what
- * a normal app with the server's AccessibilityService can do without Developer options: global actions, media
- * keys and the music stream through AudioManager. Android: {@code android/AccessibilityInput}; tests use a fake.
+ * The platform calls behind the accessibility path ({@link StandardKeys}, {@link StandardVolume},
+ * {@link StandardScreenshots}): what a normal app with the server's AccessibilityService can do without Developer
+ * options: global actions, media keys and the music stream through AudioManager, screenshots. Android:
+ * {@code android/AccessibilityInput}; tests use a fake.
  */
 public interface InputBackend {
-    /** AccessibilityService.GLOBAL_ACTION_* ids (the D-pad ones exist from API 33; the build's android.jar is 29). */
+    /** AccessibilityService.GLOBAL_ACTION_* ids (the D-pad ones exist from API 33). */
     int GLOBAL_BACK = 1;
     int GLOBAL_HOME = 2;
     int GLOBAL_DPAD_UP = 16;
@@ -23,6 +27,25 @@ public interface InputBackend {
     int ADJUST_MUTE = -100;
     int ADJUST_UNMUTE = 100;
     int ADJUST_TOGGLE_MUTE = 101;
+
+    /** First API level with AccessibilityService.takeScreenshot. */
+    int SDK_SCREENSHOT = 30;
+
+    /** AccessibilityService.ERROR_TAKE_SCREENSHOT_* codes that need their own answer. */
+    int SCREENSHOT_NO_ACCESS = 2;
+    int SCREENSHOT_TOO_SOON = 3;
+    int SCREENSHOT_SECURE = 6;
+
+    /** takeScreenshot failed with this ERROR_TAKE_SCREENSHOT_* code. */
+    final class ScreenshotFailed extends IOException {
+        private static final long serialVersionUID = 1L;
+        final int code;
+
+        public ScreenshotFailed(int code) {
+            super("takeScreenshot error " + code);
+            this.code = code;
+        }
+    }
 
     /** Build.VERSION.SDK_INT. */
     int sdk();
@@ -41,4 +64,11 @@ public interface InputBackend {
 
     /** setStreamVolume(STREAM_MUSIC, index, FLAG_SHOW_UI); false if refused. */
     boolean setVolume(int index);
+
+    /**
+     * Asks once for the pixels of the screen (from {@link #SDK_SCREENSHOT}); returns at once. The answer is the
+     * frame or {@link ScreenshotFailed}, and may never come. The frame may come at half size when its longest side
+     * still has minSide pixels.
+     */
+    CompletableFuture<ScreenCapture.Frame> screenshot(int minSide);
 }

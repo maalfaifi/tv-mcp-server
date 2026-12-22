@@ -28,7 +28,7 @@ final class Sight {
         }
         if (blocked) return "screenshots are blocked here (a secure app), so navigate blind with tv_key";
         if (black) {
-            return "screenshots come out black here (video), so navigate with tv_key and check again after a key press";
+            return "screenshots come out black here (video or a protected app), so navigate with tv_key and check again after a key press";
         }
         return screenshots ? "request a screenshot and navigate with tv_key" : "navigate with tv_key";
     }

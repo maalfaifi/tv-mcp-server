@@ -67,7 +67,7 @@ public final class TvState {
 
     static final long POLL_MS = 50;
     /** Still-screen quiet window, and how long an action's settle may watch the screen after the tree settled. */
-    static final long STILL_QUIET_MS = 600;
+    static final long STILL_QUIET_MS = 1000;
     static final long STILL_MAX_MS = 6000;
     static final long TOP_CHECK_MS = 300;
     static final String ACCESSIBILITY_OFF = "The AskRemote accessibility service is off, so the server cannot read "
@@ -111,7 +111,8 @@ public final class TvState {
         try {
             return platform.screenshots().take(maxSide, png);
         } catch (IOException e) {
-            return ScreenCapture.Shot.unavailable(platform.why(Platform.Gap.ATTACHED_SCREENSHOT));
+            return ScreenCapture.Shot.unavailable(platform.screenshots().available() ? "the capture failed; ask again"
+                    : platform.why(Platform.Gap.ATTACHED_SCREENSHOT));
         }
     }
 

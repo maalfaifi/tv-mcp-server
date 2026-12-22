@@ -37,10 +37,10 @@
             "type": "object",
             "properties": {
               "accessibility": {"description": "AccessibilityService enabled: tree, focus, click, set_text. Needed by tv_snapshot, tv_focus, tv_select, tv_type, tv_wait_for.", "type": "boolean"},
-              "local_adb": {"description": "Calls take the ADB path: the server's own link to localhost:5555 is up, giving every key, screenshots, playback state and the IME. False: the accessibility path, where only some keys, media keys and volume work (see the contract, section 1.1).", "type": "boolean"},
+              "local_adb": {"description": "Calls take the ADB path: the server's own link to localhost:5555 is up, giving every key, playback state and the IME. False: the accessibility path, where only some keys, media keys and volume work (see the contract, section 1.1).", "type": "boolean"},
               "ime": {"description": "Unicode (e.g. Arabic) typing through the server IME in fields without set_text. The server enables and switches to its IME itself over the local ADB link, so this is true when that link is up.", "type": "boolean"},
               "media_session": {"description": "Playback state (dumpsys media_session over the local ADB link) and tv_media transport controls; true when that link is up.", "type": "boolean"},
-              "screenshot": {"description": "A screen capture path is available.", "type": "boolean"},
+              "screenshot": {"description": "Screenshots work now: on Android 11+ through the accessibility service, before that over the local ADB link.", "type": "boolean"},
               "events": {"description": "Server-pushed events (contract 0.2+). Always false in 0.1.", "type": "boolean"}
             },
             "required": ["accessibility", "local_adb", "ime", "media_session", "screenshot", "events"],

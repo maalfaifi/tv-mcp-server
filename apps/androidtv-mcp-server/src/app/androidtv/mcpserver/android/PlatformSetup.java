@@ -3,43 +3,31 @@ package app.androidtv.mcpserver.android;
 import android.content.Context;
 
 /**
- * An optional setup the owner can run from the server's own screen so that the platform does more. It owns its text
- * and its state; {@link MainActivity} only shows them. Never reachable from MCP or the relay.
+ * An optional setup the owner can do by hand so that the platform does more. It owns its text and its state;
+ * {@link MainActivity} only shows them. Never reachable from MCP or the relay.
  */
 public interface PlatformSetup {
     /** For the server's status line, or null while the server is stopped. */
     String status();
 
+    /** The server's screen comes to the front. */
+    void visit();
+
+    /** Once a second while it is in front: picks up what the owner did, or an earlier setup. */
+    void refresh(Context context);
+
     /** Whether there is something left to set up. */
     boolean needed();
 
-    /**
-     * Makes an earlier setup work again, once per visit to the screen. Never brings up a prompt. False when it could
-     * not be tried yet.
-     */
-    boolean resume(Context context);
-
-    /** The button that offers the setup. */
+    /** The button that offers the setup, also its title. */
     String action();
 
-    String question();
+    /** What it is for and what to do by hand. */
+    String explanation(Context context);
 
-    /** What it changes and how to undo it, shown before it starts. */
-    String explanation();
+    /** The button that opens the Settings page for the next step. */
+    String openAction(Context context);
 
-    String runningTitle();
-
-    /** Why it cannot run now and what to do first, or null. */
-    String blocked();
-
-    /** Runs it in the background, after the owner confirmed. */
-    void start(Context context);
-
-    /** Stops a run at its next step. */
-    void cancel();
-
-    boolean running();
-
-    /** The latest progress while running, then how the run ended; null before the first run. */
-    String progress();
+    /** Opens that page. Returns what to tell the owner when it could not, else null. */
+    String open(Context context);
 }

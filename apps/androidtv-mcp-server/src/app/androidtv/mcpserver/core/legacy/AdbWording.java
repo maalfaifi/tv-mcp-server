@@ -9,7 +9,7 @@ final class AdbWording {
 
     /** The link state and what the user has to do about it. */
     static String link(LocalAdb.Status adb) {
-        String line = "Local ADB (keys, screenshots): " + adb.state;
+        String line = "Local ADB: " + adb.state;
         switch (adb.state) {
             case LocalAdb.CONNECTED:
                 return line + ".";
@@ -29,7 +29,7 @@ final class AdbWording {
     static String why(Platform.Gap gap) {
         switch (gap) {
             case SCREENSHOT:
-                return "screencap runs over the local ADB link";
+                return "before Android 11 it runs over the local ADB link";
             case ATTACHED_SCREENSHOT:
                 return "the server's local ADB link is not connected; call tv_info";
             case PLAYBACK_STATE:

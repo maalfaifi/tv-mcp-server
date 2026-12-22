@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Android TV MCP server. minSdk 26 / targetSdk 34 (Play Protect on the target TV blocks low targetSdk APKs);
-  compiled against platform 29 (Android 10). versionCode/versionName are set by build.sh from protocol/VERSION.
+  compiled against platform 34, so guard every API above 26. versionCode/versionName: build.sh, protocol/VERSION.
   Never set android:debuggable here: build.sh injects it for the dev build only (TVMCP_DEBUG=1).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -16,8 +16,6 @@
     <!-- Discovery watches the default network to redo its mDNS registration. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- "Allow full access" keeps the screen on while it runs: the USB-debugging prompt opens under the screensaver. -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 11+ (targetSdk 30+) hides other packages. The server needs every one, not just those a <queries>
          intent matches: tv_list_apps/tv_launch, link handlers, the label of whatever app is in front, and the
          activity check behind epochs. A normal permission, granted at install; the APK is sideloaded. -->

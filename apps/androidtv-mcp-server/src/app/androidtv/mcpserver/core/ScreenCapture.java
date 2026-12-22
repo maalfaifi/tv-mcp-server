@@ -40,7 +40,7 @@ public final class ScreenCapture {
         public final int width;
         public final int height;
         public final byte[] data;
-        /** Time in the screencap command, and in total. */
+        /** Time until the pixels arrived, and in total. */
         public final long captureMs;
         public final long totalMs;
         /** Server-authored: why there is no capture (unavailable only). */
@@ -79,10 +79,28 @@ public final class ScreenCapture {
         }
     }
 
+    private static final int JPEG_QUALITY = 70;
+
+    /** What tools get of a captured frame (null: a secure window); startedAt: System.nanoTime() before the capture. */
+    public static Shot shot(Frame f, int maxSide, boolean png, Codec codec, long startedAt) throws IOException {
+        long captureMs = msSince(startedAt);
+        if (f == null) return new Shot("blocked", null, 0, 0, null, captureMs, captureMs);
+        if (isBlack(f)) return new Shot("black", null, 0, 0, null, captureMs, msSince(startedAt));
+        int[] size = scaledSize(f.width, f.height, maxSide);
+        byte[] data = codec.encode(downscale(f, size[0], size[1]), size[0], size[1], png, JPEG_QUALITY);
+        return new Shot("ok", png ? "image/png" : "image/jpeg", size[0], size[1], data, captureMs, msSince(startedAt));
+    }
+
+    private static long msSince(long nanos) {
+        return (System.nanoTime() - nanos) / 1_000_000L;
+    }
+
     /** Luma (0-255) at or below which a sample counts as near-black. */
     static final int DARK_LUMA = 24;
     static final int GRID_W = 64;
     static final int GRID_H = 36;
+    /** A frame this long still has every detail {@link #signature} looks for. */
+    static final int SIGNATURE_SIDE = 960;
 
     /**
      * Mean luma per cell of a gw x gh grid, reading every stride-th pixel of every stride-th row (a box
@@ -113,7 +131,7 @@ public final class ScreenCapture {
      * glow ({@link ActivityGlow}) would look like a screen that never stops changing.
      */
     public static int[] signature(Frame f) {
-        int[] grid = lumaGrid(f, GRID_W, GRID_H, 2);
+        int[] grid = lumaGrid(f, GRID_W, GRID_H, f.width > SIGNATURE_SIDE ? 2 : 1);
         int w = GRID_W - 2;
         int[] inner = new int[w * (GRID_H - 2)];
         for (int y = 0; y < GRID_H - 2; y++) System.arraycopy(grid, (y + 1) * GRID_W + 1, inner, y * w, w);

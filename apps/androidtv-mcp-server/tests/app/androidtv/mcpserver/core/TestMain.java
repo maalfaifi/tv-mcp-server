@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 
 import app.androidtv.mcpserver.core.legacy.AdbWireTest;
-import app.androidtv.mcpserver.core.legacy.FullAccessTest;
+import app.androidtv.mcpserver.core.legacy.AdbSetupTest;
 import app.androidtv.mcpserver.core.legacy.ImeSwitchTest;
 import app.androidtv.mcpserver.core.legacy.KeyServerClientTest;
 import app.androidtv.mcpserver.core.legacy.LegacyPlatformTest;
@@ -38,6 +38,7 @@ public final class TestMain {
             KeyServerClientTest.class,
             ScreenshotTest.class,
             ScreencapTest.class,
+            StandardScreenshotsTest.class,
             SafetyFloorTest.class,
             NavigatorTest.class,
             SearchNavigationTest.class,
@@ -62,7 +63,7 @@ public final class TestMain {
             RelayStoreTest.class,
             RelayLinkTest.class,
             QrCodeTest.class,
-            FullAccessTest.class,
+            AdbSetupTest.class,
             OwnScreenTest.class,
     };
 

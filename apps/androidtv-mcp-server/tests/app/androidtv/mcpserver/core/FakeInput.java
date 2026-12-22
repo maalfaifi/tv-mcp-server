@@ -2,6 +2,8 @@ package app.androidtv.mcpserver.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /** A fake accessibility/AudioManager backend that logs what it was asked. */
 public final class FakeInput implements InputBackend {
@@ -14,6 +16,26 @@ public final class FakeInput implements InputBackend {
     public final List<String> calls = new ArrayList<>();
     public int index = 5;
     public boolean muted;
+
+    /** The answer to each screenshot request (default: a page), and how many were asked for. */
+    public Supplier<CompletableFuture<ScreenCapture.Frame>> screen = () -> shows(false);
+    public int screenshots;
+
+    static CompletableFuture<ScreenCapture.Frame> shows(boolean black) {
+        return CompletableFuture.completedFuture(FakeCodec.frame(FakeCodec.raw(192, 108, black)));
+    }
+
+    public static CompletableFuture<ScreenCapture.Frame> fails(int code) {
+        CompletableFuture<ScreenCapture.Frame> f = new CompletableFuture<>();
+        f.completeExceptionally(new ScreenshotFailed(code));
+        return f;
+    }
+
+    @Override
+    public CompletableFuture<ScreenCapture.Frame> screenshot(int minSide) {
+        screenshots++;
+        return screen.get();
+    }
 
     @Override public int sdk() { return sdk; }
 

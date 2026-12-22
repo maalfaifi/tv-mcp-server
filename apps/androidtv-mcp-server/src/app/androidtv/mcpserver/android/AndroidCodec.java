@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 
 import app.androidtv.mcpserver.core.ScreenCapture;
 
@@ -29,16 +28,15 @@ final class AndroidCodec implements ScreenCapture.Codec {
     @Override
     public ScreenCapture.Frame decodePng(byte[] data, int offset, int length) {
         Bitmap b = BitmapFactory.decodeByteArray(data, offset, length);
-        if (b == null) return null;
+        return b == null ? null : frame(b);
+    }
+
+    /** The pixels of an ARGB_8888 bitmap (RGBA bytes in memory), which it recycles. */
+    static ScreenCapture.Frame frame(Bitmap b) {
         try {
-            int w = b.getWidth();
-            int h = b.getHeight();
-            int[] px = new int[w * h];
-            b.getPixels(px, 0, w, 0, 0, w, h);
-            // An ARGB int stored little-endian is B, G, R, A in memory: a BGRA frame.
-            ByteBuffer buf = ByteBuffer.allocate(px.length * 4).order(ByteOrder.LITTLE_ENDIAN);
-            buf.asIntBuffer().put(px);
-            return new ScreenCapture.Frame(buf.array(), 0, w, h, true);
+            ByteBuffer rgba = ByteBuffer.allocate(b.getWidth() * b.getHeight() * 4);
+            b.copyPixelsToBuffer(rgba);
+            return new ScreenCapture.Frame(rgba.array(), 0, b.getWidth(), b.getHeight(), false);
         } finally {
             b.recycle();
         }

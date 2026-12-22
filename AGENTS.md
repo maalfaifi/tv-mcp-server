@@ -17,8 +17,8 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
   (`core/relay/` relay client); `android/`; ADB only in `*/legacy/` packages (`ArchitectureTest`). README there.
   - How it works: docs/reference/server-internals.md.
   - ADB vs accessibility (`core/Platform`): docs/architecture/input-paths.md, docs/reference/capabilities.md.
-  - "Allow full access" (`core/legacy/FullAccessSetup`): own screen only, never MCP/relay. Turns on Dev options + USB
-    debugging, accepts prompt only if fingerprint = server key.
+  - Setup on the server's own screen (accessibility, then USB debugging below Android 13; `core/legacy/AdbSetup`): the
+    owner does it by hand in Settings. Never MCP/relay, never presses anything itself.
 - `apps/relay/`: Cloudflare Worker, TypeScript. `npm test`, `npm run deploy` there.
 - TV timings, quirks: docs/reference/device-notes.md.
 
@@ -41,7 +41,7 @@ untested, next steps) goes only there; replace old status, don't append.
 
 ## Working style
 - Small, verified commits: one change per commit, `scripts/test.sh` green at every commit.
-- No-Gradle `build.sh`: JDK 17, Android build-tools 34, platform 29 `android.jar` (paths: `build.sh` header).
+- No-Gradle `build.sh`: JDK 17, Android build-tools 34, platform 34 `android.jar` (paths: `build.sh` header).
 - Never reinstall toolchains that already exist.
 - Docs: each fact in one place (docs/README.md index); link, don't copy. Fragments over sentences, no filler, plain
   words. Decision ids only in decisions.md, finding ids only in security review, task ids only in live suite guide.

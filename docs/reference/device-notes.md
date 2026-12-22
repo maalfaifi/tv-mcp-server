@@ -1,6 +1,6 @@
-# Device notes: Xiaomi MiTV
+# Device notes
 
-Facts, measurements, quirks of the one TV the server has run on. Use to judge timings and restore TV by hand.
+Facts, measurements, quirks of the TVs the server has run on: Xiaomi MiTV, and the TCL in its own section at the end. Use to judge timings and restore TV by hand.
 
 ## The TV
 
@@ -131,3 +131,27 @@ Possible speed-up, not done: capture + scale in shell-side helper (as scrcpy doe
 - Gboard keeps D-pad and CENTER even after `ACTION_FOCUS` moved input focus out of its field: navigator presses BACK
   first.
 - Player overlays hide controls ~3 s after a key (reason for `tv_key` `keys`).
+
+## TCL Smart TV
+
+Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTTP from Mac, contract 0.4.0 build.
+
+- After an app update TCL blocks the accessibility service (`[TclAppBoot]:forbid bind service`) until the app is opened
+  by hand; then switch its accessibility off and on.
+
+| What | Accessibility (`takeScreenshot`) | ADB (`screencap`) |
+|---|---|---|
+| `tv_screenshot` at 960 px, YouTube, 8 in a row, before halving | 0.28-0.61 s, median 0.33 s | 0.59-0.79 s, median 0.69 s |
+| `tv_open_link` to YouTube search, warm, 3 different searches each | settled at 3.1-5.9 s | 4.1-4.2 s; one stopped at 0.8 s on the spinner |
+| `tv_wait_for settled` on a still YouTube page | 2.0 s (4.2 s while a preview loops) | not measured |
+| Netflix | `black` | `blocked` |
+
+- Hence accessibility is preferred for screenshots even with ADB connected.
+- Halving on the GPU before the copy, launcher, medians of alternating runs (client / server part): 960 px 0.29 / 0.15 s →
+  0.23 / 0.10 s, 640 px 0.23 / 0.14 s → 0.17 / 0.07 s, 1920 px unchanged (not halved). Text equally readable. Where the
+  server's time goes at 960 px on YouTube, full → halved: system 21 → 21 ms, copy 61 → 31, black check < 1, scale 62 → 29,
+  JPEG 21, snapshot after it ~12.
+- USB debugging off: `tv_screenshot` 0.24-0.42 s, YouTube searches settled at 3.2-3.7 s with results drawn, the glow
+  shows.
+- The system keeps the `takeScreenshot` callback after answering: one that still holds its 8 MB frame runs the app out
+  of memory after ~25 screenshots. 80 in a row work since the callback lets go of it (Java heap 24 MB).

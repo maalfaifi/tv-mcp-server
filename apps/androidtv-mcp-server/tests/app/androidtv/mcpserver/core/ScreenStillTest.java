@@ -68,7 +68,7 @@ public class ScreenStillTest {
         long start = tv.now;
         String r = ScreenStill.await(script(400, Arrays.asList(sig(40)), grabs), tv, 600, start + 10_000);
         T.eq(ScreenStill.STILL, r);
-        T.eq(2, grabs[0]);
+        T.eq(3, grabs[0]); // 400 ms apart: the second match spans the 600 ms
         T.check(tv.now - start < 1500, "fast on a still screen: " + (tv.now - start));
     }
 
@@ -87,7 +87,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
-        T.eq(8, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs one match
+        T.eq(9, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs 600 ms
     }
 
     public void testAStillPageAfterASmallChangeIsStill() throws Exception {
@@ -95,7 +95,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig(200), sig(40)), grabs), tv, 600,
                 tv.now + 10_000));
-        T.eq(3, grabs[0]);
+        T.eq(4, grabs[0]);
     }
 
     public void testASmallLoopingRegionSettlesAfterTheSteadyTime() throws Exception {
@@ -126,7 +126,7 @@ public class ScreenStillTest {
         int[] grabs = {0};
         long start = tv.now;
         T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
-        T.eq(8, grabs[0]); // the results page, plus one match
+        T.eq(9, grabs[0]); // the results page, plus 600 ms of it
     }
 
     public void testContentPercent() {
@@ -183,6 +183,21 @@ public class ScreenStillTest {
         int[] after = ScreenCapture.lumaGrid(f, ScreenCapture.GRID_W, ScreenCapture.GRID_H, 2);
         T.check(!ScreenStill.same(before, after), "arc seen");
         T.eq(3, before[0]); // near-black frame: luma 3 everywhere
+    }
+
+    public void testSignatureOfAHalvedFrameIsTheSame() {
+        byte[] raw = FakeCodec.raw(1920, 1080, false);
+        ScreenCapture.Frame full = FakeCodec.frame(raw);
+        int[] argb = ScreenCapture.downscale(full, 960, 540);
+        byte[] small = new byte[argb.length * 4];
+        for (int i = 0; i < argb.length; i++) {
+            small[4 * i] = (byte) (argb[i] >> 16);
+            small[4 * i + 1] = (byte) (argb[i] >> 8);
+            small[4 * i + 2] = (byte) argb[i];
+        }
+        ScreenCapture.Frame half = new ScreenCapture.Frame(small, 0, 960, 540, false);
+        T.check(ScreenStill.same(ScreenCapture.signature(full), ScreenCapture.signature(half)), "same screen");
+        T.eq(ScreenCapture.isBlack(full), ScreenCapture.isBlack(half));
     }
 
     public void testSignatureIgnoresTheServersOwnGlow() {

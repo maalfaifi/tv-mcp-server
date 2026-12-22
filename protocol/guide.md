@@ -60,7 +60,7 @@ Use the tool names your client exposes (for example, `tv_snapshot` may appear as
   overlays are readable).
 - Screenshot-only (opaque trees): YouTube, YouTube Music, Prime Video. Use screenshots and `tv_key` where
   the hint offers them, else deep links. YouTube opens on an account picker.
-- Netflix is blind: no tree and screenshots are blocked. Use deep links (`https://www.netflix.com/title/<id>`),
+- Netflix is blind: no tree, and screenshots are blocked or black. Use deep links (`https://www.netflix.com/title/<id>`),
   media keys, BACK and HOME; say so plainly if a request cannot be done blind.
 
 ## Safety
