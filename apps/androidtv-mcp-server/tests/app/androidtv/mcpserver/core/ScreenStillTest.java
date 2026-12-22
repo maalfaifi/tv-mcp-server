@@ -325,17 +325,35 @@ public class ScreenStillTest {
         T.check(tv.now - start < 5000, "bounded by timeout_s");
     }
 
-    public void testTreeScreensAndPlayingVideoSkipTheScreenWatch() throws Exception {
+    public void testTreeScreensSkipTheScreenWatch() throws Exception {
         McpServer server = RealContract.server(tv);
         video();
         Map<String, Object> w = sc(call(server, "wait_for", "{\"condition\":\"settled\"}")); // launcher: good tree
         T.eq(true, w.get("met"));
         T.check(((Number) w.get("waited_ms")).longValue() < 1000, "launcher stays fast");
         T.eq(0L, screencaps());
+    }
+
+    public void testAKnownVideoThatNeverStopsCountsAsSettledAfterTheWatch() throws Exception {
+        McpServer server = RealContract.server(tv);
         tv.show("youtube");
-        tv.mediaDump = MediaDumpTest.dump("media_session.playing"); // video moves forever: the tree decides
-        T.eq(true, sc(call(server, "wait_for", "{\"condition\":\"settled\"}")).get("met"));
-        T.eq(0L, screencaps());
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing");
+        video();
+        Map<String, Object> w = sc(call(server, "wait_for", "{\"condition\":\"settled\",\"timeout_s\":30}"));
+        T.eq(true, w.get("met"));
+        long waited = ((Number) w.get("waited_ms")).longValue();
+        T.check(waited >= TvState.STILL_MAX_MS && waited < TvState.STILL_MAX_MS + 1500, "waited " + waited);
+        T.eq(true, map(sc(call(server, "open_link", RESULTS)).get("change")).get("settled"));
+    }
+
+    public void testTheLastPagesSessionDoesNotHideAPageThatIsStillLoading() throws Exception {
+        // As on the TCL: results opened from a playing video, whose session still says "playing" for a while.
+        McpServer server = RealContract.server(tv);
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing");
+        int[] shots = spinner(6);
+        Map<String, Object> change = map(sc(call(server, "open_link", RESULTS)).get("change"));
+        T.eq(true, change.get("settled"));
+        T.check(shots[0] >= 8, "watched past the spinner: " + shots[0]);
     }
 
     public void testAStalePlayingSessionWithoutActionsDoesNotStopTheWatch() throws Exception {

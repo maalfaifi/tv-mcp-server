@@ -167,3 +167,6 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 - YouTube's results page plays a preview with sound by itself, so without ADB "some app plays audio" says nothing about
   a video on screen. Watching the pixels anyway, 6 s at most: results opened settled, drawn, in 5.4-6.4 s, the same with
   a tone playing behind them; with a 4 s limit all came back `settled: false`. A playing video: settled in 3.5-4.1 s.
+- With ADB, results opened from a playing video used to return "settled" at 0.8-1.1 s, once still showing the page
+  before: the old session still said "playing", which skipped the pixel watch. Always watched now: 3.2-3.9 s, right page
+  drawn. `tv_wait_for settled` during a video 3.8 s.

@@ -68,7 +68,7 @@ public final class TvState {
     static final long POLL_MS = 50;
     /**
      * Still-screen quiet window, and how long the screen is watched after the tree settled: by actions, and by
-     * tv_wait_for while an unknown app plays audio, since a video would keep it busy to its timeout.
+     * tv_wait_for while something plays, since a video would keep it busy to its timeout.
      */
     static final long STILL_QUIET_MS = 1000;
     static final long STILL_MAX_MS = 6000;
@@ -279,14 +279,11 @@ public final class TvState {
     }
 
     /**
-     * True when settling must watch the pixels: the tree cannot show change (opaque or none), screenshots are
-     * possible now, and the app is not known to play a video (which never stops moving).
+     * True when settling must watch the pixels: the tree cannot show change (opaque or none), and screenshots are
+     * possible now. What plays does not matter: right after a link opens, a session can still be the last page's.
      */
     public boolean needsSight(Snapshot s) {
-        if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
-        if (!platform.screenshots().available()) return false;
-        Map<String, Object> p = s.playback != null ? s.playback : platform.media().playback(PLAYBACK_TTL_MS);
-        return p == null || !videoPlaying(p);
+        return ("opaque".equals(s.tree) || "none".equals(s.tree)) && platform.screenshots().available();
     }
 
     /**
@@ -295,26 +292,24 @@ public final class TvState {
      * one does not count. Nor does audio of an unknown app: it may be music behind a page that is still loading.
      */
     static boolean videoPlaying(Map<String, Object> p) {
-        if (!"playing".equals(p.get("state"))) return false;
-        if ("audio".equals(p.get("source"))) return !unknownAudio(p);
+        if (!playing(p)) return false;
+        if ("audio".equals(p.get("source"))) return p.get("package") != null;
         Object actions = p.get("actions");
         return actions instanceof java.util.List && !((java.util.List<?>) actions).isEmpty();
     }
 
-    /** Something plays audio, and Android does not tell which app. */
-    private static boolean unknownAudio(Map<String, Object> p) {
-        return p != null && "audio".equals(p.get("source")) && p.get("package") == null;
+    private static boolean playing(Map<String, Object> p) {
+        return p != null && "playing".equals(p.get("state"));
     }
 
     /**
-     * Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline, or after
-     * {@link #STILL_MAX_MS} while an unknown app plays audio) or BLIND.
+     * Watches the pixels until they stop changing, or cannot be seen; false when they still change at the deadline.
+     * While something plays that is {@link #STILL_MAX_MS} at most, since a video never stops: one known to be playing
+     * then counts as settled.
      */
-    public String stillScreen(long deadline) throws InterruptedException {
+    public boolean stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
-        if (unknownAudio(platform.media().playback(PLAYBACK_TTL_MS))) {
-            deadline = Math.min(deadline, t0 + STILL_MAX_MS);
-        }
+        if (playing(platform.media().playback(PLAYBACK_TTL_MS))) deadline = Math.min(deadline, t0 + STILL_MAX_MS);
         int[] grabs = {0};
         Screenshots screen = platform.screenshots();
         String r = ScreenStill.await(() -> {
@@ -326,7 +321,7 @@ public final class TvState {
             }
         }, device, STILL_QUIET_MS, deadline);
         log.info("still screen: " + r + " after " + (device.uptimeMs() - t0) + " ms, " + grabs[0] + " grabs");
-        return r;
+        return !ScreenStill.MOVING.equals(r) || videoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
     }
 
     /**
@@ -480,8 +475,7 @@ public final class TvState {
         if (screen == null) return true; // the after-snapshot reports it
         // A throwaway registry: this look must not take the new epoch from the after-snapshot.
         Snapshot s = SnapshotBuilder.build(screen, new RefRegistry(), options("all", InfoTool.MAX_ELEMENTS_DEFAULT));
-        if (!needsSight(s)) return true;
-        return !ScreenStill.MOVING.equals(stillScreen(device.uptimeMs() + STILL_MAX_MS));
+        return !needsSight(s) || stillScreen(device.uptimeMs() + STILL_MAX_MS);
     }
 
     /** A committed error with the change summary of what the action did (ErrorResult.change). */
