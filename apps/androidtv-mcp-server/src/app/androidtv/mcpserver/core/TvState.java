@@ -66,7 +66,10 @@ public final class TvState {
     }
 
     static final long POLL_MS = 50;
-    /** Still-screen quiet window, and how long an action's settle may watch the screen after the tree settled. */
+    /**
+     * Still-screen quiet window, and how long the screen is watched after the tree settled: by actions, and by
+     * tv_wait_for while an unknown app plays audio, since a video would keep it busy to its timeout.
+     */
     static final long STILL_QUIET_MS = 1000;
     static final long STILL_MAX_MS = 6000;
     static final long TOP_CHECK_MS = 300;
@@ -277,7 +280,7 @@ public final class TvState {
 
     /**
      * True when settling must watch the pixels: the tree cannot show change (opaque or none), screenshots are
-     * possible now, and no media is playing (video never stops moving).
+     * possible now, and the app is not known to play a video (which never stops moving).
      */
     public boolean needsSight(Snapshot s) {
         if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
@@ -287,19 +290,31 @@ public final class TvState {
     }
 
     /**
-     * Playing, with transport actions (or the foreground app's started audio player). YouTube on the MiTV leaves a session "playing" with no actions (and a
-     * position of hours) after playback ended, over a still results page: that one does not count.
+     * Playing, with transport actions (or the foreground app's started audio player). YouTube on the MiTV leaves a
+     * session "playing" with no actions (and a position of hours) after playback ended, over a still results page: that
+     * one does not count. Nor does audio of an unknown app: it may be music behind a page that is still loading.
      */
     static boolean videoPlaying(Map<String, Object> p) {
         if (!"playing".equals(p.get("state"))) return false;
-        if ("audio".equals(p.get("source"))) return true; // a started player of the foreground app
+        if ("audio".equals(p.get("source"))) return !unknownAudio(p);
         Object actions = p.get("actions");
         return actions instanceof java.util.List && !((java.util.List<?>) actions).isEmpty();
     }
 
-    /** Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline) or BLIND. */
+    /** Something plays audio, and Android does not tell which app. */
+    private static boolean unknownAudio(Map<String, Object> p) {
+        return p != null && "audio".equals(p.get("source")) && p.get("package") == null;
+    }
+
+    /**
+     * Waits until the screen looks still: {@link ScreenStill#STILL}, MOVING (at deadline, or after
+     * {@link #STILL_MAX_MS} while an unknown app plays audio) or BLIND.
+     */
     public String stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
+        if (unknownAudio(platform.media().playback(PLAYBACK_TTL_MS))) {
+            deadline = Math.min(deadline, t0 + STILL_MAX_MS);
+        }
         int[] grabs = {0};
         Screenshots screen = platform.screenshots();
         String r = ScreenStill.await(() -> {

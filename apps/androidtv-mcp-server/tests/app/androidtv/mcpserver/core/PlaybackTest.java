@@ -127,7 +127,8 @@ public class PlaybackTest {
         T.eq(null, pb.get("position_ms"));
         T.eq(0, ((List<?>) pb.get("actions")).size());
         T.contains(text(r), "Playback: playing in " + PRIME + " · actions none · from its audio only");
-        T.check(TvState.videoPlaying(pb), "counts as video playing");
+        T.check(TvState.videoPlaying(pb), "the app in front: counts as video playing");
+        T.check(!TvState.videoPlaying(Media.audioOnly("playing", null)), "an unknown app does not");
     }
 
     public void testSessionPlaybackSaysItsSource() {

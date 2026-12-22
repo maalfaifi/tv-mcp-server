@@ -60,7 +60,8 @@ public final class WaitTool implements Tool {
                     // An opaque app can load for seconds without one accessibility event: watch the pixels.
                     if (met && tv.needsSight(now) && ScreenStill.MOVING.equals(tv.stillScreen(deadline))) {
                         if (Cancellation.requested()) return Cancellation.result();
-                        return ToolResult.error(ErrorCode.TIMEOUT, "The screen was still changing after " + timeoutS
+                        return ToolResult.error(ErrorCode.TIMEOUT, "The screen was still changing after "
+                                + (tv.device.uptimeMs() - start) / 1000
                                 + " s (an animation, a video or a slow load). Request a screenshot to see it, then "
                                 + "decide whether to wait again.");
                     }

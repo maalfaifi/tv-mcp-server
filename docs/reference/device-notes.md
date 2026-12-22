@@ -164,3 +164,6 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
   Same with USB debugging off.
 - Media keys fast forward / rewind in YouTube are no seek: they open its scrubber and leave the video paused; `play`
   resumes. A link with `&t=120s` did land at 120 s.
+- YouTube's results page plays a preview with sound by itself, so without ADB "some app plays audio" says nothing about
+  a video on screen. Watching the pixels anyway, 6 s at most: results opened settled, drawn, in 5.4-6.4 s, the same with
+  a tone playing behind them; with a 4 s limit all came back `settled: false`. A playing video: settled in 3.5-4.1 s.
