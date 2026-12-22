@@ -1,14 +1,15 @@
 package app.androidtv.mcpserver.core;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Visual settling for screens whose accessibility tree cannot show change: opaque apps (YouTube draws its
  * results with static placeholder views, so a loading spinner sends no events) and tree-less surfaces. Compares
  * consecutive low-resolution luma signatures of the screen (see {@link ScreenCapture#signature()}) against the
  * first one of the current run. The screen counts as settled when either
  * <ul>
- * <li>it is still: {@link #MATCHES} match(es) in a row spanning at least the quiet window, or
- * {@link #SPARSE_QUIET_MS} on a sparse screen (loading screens are sparse: YouTube shows a blank page for
- * about 1.3 s between its splash and its spinner), or</li>
+ * <li>it is still: {@link #MATCHES} match(es) in a row spanning at least the quiet window, which is longer the less
+ * there is to see ({@link #quietFor}), or</li>
  * <li>the screen has content and only a small region keeps moving (at most {@link #MAX_ANIMATED_PERCENT}% of
  * the cells, all through the run) for {@link #STEADY_MS}: a looping animation on a loaded page, such as the
  * preview of a live stream on the focused YouTube card.</li>
@@ -47,8 +48,13 @@ public final class ScreenStill {
     static final int RICH_PERCENT = 15;
     /** A cell is content when its luma is this far from the screen's median (its background). */
     static final int CONTENT_DELTA = 12;
-    /** Quiet window on a sparse screen. */
+    /** Quiet window on a sparse screen: YouTube shows a blank page for about 1.3 s between splash and spinner. */
     static final long SPARSE_QUIET_MS = 2500;
+    /**
+     * Quiet window on a blank screen while nothing plays: YouTube on the TCL stayed black for 4.2 s before its
+     * profile picker. While something plays, black is what captures show of a video in a hardware overlay.
+     */
+    static final long BLANK_QUIET_MS = 5000;
     /** Pause between grabs (a grab itself takes up to about 1 s: docs/reference/device-notes.md). */
     static final long GAP_MS = 50;
 
@@ -83,6 +89,13 @@ public final class ScreenStill {
         return n;
     }
 
+    /** How long the screen must stay as in sig to count as still. */
+    private static long quietFor(int[] sig, long quietMs, BooleanSupplier playing) {
+        int content = contentPercent(sig);
+        if (content >= RICH_PERCENT) return quietMs;
+        return Math.max(quietMs, content > 0 || playing.getAsBoolean() ? SPARSE_QUIET_MS : BLANK_QUIET_MS);
+    }
+
     /** Why a grab brought nothing: a cancelled call says nothing about the screen. */
     private static String unseen() {
         return Cancellation.requested() ? MOVING : BLIND;
@@ -90,9 +103,11 @@ public final class ScreenStill {
 
     /**
      * Grabs until the screen settles (see the class comment), or until deadline on the device's uptime clock.
-     * Returns {@link #STILL}, {@link #ANIMATED}, {@link #MOVING} or {@link #BLIND}.
+     * playing: whether anything plays now. Returns {@link #STILL}, {@link #ANIMATED}, {@link #MOVING} or
+     * {@link #BLIND}.
      */
-    public static String await(Source source, Device clock, long quietMs, long deadline) throws InterruptedException {
+    public static String await(Source source, Device clock, BooleanSupplier playing, long quietMs, long deadline)
+            throws InterruptedException {
         int[] first = source.grab();
         if (first == null) return unseen();
         // Frames are timed when they arrive: a grab may first wait for its turn (StandardScreenshots).
@@ -115,12 +130,9 @@ public final class ScreenStill {
             int[] cur = source.grab();
             if (cur == null) return unseen();
             long at = clock.uptimeMs();
-            boolean rich = contentPercent(cur) >= RICH_PERCENT;
             if (same(still, cur)) {
                 matches++;
-                if (matches >= MATCHES && at - stillAt >= (rich ? quietMs : Math.max(quietMs, SPARSE_QUIET_MS))) {
-                    return STILL;
-                }
+                if (matches >= MATCHES && at - stillAt >= quietFor(cur, quietMs, playing)) return STILL;
             } else {
                 still = cur;
                 stillAt = at;
@@ -131,7 +143,8 @@ public final class ScreenStill {
                 animAt = at;
                 moved = new boolean[cur.length];
                 frames = 1;
-            } else if (++frames >= MIN_LOOP_FRAMES && at - animAt >= STEADY_MS && rich) {
+            } else if (++frames >= MIN_LOOP_FRAMES && at - animAt >= STEADY_MS
+                    && contentPercent(cur) >= RICH_PERCENT) {
                 return ANIMATED;
             }
         }
