@@ -52,7 +52,7 @@ public final class ChangeSummary {
                 : !(fb == null ? fa == null : fa != null && Objects.equals(fb.get("ref"), fa.get("ref"))
                         && Objects.equals(fb.get("label"), fa.get("label")));
         return Json.obj(
-                "action", InfoTool.clip(action, 200),
+                "action", Text.clip(action, 200),
                 "elapsed_ms", Math.max(0, elapsedMs),
                 "settled", settled,
                 "snapshot_id", after.id,
@@ -60,7 +60,7 @@ public final class ChangeSummary {
                 "epoch_after", after.epochId,
                 "epoch_changed", epochChanged,
                 "app_changed", !before.packageName.equals(after.packageName),
-                "package_after", InfoTool.clip(after.packageName, 200),
+                "package_after", Text.clip(after.packageName, 200),
                 "focus_before", fb,
                 "focus_after", fa,
                 "focus_changed", focusChanged,

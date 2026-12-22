@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import app.androidtv.mcpserver.core.InfoTool;
+import app.androidtv.mcpserver.core.Text;
 import app.androidtv.mcpserver.core.Json;
 
 /**
@@ -210,9 +210,9 @@ public final class MediaDump {
         if (s == null || state(s.state) == null) return null;
         return Json.obj(
                 "state", state(s.state),
-                "package", InfoTool.clip(s.packageName, 200),
-                "title", s.title == null ? null : InfoTool.clip(s.title, 200),
-                "subtitle", s.subtitle == null ? null : InfoTool.clip(s.subtitle, 200),
+                "package", Text.clip(s.packageName, 200),
+                "title", s.title == null ? null : Text.clip(s.title, 200),
+                "subtitle", s.subtitle == null ? null : Text.clip(s.subtitle, 200),
                 "position_ms", position(s, elapsedNowMs),
                 "duration_ms", null,
                 "actions", actions(s.actions),

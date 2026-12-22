@@ -115,7 +115,7 @@ public final class Confirmations {
     static ToolResult afterKeys(ToolResult refused, String pressed) {
         Map<String, Object> e = (Map<String, Object>) refused.structured.get("error");
         String prefix = "Pressed " + pressed + ", then stopped before CENTER. ";
-        String message = InfoTool.clip(prefix + ((String) e.get("message")).replace("Nothing was pressed.",
+        String message = Text.clip(prefix + ((String) e.get("message")).replace("Nothing was pressed.",
                 "CENTER was not pressed."), 500);
         String text = prefix + refused.text.replace("Nothing was pressed.", "CENTER was not pressed.");
         ToolResult r = ToolResult.error(ErrorCode.fromWire((String) e.get("code")), message, false, true, text);
@@ -131,19 +131,19 @@ public final class Confirmations {
         String message = "Pressing [" + target.ref + "] " + what + ". Nothing was pressed. Show the user the summary "
                 + "and ask. Only if they say yes to this exact action, " + retry + ".";
         List<Object> matched = new ArrayList<>();
-        for (String m : flag.matched) matched.add(InfoTool.clip(m, 80));
+        for (String m : flag.matched) matched.add(Text.clip(m, 80));
         String where = now.packageName.isEmpty() ? "" : " in " + now.packageName;
         String row = target.rowTitle == null ? "" : " (row \"" + target.rowTitle + "\")";
         String summary = "Would press \"" + (target.label.isEmpty() ? "[" + target.ref + "]" : target.label) + "\""
                 + row + where + ": it " + what + " (" + source(flag.source) + " matched \""
                 + String.join("\", \"", flag.matched) + "\").";
         long epoch = Math.max(1, now.epochId);
-        Map<String, Object> confirmation = Json.obj("category", flag.category, "action", InfoTool.clip(action, 200),
-                "summary", InfoTool.clip(summary, 300), "matched", matched,
+        Map<String, Object> confirmation = Json.obj("category", flag.category, "action", Text.clip(action, 200),
+                "summary", Text.clip(summary, 300), "matched", matched,
                 "target", target.focusRef(now.rowIndexOf(target)), "epoch", epoch,
-                "package", InfoTool.clip(now.packageName, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
+                "package", Text.clip(now.packageName, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
         String text = message + "\nCategory: " + flag.category + ". Expires in " + SafetyFloor.EXPIRES_S + " s.\n"
-                + Render.wrap("Summary: " + InfoTool.clip(summary, 300));
+                + Render.wrap("Summary: " + Text.clip(summary, 300));
         ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, message, false, false, text);
         ((Map<String, Object>) r.structured.get("error")).put("details",
                 Json.obj("epoch", epoch, "confirmation", confirmation));

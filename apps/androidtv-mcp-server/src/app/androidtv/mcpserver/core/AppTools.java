@@ -39,12 +39,12 @@ public final class AppTools {
             List<Object> json = new ArrayList<>();
             StringBuilder inner = new StringBuilder();
             for (Device.App a : apps) {
-                String label = InfoTool.clip(SnapshotBuilder.norm(a.label), 120);
-                json.add(Json.obj("package", InfoTool.clip(a.packageName, 200), "label", label, "system", a.system));
+                String label = Text.clip(Text.norm(a.label), 120);
+                json.add(Json.obj("package", Text.clip(a.packageName, 200), "label", label, "system", a.system));
                 inner.append('"').append(label).append("\" ").append(a.packageName).append(a.system ? " (system)" : "").append('\n');
             }
             String fg = tv.foregroundPackage();
-            String foreground = fg == null ? "" : InfoTool.clip(fg, 200);
+            String foreground = fg == null ? "" : Text.clip(fg, 200);
             String text = apps.size() + " launcher apps. Foreground: " + (foreground.isEmpty() ? "unknown" : foreground)
                     + ". Launch one with tv_launch(app=<package>).\n" + Render.wrap(inner.toString().trim());
             return ToolResult.ok(text, Json.obj("apps", json, "foreground", foreground));
@@ -76,7 +76,7 @@ public final class AppTools {
             if (pkg == null) {
                 List<String> byLabel = new ArrayList<>();
                 for (Device.App a : apps) {
-                    if (SnapshotBuilder.norm(a.label).equalsIgnoreCase(query)) byLabel.add(a.packageName);
+                    if (Text.norm(a.label).equalsIgnoreCase(query)) byLabel.add(a.packageName);
                 }
                 if (byLabel.size() > 1) {
                     return withCandidates(ToolResult.error(ErrorCode.BAD_ARGS, "Several launcher apps have that label. "
@@ -110,7 +110,7 @@ public final class AppTools {
         List<Object> c = new ArrayList<>();
         for (String p : packages) {
             if (c.size() == 10) break;
-            c.add(InfoTool.clip(p, 200));
+            c.add(Text.clip(p, 200));
         }
         ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("candidates", c));
         return r;

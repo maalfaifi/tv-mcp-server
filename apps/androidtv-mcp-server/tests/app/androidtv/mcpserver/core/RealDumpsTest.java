@@ -152,18 +152,18 @@ public class RealDumpsTest {
     }
 
     public void testIdWords() {
-        T.eq("search btn", SnapshotBuilder.idWords("com.example:id/search_btn"));
-        T.eq("tv guide", SnapshotBuilder.idWords("com.movieboxpro.androidtv:id/ivTvGuide"));
-        T.eq("meida track", SnapshotBuilder.idWords("pkg:id/tv_meidaTrack"));
-        T.eq("bottom controller more", SnapshotBuilder.idWords("pkg:id/ll_bottom_controller_more"));
-        T.eq("play", SnapshotBuilder.idWords("pkg:id/ic_iv_play".replace("ic_iv", "iv")));
-        T.eq("srtcelsect", SnapshotBuilder.idWords("pkg:id/tv_srtcelsect"));
-        T.eq("pin entry", SnapshotBuilder.idWords("pkg:id/PINEntry"));
-        T.eq(null, SnapshotBuilder.idWords(null));
-        T.eq(null, SnapshotBuilder.idWords("pkg:id/main_container"));
-        T.eq(null, SnapshotBuilder.idWords("pkg:id/content"));
-        T.eq(null, SnapshotBuilder.idWords("pkg:id/item_42"));
-        T.eq("iv", SnapshotBuilder.idWords("pkg:id/iv")); // a lone widget word stays
+        T.eq("search btn", ElementNamer.idWords("com.example:id/search_btn"));
+        T.eq("tv guide", ElementNamer.idWords("com.movieboxpro.androidtv:id/ivTvGuide"));
+        T.eq("meida track", ElementNamer.idWords("pkg:id/tv_meidaTrack"));
+        T.eq("bottom controller more", ElementNamer.idWords("pkg:id/ll_bottom_controller_more"));
+        T.eq("play", ElementNamer.idWords("pkg:id/ic_iv_play".replace("ic_iv", "iv")));
+        T.eq("srtcelsect", ElementNamer.idWords("pkg:id/tv_srtcelsect"));
+        T.eq("pin entry", ElementNamer.idWords("pkg:id/PINEntry"));
+        T.eq(null, ElementNamer.idWords(null));
+        T.eq(null, ElementNamer.idWords("pkg:id/main_container"));
+        T.eq(null, ElementNamer.idWords("pkg:id/content"));
+        T.eq(null, ElementNamer.idWords("pkg:id/item_42"));
+        T.eq("iv", ElementNamer.idWords("pkg:id/iv")); // a lone widget word stays
     }
 
     public void testPlayerOverlayIconsMakeAnOpaqueTreeActionable() {

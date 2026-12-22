@@ -55,7 +55,7 @@ public final class InfoTool implements Tool {
         }
         if (now == null) {
             String fg = tv.device.foregroundPackage();
-            if (fg != null) app.put("package", clip(fg, 200));
+            if (fg != null) app.put("package", Text.clip(fg, 200));
             synchronized (tv.registry) {
                 epoch = Math.max(INITIAL_EPOCH, tv.registry.epochId());
             }
@@ -64,16 +64,16 @@ public final class InfoTool implements Tool {
                 "contract_version", bundle.contractVersion,
                 "mcp_protocol_versions", McpServer.PROTOCOL_VERSIONS,
                 "device", Json.obj(
-                        "id", clip(d.id, 64),
-                        "name", clip(d.name, 120),
-                        "manufacturer", clip(d.manufacturer, 80),
-                        "model", clip(d.model, 80),
-                        "android_release", clip(d.androidRelease, 16),
+                        "id", Text.clip(d.id, 64),
+                        "name", Text.clip(d.name, 120),
+                        "manufacturer", Text.clip(d.manufacturer, 80),
+                        "model", Text.clip(d.model, 80),
+                        "android_release", Text.clip(d.androidRelease, 16),
                         "sdk", Math.max(1, d.sdk),
                         "screen", Json.obj("width", Math.max(1, d.screenWidth), "height", Math.max(1, d.screenHeight)),
-                        "launcher", d.launcher == null ? null : clip(d.launcher, 200),
-                        "server_package", clip(d.serverPackage, 200),
-                        "server_version", clip(d.serverVersion, 32)),
+                        "launcher", d.launcher == null ? null : Text.clip(d.launcher, 200),
+                        "server_package", Text.clip(d.serverPackage, 200),
+                        "server_version", Text.clip(d.serverVersion, 32)),
                 "capabilities", Json.obj(
                         "accessibility", accessibility,
                         "local_adb", works.localAdb,
@@ -123,12 +123,5 @@ public final class InfoTool implements Tool {
 
     private static String yes(boolean b) {
         return b ? "yes" : "NO";
-    }
-
-    /** Cuts to at most max Unicode code points (the contract counts code points). */
-    public static String clip(String s, int max) {
-        if (s == null) return "";
-        if (s.codePointCount(0, s.length()) <= max) return s;
-        return s.substring(0, s.offsetByCodePoints(0, max));
     }
 }

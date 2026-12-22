@@ -170,7 +170,7 @@ public final class TypeTool implements Tool {
             boolean gone = Boolean.TRUE.equals(change.get("epoch_changed"))
                     || ((List<?>) change.get("removed_refs")).contains(t.ref);
             String v = t.sensitive ? UiNode.mask(typed[0]) : typed[0];
-            sc.put("field", Json.obj("ref", gone ? null : (Object) t.ref, "value", InfoTool.clip(v, 500),
+            sc.put("field", Json.obj("ref", gone ? null : (Object) t.ref, "value", Text.clip(v, 500),
                     "method", method[0]));
         });
     }

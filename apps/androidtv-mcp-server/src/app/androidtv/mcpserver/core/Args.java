@@ -17,7 +17,7 @@ final class Args {
         Set<String> ok = new HashSet<>(Arrays.asList(allowed));
         for (String k : args.keySet()) {
             if (!ok.contains(k)) {
-                throw bad("unknown argument \"" + InfoTool.clip(k, 40) + "\"; allowed: "
+                throw bad("unknown argument \"" + Text.clip(k, 40) + "\"; allowed: "
                         + (allowed.length == 0 ? "none" : String.join(", ", allowed)));
             }
         }

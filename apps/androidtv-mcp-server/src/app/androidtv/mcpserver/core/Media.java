@@ -32,7 +32,7 @@ public interface Media {
     static Map<String, Object> audioOnly(String state, String packageName) {
         return Json.obj(
                 "state", state,
-                "package", packageName == null ? null : InfoTool.clip(packageName, 200),
+                "package", packageName == null ? null : Text.clip(packageName, 200),
                 "title", null,
                 "subtitle", null,
                 "position_ms", null,

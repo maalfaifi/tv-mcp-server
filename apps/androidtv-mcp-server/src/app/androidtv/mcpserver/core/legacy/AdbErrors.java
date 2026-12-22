@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.Map;
 
 import app.androidtv.mcpserver.core.ErrorCode;
-import app.androidtv.mcpserver.core.InfoTool;
+import app.androidtv.mcpserver.core.Text;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Platform;
 import app.androidtv.mcpserver.core.StandardPlatform;
@@ -42,7 +42,7 @@ final class AdbErrors {
                 break;
             default:
                 sb.append("Act by ref with tv_select / tv_focus where possible, or ask the user to turn on network "
-                        + "debugging in the TV's Developer options (").append(InfoTool.clip(st.reason, 120))
+                        + "debugging in the TV's Developer options (").append(Text.clip(st.reason, 120))
                         .append("), then call tv_info.");
         }
         ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, sb.toString(), retryable, committed);
