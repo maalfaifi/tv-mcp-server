@@ -185,6 +185,22 @@ public class ScreenStillTest {
         T.eq(3, before[0]); // near-black frame: luma 3 everywhere
     }
 
+    public void testSignatureIgnoresTheServersOwnGlow() {
+        byte[] raw = FakeCodec.raw(1920, 1080, true);
+        ScreenCapture.Frame f = FakeCodec.frame(raw);
+        int[] before = ScreenCapture.signature(f);
+        int depth = 13; // android/EdgeGlow: 1.2% of the short side
+        for (int y = 0; y < 1080; y++) {
+            for (int x = 0; x < 1920; x++) {
+                if (x >= depth && x < 1920 - depth && y >= depth && y < 1080 - depth) continue;
+                int i = f.offset + (y * 1920 + x) * 4;
+                raw[i] = raw[i + 1] = raw[i + 2] = (byte) 200;
+            }
+        }
+        T.check(ScreenStill.same(before, ScreenCapture.signature(f)), "the glow is no change");
+        T.check(ScreenCapture.isBlack(f), "a black screen with the glow is still black");
+    }
+
     // ------------------------------------------------------------------- settling on the fake TV (YouTube is opaque)
 
     /** Screencaps on YouTube cost 400 ms; the first spinnerShots show a moving spinner, later ones a still results page. */

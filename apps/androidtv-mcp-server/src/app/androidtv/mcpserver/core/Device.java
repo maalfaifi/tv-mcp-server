@@ -24,8 +24,8 @@ public interface Device {
     /** True while the server's AccessibilityService is connected. */
     boolean accessibility();
 
-    /** Show or hide the accessibility overlay without interrupting input. */
-    default void setTaskActive(boolean active) {}
+    /** Shows or hides the glow at the screen's edges ({@link ActivityGlow}). Returns at once; never takes input. */
+    default void setGlow(boolean on) {}
 
     /** The current screen, or null when the accessibility service is not connected. */
     UiScreen capture();

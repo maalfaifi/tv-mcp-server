@@ -81,14 +81,14 @@ public final class ScreenCapture {
 
     /** Luma (0-255) at or below which a sample counts as near-black. */
     static final int DARK_LUMA = 24;
-    public static final int GRID_W = 64;
-    public static final int GRID_H = 36;
+    static final int GRID_W = 64;
+    static final int GRID_H = 36;
 
     /**
      * Mean luma per cell of a gw x gh grid, reading every stride-th pixel of every stride-th row (a box
      * average that still sees thin lines such as a spinner or a progress bar).
      */
-    public static int[] lumaGrid(Frame f, int gw, int gh, int stride) {
+    static int[] lumaGrid(Frame f, int gw, int gh, int stride) {
         long[] sum = new long[gw * gh];
         int[] count = new int[gw * gh];
         int ri = f.bgra ? 2 : 0;
@@ -106,6 +106,18 @@ public final class ScreenCapture {
         int[] out = new int[gw * gh];
         for (int c = 0; c < out.length; c++) out[c] = count[c] == 0 ? 0 : (int) (sum[c] / (1000L * count[c]));
         return out;
+    }
+
+    /**
+     * The screen for {@link ScreenStill}: its luma grid without the outermost cells, where the server's own pulsing
+     * glow ({@link ActivityGlow}) would look like a screen that never stops changing.
+     */
+    public static int[] signature(Frame f) {
+        int[] grid = lumaGrid(f, GRID_W, GRID_H, 2);
+        int w = GRID_W - 2;
+        int[] inner = new int[w * (GRID_H - 2)];
+        for (int y = 0; y < GRID_H - 2; y++) System.arraycopy(grid, (y + 1) * GRID_W + 1, inner, y * w, w);
+        return inner;
     }
 
     /** At least 98% of a 64x36 sample grid is near-black. */

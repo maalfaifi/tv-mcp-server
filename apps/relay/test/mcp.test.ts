@@ -198,9 +198,23 @@ describe("/mcp tools/call", () => {
     expect(offline.result).toMatchObject({ isError: true, structuredContent: { error: { code: "tv-offline", retryable: true, committed: false } } });
     await connectTv(tv, { contract: "0.2.0", handler: (m) => ({ jsonrpc: "2.0", id: m.id, result: {} }) });
     const mismatch = await rpc(await mcp(access_token, "tools/call", { name: "info", arguments: {} }));
-    expect(mismatch.result.structuredContent.error).toMatchObject({ code: "contract-mismatch", details: { tv_contract: "0.2.0", relay_contract: "0.3.5" } });
+    expect(mismatch.result.structuredContent.error).toMatchObject({ code: "contract-mismatch", details: { tv_contract: "0.2.0", relay_contract: "0.4.0" } });
     const unknown = await rpc(await mcp(access_token, "tools/call", { name: "tv_info", arguments: {} }));
     expect(unknown.error?.code).toBe(-32602);
+  });
+
+  it("answers the task tools contract 0.4.0 removed itself, though a 0.3 TV still has them", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user);
+    const { access_token } = await getAccessToken(user);
+    const names: unknown[] = [];
+    await connectTv(tv, { contract: "0.3.5", handler: (m) => (names.push((m.params as { name: string }).name), { jsonrpc: "2.0", id: m.id, result: {} }) });
+    for (const name of ["task_start", "task_heartbeat", "task_end"]) {
+      const res = await rpc(await mcp(access_token, "tools/call", { name, arguments: {} }));
+      expect(res.error).toMatchObject({ code: -32602, message: `Unknown tool: ${name}` });
+    }
+    expect((await rpc(await mcp(access_token, "tools/call", { name: "info", arguments: {} }))).error).toBeUndefined();
+    expect(names).toEqual(["info"]);
   });
 
   it("list_tvs shows names, online state and contract", async () => {

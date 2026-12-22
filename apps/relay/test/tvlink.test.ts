@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { compatLine } from "../src/tvlink";
+import { compatLine, servesTv } from "../src/tvlink";
 import { connectTv, createUser, fetchRelay, linkStub, pairTv, waitFor } from "./helpers";
 
 const CALL = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "info", arguments: {} } };
@@ -66,6 +66,10 @@ describe("TvLink", () => {
     expect(out).toMatchObject({ ok: false, code: "contract-mismatch" });
     expect(compatLine("0.3.9")).toBe("0.3");
     expect(compatLine("1.4.0")).toBe("1");
+    expect(servesTv("0.4.0", "0.3.2")).toBe(true);
+    expect(servesTv("0.4.0", "0.4.7")).toBe(true);
+    expect(servesTv("0.4.0", "0.5.0")).toBe(false);
+    expect(servesTv("0.5.0", "0.3.2")).toBe(false);
   });
 
   it("is still connecting until hello", async () => {

@@ -17,14 +17,13 @@ import test_contract as contract  # noqa: E402  (also puts protocol/ on sys.path
 import bundle  # noqa: E402
 
 DUMP_DIR = os.environ.get("TVMCP_DUMP_DIR", "")
-IMPLEMENTED = contract.TASK_TOOLS | {"guide", "info", "snapshot", "list_apps", "launch", "open_link", "back",
+IMPLEMENTED = {"guide", "info", "snapshot", "list_apps", "launch", "open_link", "back",
                "home", "wait_for", "key", "screenshot", "focus", "select", "media", "volume", "type"}
 # Result of calling each tool with {} on the fake TV: None = success, else the error code.
-EMPTY_ARGS = {**dict.fromkeys(contract.TASK_TOOLS, "bad-args"), "type": "bad-args", "media": "bad-args", "volume": "bad-args", "launch": "bad-args", "open_link": "bad-args", "wait_for": "bad-args", "key": "bad-args",
+EMPTY_ARGS = {"type": "bad-args", "media": "bad-args", "volume": "bad-args", "launch": "bad-args", "open_link": "bad-args", "wait_for": "bad-args", "key": "bad-args",
               "focus": "bad-args"}
 # Expected outcome of every named scenario ContractDump wrote: None = success, else the error code.
 SCENARIOS = {
-    "task_start.goal": None, "task_heartbeat.renew": None, "task_end.success": None,
     "snapshot.screenshot": None, "snapshot.focus": None, "snapshot.dialog": None,
     "snapshot.small": None, "launch.youtube": None, "snapshot.youtube": None,
     "back.to-launcher": None, "launch.netflix": None, "snapshot.netflix": None,

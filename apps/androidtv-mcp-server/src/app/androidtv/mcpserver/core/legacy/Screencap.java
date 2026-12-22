@@ -55,16 +55,14 @@ final class Screencap implements Screenshots {
     }
 
     /**
-     * A cheap fingerprint of the screen for {@link ScreenStill}: mean luma of each cell of a 64x36 grid (raw
-     * capture only, no encoding). Null when the screen cannot be seen: no frame (secure window, unknown raw
+     * A cheap fingerprint of the screen for {@link ScreenStill} (raw capture only, no encoding). Null when the screen cannot be seen: no frame (secure window, unknown raw
      * layout; the PNG fallback is too slow for polling). A black frame is a frame: apps show one while they
      * start, and a black video overlay simply stays the same. Throws only for link failures.
      */
     @Override
     public int[] signature() throws IOException {
         Frame f = parseRaw(adb.run("exec:screencap", TIMEOUT_MS, MAX_BYTES));
-        if (f == null) return null;
-        return ScreenCapture.lumaGrid(f, ScreenCapture.GRID_W, ScreenCapture.GRID_H, 2);
+        return f == null ? null : ScreenCapture.signature(f);
     }
 
     /** Index of the PNG signature (after any debug text the TV printed first), or -1. */

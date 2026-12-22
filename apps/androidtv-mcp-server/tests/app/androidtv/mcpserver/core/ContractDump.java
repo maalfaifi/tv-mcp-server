@@ -38,17 +38,6 @@ public final class ContractDump {
         dump(handler, out, "call.guide.bad-args", "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"guide\",\"arguments\":{\"x\":1}}}");
 
-        String taskId = null;
-        for (String scenario : Arrays.asList("task_start.goal", "task_heartbeat.renew", "task_end.success")) {
-            String name = scenario.substring(0, scenario.indexOf('.'));
-            Map<String, Object> argsMap = taskId == null ? Json.obj("goal", "Play Lo-fi") : Json.obj("task_id", taskId);
-            if (name.equals("task_end")) argsMap.put("status", "success");
-            byte[] result = dump(handler, out, "call." + scenario, Json.write(Json.obj("jsonrpc", "2.0", "id", 5,
-                    "method", "tools/call", "params", Json.obj("name", name, "arguments", argsMap))));
-            Map<String, Object> response = Fixtures.map(Fixtures.map(Json.parse(result)).get("result"));
-            taskId = (String) Fixtures.map(response.get("structuredContent")).get("task_id");
-        }
-
         // Stage-2 scenarios on the fake TV replaying real dumps, in order (each starts where the last ended).
         String[][] calls = {
             {"snapshot.screenshot", "snapshot", "{\"screenshot\":true}"},
@@ -241,7 +230,7 @@ public final class ContractDump {
         System.out.println("ContractDump: wrote " + out.list().length + " responses to " + out);
     }
 
-    private static byte[] dump(McpHttpHandler handler, File dir, String name, String body) throws Exception {
+    private static void dump(McpHttpHandler handler, File dir, String name, String body) throws Exception {
         Map<String, List<String>> headers = new LinkedHashMap<>();
         headers.put("authorization", new ArrayList<>(Arrays.asList("Bearer " + Fixtures.TOKEN)));
         headers.put("mcp-protocol-version", new ArrayList<>(Arrays.asList("2025-06-18")));
@@ -249,6 +238,5 @@ public final class ContractDump {
                 body.getBytes(StandardCharsets.UTF_8)));
         if (r.status != 200) throw new IllegalStateException(name + ": HTTP " + r.status);
         Files.write(new File(dir, name + ".json").toPath(), r.body);
-        return r.body;
     }
 }

@@ -11,7 +11,7 @@ import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 
 /** One translucent window per connected service. Leaves navigation and touch with the underlying app. */
-final class TaskGlow extends View {
+final class EdgeGlow extends View {
     private final WindowManager windows;
     private final Paint edge = new Paint();
     private float depth;
@@ -19,7 +19,7 @@ final class TaskGlow extends View {
     private boolean visible;
     private long started;
 
-    TaskGlow(TvAccessibilityService service) {
+    EdgeGlow(TvAccessibilityService service) {
         super(service);
         windows = service.getSystemService(WindowManager.class);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -37,7 +37,7 @@ final class TaskGlow extends View {
             try {
                 windows.addView(this, params);
             } catch (RuntimeException e) {
-                Log.w(AndroidLog.TAG, "Cannot attach task glow", e);
+                Log.w(AndroidLog.TAG, "Cannot attach the edge glow", e);
                 return;
             }
             added = true;
@@ -63,7 +63,7 @@ final class TaskGlow extends View {
         try {
             windows.removeViewImmediate(this);
         } catch (IllegalArgumentException e) {
-            Log.w(AndroidLog.TAG, "Task glow already detached", e);
+            Log.w(AndroidLog.TAG, "Edge glow already detached", e);
         }
     }
 

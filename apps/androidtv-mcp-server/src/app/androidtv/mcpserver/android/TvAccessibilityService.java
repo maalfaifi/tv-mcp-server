@@ -21,12 +21,12 @@ import app.androidtv.mcpserver.core.UiEvents;
 public final class TvAccessibilityService extends AccessibilityService {
     private static volatile TvAccessibilityService instance;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static volatile boolean taskActive;
-    private TaskGlow glow;
+    private static volatile boolean glowOn;
+    private EdgeGlow glow;
 
-    /** Worker and watchdog threads publish the desired state. Only the main thread owns windows. */
-    public static void setTaskActive(boolean active) {
-        taskActive = active;
+    /** Tool and timer threads publish the desired state. Only the main thread owns windows. */
+    public static void setGlow(boolean on) {
+        glowOn = on;
         MAIN.post(() -> {
             TvAccessibilityService service = instance;
             if (service != null) service.syncGlow();
@@ -34,8 +34,8 @@ public final class TvAccessibilityService extends AccessibilityService {
     }
 
     private void syncGlow() {
-        if (taskActive) {
-            if (glow == null) glow = new TaskGlow(this);
+        if (glowOn) {
+            if (glow == null) glow = new EdgeGlow(this);
             glow.show();
         } else if (glow != null) {
             glow.hide();

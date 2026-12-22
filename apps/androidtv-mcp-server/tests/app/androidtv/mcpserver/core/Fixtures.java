@@ -19,13 +19,17 @@ public final class Fixtures {
     }
 
     static McpServer server() throws Exception {
+        return server(new ActivityGlow(new FakeTv()));
+    }
+
+    static McpServer server(ActivityGlow glow) throws Exception {
         Bundle b = bundle();
         ToolRegistry registry = new ToolRegistry(b.tools)
                 .implement("tv_echo", args -> ToolResult.ok("echo", Json.obj("args", args)))
                 .implement("tv_boom", args -> {
                     throw new IllegalStateException("secret detail that must not leak");
                 });
-        return new McpServer(b, "9.9.9", registry, Log.NONE);
+        return new McpServer(b, "9.9.9", registry, glow, Log.NONE);
     }
 
     static McpHttpHandler handler() throws Exception {
