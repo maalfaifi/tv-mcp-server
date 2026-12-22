@@ -92,7 +92,7 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tool `list_tvs`.
 Tool errors:
 - Offline TV: `tv-offline`.
-- TV contract minor differs from relay's bundle: `contract-mismatch`.
+- TV contract minor differs from relay's bundle: `contract-mismatch` (0.4 relay also serves 0.3 TVs).
 - Account over daily relay calls: `plan-limit`, not retryable, `details` = `{"limit": 100, "resets_at": "<ISO 8601>"}`;
   call never reaches TV ([plans](../docs/architecture/subscriptions-proposal.md)).
 

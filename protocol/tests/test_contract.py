@@ -21,13 +21,12 @@ TOOLS_DIR = bundle.TOOLS_DIR
 COMMON = os.path.join(bundle.SCHEMAS_DIR, "common.json")
 EXAMPLES_DIR = os.path.join(PROTOCOL, "examples")
 
-TASK_TOOLS = {"task_start", "task_end", "task_heartbeat"}
-EXPECTED_TOOLS = TASK_TOOLS | {
+EXPECTED_TOOLS = {
     "guide", "info", "snapshot", "focus", "select", "key", "type", "launch", "list_apps",
     "open_link", "media", "volume", "back", "home", "wait_for", "screenshot",
 }
 READ_ONLY_TOOLS = {"guide", "info", "snapshot", "list_apps", "screenshot", "wait_for"}
-ACTION_TOOLS = EXPECTED_TOOLS - READ_ONLY_TOOLS - TASK_TOOLS
+ACTION_TOOLS = EXPECTED_TOOLS - READ_ONLY_TOOLS
 KEYS = ("UP DOWN LEFT RIGHT CENTER BACK HOME MENU PLAY_PAUSE PLAY PAUSE STOP NEXT PREVIOUS FAST_FORWARD REWIND "
         "VOLUME_UP VOLUME_DOWN MUTE CHANNEL_UP CHANNEL_DOWN SEARCH CAPTIONS INFO GUIDE SETTINGS DEL").split()
 ERROR_CODES = ("bad-args target-stale target-not-found focus-failed action-unsupported not-actionable timeout "

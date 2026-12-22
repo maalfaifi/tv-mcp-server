@@ -74,7 +74,7 @@ Timeouts: `tv_wait_for` = its `timeout_s` + 5 s; all else 30 s. Awaiting in a Du
 
 - **Tools**: TV contract's tools unchanged (bundled from `protocol/bundle.py` at build), each with optional `tv` string property added, plus relay-only `list_tvs` (names, online/offline, contract version). `tv` is free string, not enum: clients cache `tools/list`, so a newly paired TV would not appear.
 - **Instructions**: `protocol/guide.md` + short relay paragraph (`tv` argument, `list_tvs`, `tv-offline`).
-- **Versions**: TV sends contract version in first WebSocket message. Different minor (0.x) than relay's bundle → calls to that TV fail `contract-mismatch` until one side updated.
+- **Versions**: TV sends contract version in first WebSocket message. Different minor (0.x) than relay's bundle (0.4 relay also serves 0.3 TVs) → calls to that TV fail `contract-mismatch` until one side updated.
 
 ## Safety and privacy
 

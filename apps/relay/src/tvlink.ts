@@ -41,6 +41,15 @@ export function compatLine(version: string): string {
   return major === "0" ? `0.${minor}` : major;
 }
 
+/**
+ * Whether a relay with contract `relay` can drive a TV with contract `tv`: same line, or 0.4 with a 0.3 TV, since 0.4
+ * only removed tools. Delete that exception once no 0.3 TV is left: `SELECT contract, COUNT(*) FROM tvs GROUP BY contract`.
+ */
+export function servesTv(relay: string, tv: string): boolean {
+  const [relayLine, tvLine] = [compatLine(relay), compatLine(tv)];
+  return tvLine === relayLine || (relayLine === "0.4" && tvLine === "0.3");
+}
+
 export class TvLink extends DurableObject<Env> {
   /** In memory only: lost on hibernation, but a pending call keeps the object awake. */
   private pending = new Map<string, Pending>();
@@ -160,14 +169,14 @@ export class TvLink extends DurableObject<Env> {
 
   /**
    * Sends one JSON-RPC message to the TV and waits for its answer (`rpc: null` for a notification).
-   * `contract`: the relay's bundled contract version; a TV on another compatibility line is refused.
+   * `contract`: the relay's bundled contract version; a TV it cannot serve (`servesTv`) is refused.
    */
   async call(rpc: unknown, timeoutMs: number, contract: string): Promise<CallOutcome> {
     const cur = this.current();
     if (!cur) return { ok: false, code: "tv-offline", message: "The TV is off, asleep or not connected to the relay." };
     const hello = cur.att.hello;
     if (!hello) return { ok: false, code: "tv-offline", message: "The TV is still connecting to the relay. Try again in a few seconds." };
-    if (compatLine(hello.contract) !== compatLine(contract)) {
+    if (!servesTv(contract, hello.contract)) {
       return {
         ok: false,
         code: "contract-mismatch",

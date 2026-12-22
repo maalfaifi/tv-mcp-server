@@ -14,16 +14,6 @@ public final class ToolRegistry {
     private final Map<String, Tool> implemented = new HashMap<>();
     private final java.util.Set<String> listed = new java.util.HashSet<>();
 
-    private Runnable cleanup = () -> {};
-
-    void onClose(Runnable cleanup) {
-        this.cleanup = cleanup;
-    }
-
-    void close() {
-        cleanup.run();
-    }
-
     public ToolRegistry(List<Map<String, Object>> definitions) {
         this.definitions = Collections.unmodifiableList(definitions);
         for (Map<String, Object> d : definitions) listed.add((String) d.get("name"));

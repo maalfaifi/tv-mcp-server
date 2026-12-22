@@ -24,6 +24,7 @@ public final class TestMain {
             JsonTest.class,
             BearerAuthTest.class,
             McpServerTest.class,
+            ActivityGlowTest.class,
             HttpServerTest.class,
             SecretsTest.class,
             ToolsTest.class,

@@ -33,8 +33,8 @@ public final class AndroidDevice implements Device {
     }
 
     @Override
-    public void setTaskActive(boolean active) {
-        TvAccessibilityService.setTaskActive(active);
+    public void setGlow(boolean on) {
+        TvAccessibilityService.setGlow(on);
     }
 
     @Override

@@ -11,11 +11,6 @@ public final class ServerFactory {
         TvState tv = new TvState(device, platform);
         tv.log = log;
         ToolRegistry registry = new ToolRegistry(bundle.tools);
-        TaskTools tasks = new TaskTools(device);
-        registry.onClose(tasks::close);
-        registry.implement("task_start", tasks::start);
-        registry.implement("task_end", args -> tasks.update(args, true));
-        registry.implement("task_heartbeat", args -> tasks.update(args, false));
         registry.implement("guide", new GuideTool(bundle));
         registry.implement("info", new InfoTool(bundle, registry, info, tv));
         registry.implement("snapshot", new SnapshotTool(tv));
@@ -40,6 +35,7 @@ public final class ServerFactory {
 
     public static McpServer mcpServer(Bundle bundle, String serverVersion, Supplier<DeviceInfo> info, Device device,
             Platform.Factory platform, Log log) {
-        return new McpServer(bundle, serverVersion, tools(bundle, info, device, platform, log), log);
+        return new McpServer(bundle, serverVersion, tools(bundle, info, device, platform, log),
+                new ActivityGlow(device), log);
     }
 }

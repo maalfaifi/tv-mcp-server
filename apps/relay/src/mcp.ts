@@ -42,7 +42,7 @@ export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
 
 const TV_PROPERTY = {
   type: "string",
-  description: "Use the tv identifier from list_tvs for the target TV. Keep it the same throughout a task. Omit it for a single paired TV.",
+  description: "Use the tv identifier from list_tvs for the target TV. Keep it the same throughout a request. Omit it for a single paired TV.",
   maxLength: 60,
 };
 

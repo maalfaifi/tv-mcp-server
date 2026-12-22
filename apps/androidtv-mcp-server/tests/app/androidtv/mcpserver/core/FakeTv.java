@@ -52,8 +52,8 @@ public final class FakeTv implements Device {
     /** What dumpsys media_session / audio print on this TV (tests set real dumps). */
     String mediaDump = "";
     String audioDump = "";
-    boolean taskActive;
-    @Override public void setTaskActive(boolean active) { taskActive = active; }
+    boolean glow;
+    @Override public void setGlow(boolean on) { glow = on; }
 
     long now = 1_000_000;
     long lastChange = now;

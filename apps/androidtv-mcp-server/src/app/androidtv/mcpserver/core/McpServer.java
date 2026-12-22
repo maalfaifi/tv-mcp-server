@@ -34,6 +34,7 @@ public final class McpServer {
     private final Bundle bundle;
     private final String serverVersion;
     private final ToolRegistry tools;
+    private final ActivityGlow glow;
     private final Log log;
     /**
      * In-flight tools/call requests by JSON-RPC id (as JSON text, so 1 and "1" differ), for
@@ -41,15 +42,16 @@ public final class McpServer {
      */
     private final ConcurrentHashMap<String, Cancellation.Token> inFlight = new ConcurrentHashMap<>();
 
-    public McpServer(Bundle bundle, String serverVersion, ToolRegistry tools, Log log) {
+    public McpServer(Bundle bundle, String serverVersion, ToolRegistry tools, ActivityGlow glow, Log log) {
         this.bundle = bundle;
         this.serverVersion = serverVersion;
         this.tools = tools;
+        this.glow = glow;
         this.log = log;
     }
 
     public void close() {
-        tools.close();
+        glow.close();
     }
 
     /** Handles raw body bytes: parse errors and batches become HTTP 400 with a JSON-RPC error (id null). */
@@ -145,6 +147,7 @@ public final class McpServer {
             Cancellation.Token token = new Cancellation.Token();
             inFlight.put(key, token);
             Cancellation.bind(token);
+            glow.callStarted();
             try {
                 r = tools.get((String) name).call(a);
             } catch (Exception | LinkageError e) {
@@ -152,6 +155,7 @@ public final class McpServer {
                 r = ToolResult.error(ErrorCode.INTERNAL, "The server failed internally (" + e.getClass().getSimpleName()
                         + "). Call tv_snapshot or tv_info to see the current state before trying again.");
             } finally {
+                glow.callEnded();
                 Cancellation.unbind();
                 inFlight.remove(key, token);
             }
