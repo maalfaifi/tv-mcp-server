@@ -97,8 +97,9 @@ public final class ScreenStill {
     }
 
     /**
-     * At the deadline: a screen that went blank too late for {@link #BLANK_QUIET_MS} and stayed so is most likely an app
-     * captures cannot show (a secure window is black in them). Not after a watch too short to tell it from a slow start.
+     * At the deadline: a screen that went blank too late for {@link #BLANK_QUIET_MS} and stayed so is most likely an
+     * app captures cannot show (a secure window is black in them). Not after a watch too short to tell it from a slow
+     * start.
      */
     private static boolean staysBlank(int[] sig, long stillMs, long watchedMs) {
         return contentPercent(sig) == 0 && stillMs >= SPARSE_QUIET_MS && watchedMs >= BLANK_QUIET_MS;
