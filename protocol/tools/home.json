@@ -5,7 +5,7 @@
   "inputSchema": {
     "type": "object",
     "properties": {
-      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+      "screenshot": {"description": "Attach a screenshot taken after the action.", "type": "boolean", "default": false}
     },
     "additionalProperties": false
   },

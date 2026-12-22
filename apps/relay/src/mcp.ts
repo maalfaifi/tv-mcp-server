@@ -30,19 +30,17 @@ const RELAY_INSTRUCTIONS = `
 
 ## Through the relay
 
-You reach the TV through a relay, from outside the home. Every tool takes an optional \`tv\` argument: the TV's
-name from \`list_tvs\`. Omit it when the account has one TV. When a call fails with \`tv-offline\`, the TV is off,
-asleep or offline: tell the user, do not retry in a loop. \`contract-mismatch\` means the TV app and the relay
-need updating to the same version. A dropped connection or \`timeout\` leaves the outcome unknown: call
-\`snapshot\` before anything else. \`plan-limit\` means the account used up its free calls for the day: stop calling
-TV tools and pass the message on to the user.
+You reach the TV through a relay. Every tool takes an optional \`tv\`: the TV's name from \`list_tvs\`; omit it with one
+TV. \`tv-offline\`: the TV is off, asleep or offline; tell the user, do not retry in a loop. \`contract-mismatch\`: the TV
+app and the relay need the same version. A dropped connection or \`timeout\` leaves the outcome unknown: call
+\`snapshot\` first. \`plan-limit\`: the day's free calls are used up; stop calling TV tools and pass the message on.
 `;
 
 export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
 
 const TV_PROPERTY = {
   type: "string",
-  description: "Use the tv identifier from list_tvs for the target TV. Keep it the same throughout a request. Omit it for a single paired TV.",
+  description: "Target TV: its tv identifier from list_tvs. Omit it with a single paired TV.",
   maxLength: 60,
 };
 
@@ -190,7 +188,6 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
     }
     return rpcResult(id, {
       content: [{ type: "text", text: INSTRUCTIONS }],
-      structuredContent: { guide: INSTRUCTIONS, contract_version: CONTRACT_VERSION },
     });
   }
   if (IR_TOOL_NAMES.has(name) && irConfigured(env)) return rpcResult(id, await irCall(env, userId, origin, name, args));

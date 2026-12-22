@@ -16,7 +16,7 @@
       "minimum": 1
     },
     "Key": {
-      "description": "Remote-control key. POWER and SLEEP are deliberately absent (see README).",
+      "description": "Remote-control key. No POWER or SLEEP.",
       "type": "string",
       "enum": [
         "UP", "DOWN", "LEFT", "RIGHT", "CENTER", "BACK", "HOME", "MENU",

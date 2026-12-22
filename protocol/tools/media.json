@@ -1,7 +1,7 @@
 {
   "name": "media",
   "title": "Control playback",
-  "description": "Control playback without navigating the screen, even in apps like Netflix. Prefer media for playback and key for navigating player controls. Seeking requires an active media session that supports seeking. If seeking is refused, open the title again with a start time where its links support one (YouTube: &t=120s); fast_forward and rewind depend on the app, and some only open a paused scrubber. Non-seek actions can fall back to media keys. Check the returned playback state to confirm the result. The via field identifies the session or key path.",
+  "description": "Control playback without navigating the screen, even in apps like Netflix. Prefer media for playback and key for navigating player controls. Seeking requires an active media session that supports seeking. If seeking is refused, open the title again with a start time where its links support one (YouTube: &t=120s); fast_forward and rewind depend on the app, and some only open a paused scrubber. Non-seek actions can fall back to media keys. Check the returned playback state to confirm the result. It also says whether the media session or a key was used.",
   "inputSchema": {
     "type": "object",
     "properties": {

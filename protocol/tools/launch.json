@@ -6,7 +6,7 @@
     "type": "object",
     "properties": {
       "app": {"description": "Package name or exact launcher label (case-insensitive).", "type": "string", "minLength": 1, "maxLength": 200},
-      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+      "screenshot": {"description": "Attach a screenshot taken after the action.", "type": "boolean", "default": false}
     },
     "required": ["app"],
     "additionalProperties": false

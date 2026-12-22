@@ -105,10 +105,11 @@ describe("/mcp tools/call", () => {
     await pairTv(user);
     const { access_token } = await getAccessToken(user);
     const { instructions } = (await rpc(await mcp(access_token, "initialize", { protocolVersion: "2025-06-18" }))).result;
+    expect(instructions.length).toBeLessThanOrEqual(4096); // Claude Code cuts the rest
     for (const args of [{}, { tv: "living_room" }]) {
       const { result } = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: args }));
       expect(result.content).toEqual([{ type: "text", text: instructions }]);
-      expect(result.structuredContent).toEqual({ guide: instructions, contract_version: bundle.contract_version });
+      expect(result.structuredContent).toBeUndefined(); // sent once
     }
     const bad = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: { extra: true } }));
     expect(bad.result).toMatchObject({ isError: true, structuredContent: { error: { code: "bad-args" } } });

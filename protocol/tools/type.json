@@ -7,11 +7,11 @@
     "properties": {
       "text": {"description": "Text to type. Empty with mode replace clears the field.", "type": "string", "maxLength": 500},
       "ref": {"description": "Text field ref from the latest snapshot. Omit to use the focused field.", "$ref": "../schemas/common.json#/$defs/Ref"},
-      "epoch": {"description": "The snapshot epoch the ref came from. Always pass it: refs restart at 1 on every new screen, so an old ref could name a different element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
+      "epoch": {"description": "Epoch of the snapshot the ref came from. Always pass it: on a new screen the same ref names another element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
       "mode": {"description": "Replace the field contents or append text to the end of the existing value.", "type": "string", "enum": ["replace", "append"], "default": "replace"},
       "submit": {"description": "Press the keyboard's search/enter action after typing.", "type": "boolean", "default": false},
-      "confirmed": {"description": "Set to true ONLY when repeating a call that returned needs-confirmation, after the user explicitly said yes to that exact action. Never set it on your own.", "type": "boolean", "default": false},
-      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+      "confirmed": {"description": "True ONLY to repeat a call that returned needs-confirmation, after the user said yes to that exact action.", "type": "boolean", "default": false},
+      "screenshot": {"description": "Attach a screenshot taken after the action.", "type": "boolean", "default": false}
     },
     "required": ["text"],
     "additionalProperties": false
