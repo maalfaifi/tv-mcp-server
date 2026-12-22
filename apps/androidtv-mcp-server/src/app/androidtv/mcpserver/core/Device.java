@@ -81,8 +81,7 @@ public interface Device {
     boolean globalAction(String which);
 
     /**
-     * Performs an accessibility action ({@link UiNode#ACT_FOCUS}, {@link UiNode#ACT_CLICK} or
-     * {@link UiNode#ACT_SCROLL_FORWARD}, the last only for "Allow full access") on the node with this
+     * Performs an accessibility action ({@link UiNode#ACT_FOCUS} or {@link UiNode#ACT_CLICK}) on the node with this
      * source id in this window. False if the node is gone, the action is refused, or the service is off.
      */
     boolean nodeAction(int windowId, String nodeId, int action);

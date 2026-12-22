@@ -5,7 +5,7 @@ import android.os.Build;
 
 import java.io.File;
 
-import app.androidtv.mcpserver.android.legacy.FullAccess;
+import app.androidtv.mcpserver.android.legacy.UsbDebuggingSetup;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.Platform;
 import app.androidtv.mcpserver.core.StandardPlatform;
@@ -20,7 +20,9 @@ import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
  * own ADB link) around the standard one, on every Android version.
  */
 final class PlatformFactory implements Platform.Factory {
-    private static final FullAccess FULL_ACCESS = new FullAccess();
+    /** Not offered from Android 13, where the standard platform is to do without ADB; a link made earlier still works. */
+    private static final UsbDebuggingSetup SETUP =
+            new UsbDebuggingSetup(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU);
 
     private final Context context;
     /** Connects lazily; its key lives in private storage (files/adb) and is created on the first connect. */
@@ -44,17 +46,17 @@ final class PlatformFactory implements Platform.Factory {
 
     /** The server is up: the setup on its screen works on this platform. */
     void serving() {
-        FULL_ACCESS.use(link);
+        SETUP.use(link);
     }
 
     void close() {
-        FULL_ACCESS.use(null);
+        SETUP.use(null);
         link.close();
     }
 
     /** The setup offered on the server's own screen. */
     static PlatformSetup setup() {
-        return FULL_ACCESS;
+        return SETUP;
     }
 
     /** Debug only ({@link DumpReceiver}): forces a path; returns what to answer. */

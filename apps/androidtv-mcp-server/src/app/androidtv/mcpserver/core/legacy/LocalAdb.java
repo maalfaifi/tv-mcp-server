@@ -61,7 +61,7 @@ public interface LocalAdb {
 
     /**
      * Like {@link #connectInBackground} but skips a refusal or failure back-off: only for an explicit request by
-     * the user on the TV ("Allow full access"), never for a tool call.
+     * the user on the TV ({@link AdbSetup}), never for a tool call.
      */
     default void retryNow() {
         connectInBackground();

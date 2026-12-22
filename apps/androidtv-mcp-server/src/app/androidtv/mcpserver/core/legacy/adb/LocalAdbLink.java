@@ -99,15 +99,6 @@ public final class LocalAdbLink implements LocalAdb {
         connectInBackground();
     }
 
-    /** The fingerprint "Allow USB debugging?" shows for the server's key ({@link AdbKeys#fingerprint}); makes the key if none. */
-    public String fingerprint() throws IOException {
-        try {
-            return AdbKeys.fingerprint((java.security.interfaces.RSAPublicKey) keys.load().getPublic());
-        } catch (GeneralSecurityException e) {
-            throw new IOException("the server's ADB key could not be read");
-        }
-    }
-
     private void connectOnce() {
         AdbConnection c = null;
         boolean[] asked = {false};

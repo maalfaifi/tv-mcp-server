@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 /** What no compiler checks: ADB stays in the legacy packages, only the platform asks for the Android version. */
 public class ArchitectureTest {
     private static final Pattern COMMENTS = Pattern.compile("/\\*.*?\\*/|(?m)(?<![:\"])//.*?$", Pattern.DOTALL);
-    private static final Pattern ADB = Pattern.compile("adb|Adb|ADB|KeyServer|ImeSwitch|FullAccess|[Ll]egacy");
+    private static final Pattern ADB = Pattern.compile("adb|Adb|ADB|KeyServer|ImeSwitch|[Ll]egacy");
     private static final Pattern SDK = Pattern.compile("\\bSDK_INT\\b|\\.sdk\\(\\)");
 
     /** The capability's name in the client contract. */
