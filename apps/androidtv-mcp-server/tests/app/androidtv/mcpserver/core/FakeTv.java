@@ -149,12 +149,16 @@ public final class FakeTv implements Device {
 
     /** What nodeAction answers (the screen never changes either way). */
     boolean acceptNodeActions;
+    /** Runs after every node action (what the app does with it). */
+    java.util.function.Consumer<String> onNodeAction = action -> {};
     /** Node actions performed: "focus|click windowId nodeId". The recorded screens never change on them. */
     final java.util.List<String> nodeActions = new java.util.ArrayList<>();
 
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
-        nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + windowId + " " + nodeId);
+        String done = (action == UiNode.ACT_CLICK ? "click " : "focus ") + windowId + " " + nodeId;
+        nodeActions.add(done);
+        onNodeAction.accept(done);
         return acceptNodeActions; // false: like Google TV, which ignores ACTION_FOCUS on its cards
     }
 

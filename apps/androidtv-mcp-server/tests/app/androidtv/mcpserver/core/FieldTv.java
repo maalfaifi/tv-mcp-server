@@ -28,6 +28,9 @@ public final class FieldTv implements Device {
     String focused = "q";
     /** The search field advertises set_text but silently ignores it (as some Leanback fields do). */
     boolean ignoreSetText;
+    boolean accessibility = true;
+    /** The accessibility service goes off right after a field took text. */
+    boolean accessibilityOffAfterText;
     /** No field ever attaches to the IME. */
     boolean imeRefuses;
     String nameHint = "Your name";
@@ -108,6 +111,7 @@ public final class FieldTv implements Device {
 
     @Override
     public UiScreen capture() {
+        if (!accessibility) return null;
         UiScreen s = new UiScreen();
         s.eventPackage = PKG;
         s.eventActivity = ACTIVITY;
@@ -143,7 +147,7 @@ public final class FieldTv implements Device {
         return s;
     }
 
-    @Override public boolean accessibility() { return true; }
+    @Override public boolean accessibility() { return accessibility; }
     @Override public long uptimeMs() { return now; }
     @Override public long lastChangeMs() { return lastChange; }
     @Override public String foregroundPackage() { return PKG; }
@@ -172,6 +176,7 @@ public final class FieldTv implements Device {
         if (nodeId.equals("name")) return false; // does not advertise it either
         typedLog.add(text);
         if (!(ignoreSetText && nodeId.equals("q"))) values.put(nodeId, text);
+        if (accessibilityOffAfterText) accessibility = false;
         lastChange = now;
         return true;
     }
@@ -211,6 +216,7 @@ public final class FieldTv implements Device {
         typedLog.add(text);
         String f = imeField();
         values.put(f, append ? values.get(f) + text : text);
+        if (accessibilityOffAfterText) accessibility = false;
         lastChange = now;
         return true;
     }

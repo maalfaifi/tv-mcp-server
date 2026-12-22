@@ -53,9 +53,13 @@ public class ToolBehaviorTest {
         return first;
     }
 
-    /** The structured result without its bookkeeping: time taken, and the number of snapshots read on the way. */
+    /**
+     * The structured result without its bookkeeping (time taken, the number of snapshots read on the way) and without
+     * the perception hint, which names what works on the path ({@link PlatformPathTest}).
+     */
     private static String wire(Map<String, Object> r) {
-        return Json.write(r.get("structuredContent")).replaceAll("\"(elapsed_ms|snapshot_id)\":\\d+", "\"$1\":0");
+        return Json.write(r.get("structuredContent")).replaceAll("\"(elapsed_ms|snapshot_id)\":\\d+", "\"$1\":0")
+                .replaceAll("(\"unlabeled_focusables\":\\d+),\"hint\":\"[^\"]*\"", "$1");
     }
 
     private static void succeeds(String screen, String tool, String args, int sends) throws Exception {

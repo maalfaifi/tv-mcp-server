@@ -84,6 +84,19 @@ public class TypeToolTest {
         T.eq(Arrays.asList("lofi beats"), tv.typedLog);
     }
 
+    public void testAccessibilityTurnedOffRightAfterTypingSaysTheTextWentThrough() {
+        for (String field : new String[] {"q", "name"}) { // set_text, the server keyboard
+            tv.accessibility = true;
+            tv.accessibilityOffAfterText = false;
+            int ref = ref(field);
+            tv.accessibilityOffAfterText = true;
+            Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref + "}");
+            T.eq("permission-missing", code(r));
+            T.eq(true, map(sc(r).get("error")).get("committed"));
+            T.eq("lofi", tv.values.get(field));
+        }
+    }
+
     public void testEmptyReplaceClears() {
         tv.values.put("q", "old");
         int q = ref("q");

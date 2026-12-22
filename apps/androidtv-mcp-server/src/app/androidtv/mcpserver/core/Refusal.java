@@ -15,18 +15,18 @@ public class Refusal extends IOException {
     }
 
     private final transient Wording wording;
-    /** Earlier presses of this send went through. */
-    private final boolean committed;
+    /** How many presses of this send went through before it. */
+    final int pressed;
 
-    Refusal(String message, boolean committed, Wording wording) {
+    Refusal(String message, int pressed, Wording wording) {
         super(message);
-        this.committed = committed;
+        this.pressed = pressed;
         this.wording = wording;
     }
 
     /** The tool failure for it; committedBefore: earlier sends of the call went through. */
     public final TvState.Failure failure(Platform platform, boolean committedBefore) {
-        boolean any = committed || committedBefore;
+        boolean any = pressed > 0 || committedBefore;
         return new TvState.Failure(wording.result(platform, any), any);
     }
 }

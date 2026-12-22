@@ -137,7 +137,7 @@ public final class TypeTool implements Tool {
                     if (!tv.device.setText(t.windowId, t.nodeId, want)) continue;
                     sent = true;
                     tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-                    String now = valueOf(tv.look(), t);
+                    String now = valueOf(tv.look(true), t);
                     if (now != null && (now.equals(want) || !now.equals(t.value))) {
                         method[0] = "set_text";
                         typed[0] = now;
@@ -244,7 +244,7 @@ public final class TypeTool implements Tool {
         }
         if (!await(since)) return false;
         Device.ImeEditor ed = tv.device.imeEditor();
-        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(), t)) return false;
+        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), t)) return false;
         if (!tv.device.imeSubmit(pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                     + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
@@ -258,7 +258,7 @@ public final class TypeTool implements Tool {
         try {
             keys.send(KEYCODE_ENTER, 1, false);
         } catch (Refusal e) {
-            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "no ENTER key without it; use "
+            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "there is no ENTER key; use "
                     + "the on-screen keyboard's search key, or select a suggestion", true), true);
         } catch (IOException e) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
@@ -268,10 +268,10 @@ public final class TypeTool implements Tool {
 
     /** Gives the field input focus (and checks it took) before submitting: never submit something else. */
     private void focusForSubmit(Snapshot.Item t) throws Exception {
-        if (!hasFocus(tv.look(), t)) {
+        if (!hasFocus(tv.look(true), t)) {
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
             tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
-            if (!hasFocus(tv.look(), t)) {
+            if (!hasFocus(tv.look(true), t)) {
                 // ENTER goes to whatever has focus: never press it on something else.
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
                         + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
@@ -354,7 +354,7 @@ public final class TypeTool implements Tool {
                     false, false));
         }
         tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-        String now = valueOf(tv.look(), t);
+        String now = valueOf(tv.look(true), t);
         if (submit && !tv.device.imeSubmit(pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                     + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);

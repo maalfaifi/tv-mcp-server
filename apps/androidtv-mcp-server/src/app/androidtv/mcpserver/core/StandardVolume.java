@@ -16,7 +16,7 @@ final class StandardVolume implements Volume {
     @Override
     public String apply(String cmd, int index, AudioDump.Music before, String action) throws Exception {
         if (input == null) {
-            throw new Unsupported("Changing the volume", "this server build has no AudioManager access", false);
+            throw new Unsupported("Changing the volume", "this server build has no AudioManager access");
         }
         boolean ok;
         switch (cmd) {

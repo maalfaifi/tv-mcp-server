@@ -24,8 +24,11 @@ public final class FocusTools {
     /** After the press: like tv_key CENTER, and accept another app taking over. */
     static final TvState.Settle SELECT_SETTLE = new TvState.Settle(300, 3000, null);
 
-    static final String OPAQUE = "This app exposes no usable elements, so refs here are not meaningful targets. "
-            + "Request a screenshot and use tv_key.";
+    /** The refusal of a ref on an opaque screen. */
+    private static ToolResult refuseOpaque(TvState tv) {
+        return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "This app exposes no usable elements, so refs here are "
+                + "not meaningful targets: " + Sight.of(tv.platform).advice(tv.registry.capture()) + ".");
+    }
 
     /** The navigator's view of the real TV: snapshots, ACTION_FOCUS, keys. */
     static Navigator.Tv nav(TvState tv, Keys keys) {
@@ -118,9 +121,9 @@ public final class FocusTools {
         tv.lastNavigation = r;
         if (r.ok) return r;
         if ("no-keys".equals(r.failure)) {
-            // The app ignored accessibility focus and there are no D-pad keys: the platform says what would help.
-            throw new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app ignored "
-                    + "accessibility focus, and arrow keys need it", false));
+            // Accessibility focus did not get there and no D-pad can go on: the platform says what would help.
+            throw new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
+                    + "put accessibility focus there, and there are no real arrow keys", r.committed), r.committed);
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
         ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, r.message, false, r.committed);
@@ -159,7 +162,7 @@ public final class FocusTools {
             final Snapshot.Item[] target = new Snapshot.Item[1];
             Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
-                if (opaque(run.before)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
+                if (opaque(run.before)) return refuseOpaque(tv);
                 try {
                     target[0] = resolve(tv, run.before, ref, epoch);
                 } catch (TvState.Failure f) {
@@ -210,7 +213,7 @@ public final class FocusTools {
             TvState.Check check = run -> {
                 Snapshot s = run.before;
                 if (ref != 0) {
-                    if (opaque(s)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
+                    if (opaque(s)) return refuseOpaque(tv);
                     try {
                         target[0] = resolve(tv, s, ref, epoch);
                     } catch (TvState.Failure f) {
@@ -257,7 +260,7 @@ public final class FocusTools {
                 if (click) {
                     if (t == null || !(t.clickable || t.has(UiNode.ACT_CLICK))) {
                         throw new TvState.Failure(tv.platform.unsupported("Pressing " + (t == null ? "CENTER" : "[" + t.ref
-                                + "]"), "it takes no accessibility click, and CENTER needs it", focusPart != null),
+                                + "]"), "it takes no accessibility click, and there is no real CENTER key", focusPart != null),
                                 focusPart != null);
                     }
                     via[0] = "click";

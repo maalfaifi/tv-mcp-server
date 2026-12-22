@@ -63,6 +63,20 @@ public class PlatformPathTest {
         tv.show("row");
     }
 
+    /** What the app does with ACTION_FOCUS: focus lands on these nodes, one per request (the last one repeats). */
+    private void focusLandsOn(String... ids) {
+        tv.acceptNodeActions = true;
+        int[] n = {0};
+        tv.onNodeAction = action -> {
+            String id = ids[Math.min(n[0]++, ids.length - 1)];
+            for (UiNode c : tv.cache.get("row").windows.get(0).root.children) c.focused = id.equals(c.id);
+        };
+    }
+
+    private String hint() {
+        return (String) map(map(ok(call("snapshot", "{}")).get("snapshot")).get("perception")).get("hint");
+    }
+
     private int ref(String label) {
         for (Object o : (List<?>) map(ok(call("snapshot", "{}")).get("snapshot")).get("elements")) {
             if (label.equals(map(o).get("label"))) return ((Number) map(o).get("ref")).intValue();
@@ -196,7 +210,7 @@ public class PlatformPathTest {
         adbOff();
         input.sdk = 33;
         input.refuseAfter = 1;
-        stoppedAfterEarlierKeys("Tried to press DOWN x3", call("key", "{\"key\":\"DOWN\",\"times\":3}"));
+        stoppedAfterEarlierKeys("Pressed DOWN 1 of 3 times, then stopped", call("key", "{\"key\":\"DOWN\",\"times\":3}"));
     }
 
     public void testAccessibilityTurnedOffPartwaySaysTheEarlierKeysWentThrough() {
@@ -228,6 +242,37 @@ public class PlatformPathTest {
             input.refuseAfter = 1;
             stoppedAfterEarlierKeys("Tried to move focus to [" + right + "]", call(tool, "{\"ref\":" + right + "}"));
         }
+    }
+
+    public void testFocusThatLandsElsewhereIsAskedForOnceMore() {
+        adbOff();
+        showRow();
+        int right = ref("Right");
+        focusLandsOn("left", "right"); // a container gives focus to the child that had it last
+        ok(call("focus", "{\"ref\":" + right + "}"));
+        T.eq(Arrays.asList("focus 41 right", "focus 41 right"), tv.nodeActions);
+    }
+
+    public void testFocusThatStaysElsewhereSaysItMoved() {
+        adbOff();
+        showRow();
+        int right = ref("Right");
+        focusLandsOn("left");
+        Map<String, Object> r = call("focus", "{\"ref\":" + right + "}");
+        needsUsbDebugging(error(r));
+        stoppedAfterEarlierKeys("Tried to move focus to [" + right + "]", r);
+        Map<String, Object> change = map(map(r.get("structuredContent")).get("change"));
+        T.eq("Left", map(change.get("focus_after")).get("label"));
+        T.eq(2, tv.nodeActions.size()); // never more than one more try
+    }
+
+    public void testRefusedFocusSentNothing() {
+        adbOff();
+        showRow();
+        Map<String, Object> e = error(call("focus", "{\"ref\":" + ref("Right") + "}"));
+        T.eq(false, e.get("committed"));
+        T.contains((String) e.get("message"), "Nothing was sent.");
+        T.eq(1, tv.nodeActions.size());
     }
 
     public void testSelectWhoseCenterFailsDoesNotClaimThePress() {
@@ -278,6 +323,30 @@ public class PlatformPathTest {
         } finally {
             LegacyPlatform.override(LegacyPlatform.AUTO);
         }
+    }
+
+    // ---------------------------------------------------------------------------------- advice on blind screens
+
+    public void testAdviceOnlyNamesWhatWorksNow() {
+        tv.show("youtube");
+        T.contains(hint(), "request a screenshot and navigate with tv_key");
+        adbOff();
+        String links = "use tv_open_link deep links, tv_back and tv_home";
+        T.contains(hint(), links);
+        String refused = (String) error(call("select", "{\"ref\":1}")).get("message");
+        T.contains(refused, links);
+        for (String s : new String[] {hint(), refused}) T.check(!s.contains("request a screenshot"), s);
+        input.sdk = 33; // real arrows, still no screenshots
+        T.contains(hint(), "navigate with tv_key");
+        T.check(!hint().contains("screenshot"), hint());
+    }
+
+    public void testUnlabeledElementsSuggestAScreenshotOnlyWhenThereIsOne() {
+        tv.show("movieboxpro");
+        T.contains(hint(), "check with a screenshot");
+        adbOff();
+        T.contains(hint(), "a guess at what it is");
+        T.check(!hint().contains("screenshot"), hint());
     }
 
     // ---------------------------------------------------------------------------------- media and volume

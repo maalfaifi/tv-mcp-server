@@ -142,7 +142,13 @@ public final class KeyTool implements Tool {
         TvState.Run run0 = new TvState.Run("Tried to press " + key + (times > 1 ? " x" + times : ""));
         if (OwnScreen.allows(Collections.singletonList(key))) run0.allowOnOwnScreen();
         return tv.action(run0, floor, run -> {
-            send(tv, keys, key, times, longPress, "the key", false);
+            try {
+                keys.send(KEYCODES.get(key), times, longPress);
+            } catch (IOException e) {
+                int pressed = e instanceof Refusal ? ((Refusal) e).pressed : 0;
+                if (pressed > 0) run.action = "Pressed " + key + " " + pressed + " of " + times + " times, then stopped";
+                throw tv.platform.failure(e, "the key", false);
+            }
             run.action = action;
             return true;
         }, settle(key, tv.device.launcherPackage()), screenshot, null, null);

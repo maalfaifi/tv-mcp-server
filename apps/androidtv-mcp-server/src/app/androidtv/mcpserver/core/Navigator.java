@@ -123,21 +123,10 @@ public final class Navigator {
         String skip = debugSkip;
         // Rung 1: accessibility focus.
         if ((t.has(UiNode.ACT_FOCUS) || t.focusable) && !skip.contains("accessibility")) {
-            if (tv.focusNode(t)) {
-                res.committed = true;
-                tv.settle(40, A11Y_VERIFY_MS);
-                Snapshot s = look();
-                if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
-                Snapshot.Item tt = relocate(s, target, t);
-                if (tt != null && onTarget(s, tt)) {
-                    res.accessibility = "worked";
-                    return ok("accessibility");
-                }
-                res.accessibility = "ignored";
-                if (tt != null) t = tt;
-            } else {
-                res.accessibility = "refused";
-            }
+            Result done = focusByNode(start, target, t);
+            if (done != null) return done;
+            Snapshot.Item here = relocate(res.last, target, t);
+            if (here != null) t = here;
         }
         if (!tv.keys()) return fail("accessibility", "no-keys", t);
 
@@ -201,6 +190,34 @@ public final class Navigator {
     }
 
     // ------------------------------------------------------------------------------------- keys and looks
+
+    /**
+     * ACTION_FOCUS on the target; the result when that settles it, null to go on with keys. Focus can land
+     * on a neighbor of the target instead (seen in Google TV's top bar). Keys go on from there; without them the
+     * target is asked for once more, now that focus is near it.
+     */
+    private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
+            throws InterruptedException, TvState.Failure {
+        Snapshot.Item before = start.focused();
+        for (boolean again = false; ; again = true) {
+            if (!tv.focusNode(t)) {
+                if (!again) res.accessibility = "refused";
+                return null;
+            }
+            res.committed = true;
+            tv.settle(40, A11Y_VERIFY_MS);
+            Snapshot s = look();
+            if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
+            t = relocate(s, target, t);
+            if (t != null && onTarget(s, t)) {
+                res.accessibility = "worked";
+                return ok("accessibility");
+            }
+            res.accessibility = "ignored";
+            boolean moved = res.focus != null && (before == null || res.focus.ref != before.ref);
+            if (again || t == null || !moved || tv.keys()) return null;
+        }
+    }
 
     private void send(String key) throws TvState.Failure {
         sendAll(Collections.singletonList(key));

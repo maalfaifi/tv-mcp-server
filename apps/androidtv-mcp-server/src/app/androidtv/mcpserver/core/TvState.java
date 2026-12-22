@@ -140,8 +140,7 @@ public final class TvState {
         o.region = region;
         o.maxElements = maxElements;
         o.appLabel = device::appLabel;
-        o.screenshots = platform.hasScreenshots();
-        o.keys = platform.hasKeys();
+        o.sight = Sight.of(platform);
         o.ownScreen = device.ownScreen();
         String imeId = device.imeId();
         o.ownImePackage = imeId == null ? null : imeId.substring(0, Math.max(0, imeId.indexOf('/')));
