@@ -11,6 +11,7 @@ import android.view.Display;
 import android.view.KeyEvent;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.InputBackend;
@@ -99,21 +100,24 @@ final class AccessibilityInput implements InputBackend {
             answer.completeExceptionally(new ScreenshotFailed(SCREENSHOT_NO_ACCESS));
             return answer;
         }
+        // The system keeps the callback long after its answer: it must let go of the 8 MB frame, or they pile up.
+        AtomicReference<CompletableFuture<ScreenCapture.Frame>> pending = new AtomicReference<>(answer);
         try {
             // Runnable::run: on the binder thread that brings the answer, never the main thread.
             s.takeScreenshot(Display.DEFAULT_DISPLAY, Runnable::run, new AccessibilityService.TakeScreenshotCallback() {
                 @Override
                 public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    CompletableFuture<ScreenCapture.Frame> to = pending.getAndSet(null);
                     try {
-                        answer.complete(frame(result));
+                        to.complete(frame(result));
                     } catch (RuntimeException | OutOfMemoryError e) {
-                        answer.completeExceptionally(e);
+                        to.completeExceptionally(e);
                     }
                 }
 
                 @Override
                 public void onFailure(int code) {
-                    answer.completeExceptionally(new ScreenshotFailed(code));
+                    pending.getAndSet(null).completeExceptionally(new ScreenshotFailed(code));
                 }
             });
         } catch (SecurityException e) { // the running service was bound without the capability

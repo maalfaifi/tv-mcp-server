@@ -61,7 +61,7 @@ final class StandardScreenshots implements Screenshots {
                     throw StandardKeys.accessibilityOff(0);
                 }
                 if (e.code == InputBackend.SCREENSHOT_SECURE) return null;
-                if (e.code != InputBackend.SCREENSHOT_TOO_SOON) throw e;
+                if (e.code != InputBackend.SCREENSHOT_TOO_SOON) throw failed(e);
                 pause(RETRY_MS, deadline);
             }
         }
@@ -73,7 +73,8 @@ final class StandardScreenshots implements Screenshots {
         try {
             return answer.get();
         } catch (ExecutionException e) {
-            throw e.getCause() instanceof IOException ? (IOException) e.getCause() : new IOException(e.getCause());
+            if (e.getCause() instanceof InputBackend.ScreenshotFailed) throw (InputBackend.ScreenshotFailed) e.getCause();
+            throw failed(new IOException(e.getCause()));
         } catch (InterruptedException e) {
             throw interrupted();
         }
@@ -92,6 +93,11 @@ final class StandardScreenshots implements Screenshots {
         } catch (InterruptedException e) {
             throw interrupted();
         }
+    }
+
+    private IOException failed(IOException e) {
+        tv.log.info("screenshot failed: " + e.getMessage());
+        return e;
     }
 
     private static IOException interrupted() {
