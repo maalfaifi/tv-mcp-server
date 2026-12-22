@@ -64,6 +64,11 @@ docs use plain words. Never reuse an id.
 - Without ADB the accessibility service is the only permission. So playback there is what Android tells any app: something
   plays audio, or not; no paused state, title, position or seeking. Rejected by owner: notification access, the only other
   way to media sessions, as a second permission that also exposes notifications. (A30, 2026-12-22)
+- Models read text; a success sends `structuredContent` only to a program that asks. Checked 2026-12-23: Claude Code gives
+  the model only `structuredContent` when there is one, so does Codex by default; Gemini CLI only the text. Rejected:
+  slimmer `structuredContent` (still replaces the text and its untrusted wrapper), dropping it for good (a future host and
+  the contract tests read it). Tool descriptions stay nearly whole: Glama grades them. Cost:
+  `scripts/count-tokens.py`. (A31, 2026-12-23)
 
 ## Waiting for own host
 

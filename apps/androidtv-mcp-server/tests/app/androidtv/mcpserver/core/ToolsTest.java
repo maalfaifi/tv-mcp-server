@@ -19,7 +19,7 @@ public class ToolsTest {
     }
 
     private Map<String, Object> call(String name, String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\""
                 + name + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
@@ -65,7 +65,7 @@ public class ToolsTest {
         McpServer server = RealContract.server(tv);
         tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
         Map<String, Object> r = map(server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":"
-                + "{\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
+                + "{" + T.DATA + "\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
         T.check(tv.adb.connectCalls >= 1, "info connects the link");
         T.eq(false, map(map(r.get("structuredContent")).get("capabilities")).get("local_adb"));
         T.contains(text(r), "Local ADB: waiting-for-user: the TV shows \"Allow USB debugging?\"");
@@ -75,7 +75,7 @@ public class ToolsTest {
         FakeTv tv = new FakeTv();
         tv.accessibility = false;
         McpServer.Reply reply = RealContract.server(tv).handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":"
-                + "\"tools/call\",\"params\":{\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8));
+                + "\"tools/call\",\"params\":{" + T.DATA + "\"name\":\"info\",\"arguments\":{}}}").getBytes(StandardCharsets.UTF_8));
         Map<String, Object> sc = map(map(reply.body.get("result")).get("structuredContent"));
         T.eq(false, map(sc.get("capabilities")).get("accessibility"));
         T.eq("", map(sc.get("app")).get("package"));

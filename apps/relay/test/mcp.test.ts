@@ -130,9 +130,9 @@ describe("/mcp tools/call", () => {
     expect(res).toEqual({ jsonrpc: "2.0", id: "abc-1", result: { content: [{ type: "text", text: "ok" }], structuredContent: { ok: true } } });
     expect(seen[0]).toEqual({ jsonrpc: "2.0", id: "abc-1", method: "tools/call", params: { name: "key", arguments: { key: "DOWN" } } });
     // No tv argument with one TV works too.
-    const res2 = await rpc(await mcp(access_token, "tools/call", { name: "snapshot", arguments: {} }, 42));
+    const res2 = await rpc(await mcp(access_token, "tools/call", { name: "snapshot", arguments: {}, _meta: { "tvmcp/structured": true } }, 42));
     expect(res2.id).toBe(42);
-    expect(seen[1]).toMatchObject({ id: 42, params: { name: "snapshot", arguments: {} } });
+    expect(seen[1]).toMatchObject({ id: 42, params: { name: "snapshot", arguments: {}, _meta: { "tvmcp/structured": true } } });
   });
 
   it("forwards media and volume as cmd for older TVs and rejects ambiguous arguments", async () => {

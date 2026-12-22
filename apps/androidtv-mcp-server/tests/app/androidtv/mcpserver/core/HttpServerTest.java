@@ -124,7 +124,7 @@ public class HttpServerTest {
 
     public void testUtf8BodiesRoundTrip() throws Exception {
         withServer(s -> {
-            String body = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"tv_echo\","
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\"tv_echo\","
                     + "\"arguments\":{\"text\":\"أغاني هادئة\"}}}";
             Response r = exchange(s, post("/mcp", AUTH, body));
             T.eq(200, r.status);

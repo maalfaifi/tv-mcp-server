@@ -5,8 +5,8 @@
     uv run --with tiktoken scripts/count-tokens.py [responses-dir]  # tokens; without tiktoken: characters / 4
 
 Tokenizer: o200k_base (OpenAI's). Claude and Gemini count differently, so compare before with after, not with a bill.
-Images are left out. Columns are what a client may put in front of the model for one result: its text (claude.ai,
-Gemini, Cursor), its structuredContent (Claude Code, Codex; the text when there is none), or both.
+Images are left out. "sent" is what a result carries by default: its text, plus an error's structuredContent. "data" is
+the structuredContent a program gets when it asks (protocol/README.md section 7.2).
 """
 import json
 import os
@@ -40,13 +40,10 @@ def compact(value):
 
 
 def views(result):
-    """(text, structured, both) token counts of one tools/call result."""
-    text = "\n".join(c["text"] for c in result["content"] if c["type"] == "text")
-    structured = result.get("structuredContent")
-    shown = text if structured is None else compact(structured)
-    if result.get("isError"):
-        shown = text  # Claude Code shows an error's text
-    return count(text), count(shown), count(text) + (0 if structured is None else count(compact(structured)))
+    """(sent, data) token counts of one tools/call result; the responses were asked for with their data."""
+    text = count("\n".join(c["text"] for c in result["content"] if c["type"] == "text"))
+    data = count(compact(result["structuredContent"]))
+    return (text + data if result.get("isError") else text), data
 
 
 def main():
@@ -64,12 +61,12 @@ def main():
     instructions = result("initialize")["instructions"]
     print("instructions %d (%d characters; Claude Code cuts at 4096)" % (count(instructions), len(instructions)))
 
-    print("\n%-34s %6s %10s %6s" % ("result", "text", "structured", "both"))
+    print("\n%-34s %6s %6s" % ("result", "sent", "data"))
     for name in SCREENS:
-        print("%-34s %6d %10d %6d" % ((name,) + views(result("call." + name))))
+        print("%-34s %6d %6d" % ((name,) + views(result("call." + name))))
     print("\ntask (results only)")
     for task, calls in TASKS.items():
-        print("%-34s %6d %10d %6d" % ((task,) + tuple(map(sum, zip(*(views(result("call." + c)) for c in calls))))))
+        print("%-34s %6d %6d" % ((task,) + tuple(map(sum, zip(*(views(result("call." + c)) for c in calls))))))
 
 
 if __name__ == "__main__":

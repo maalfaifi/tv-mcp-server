@@ -94,7 +94,7 @@ public class RelayLinkTest {
             T.check(store.enabled(), "enabled");
 
             c.sendText("{\"type\":\"rpc\",\"id\":\"req_1\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
-                    + "\"params\":{\"name\":\"tv_echo\",\"arguments\":{\"x\":\"مرحبا\"}}}}");
+                    + "\"params\":{" + T.DATA + "\"name\":\"tv_echo\",\"arguments\":{\"x\":\"مرحبا\"}}}}");
             Map<String, Object> r = frame(c);
             T.eq("rpc_result", r.get("type"));
             T.eq("req_1", r.get("id"));

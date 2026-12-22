@@ -26,7 +26,7 @@ public class MediaToolTest {
     }
 
     private static Map<String, Object> call(McpServer s, String tool, String args) {
-        McpServer.Reply r = s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+        McpServer.Reply r = s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\""
                 + tool + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));

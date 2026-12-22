@@ -27,7 +27,7 @@ public class StandardScreenshotsTest {
     }
 
     private static Map<String, Object> call(McpServer server, String name, String args) {
-        return map(server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+        return map(server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\""
                 + name + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
     }
 

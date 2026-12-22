@@ -34,7 +34,7 @@ public class McpServerTest {
     }
 
     private Map<String, Object> call(String name, String args) {
-        return ok("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"" + name + "\""
+        return ok("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\"" + name + "\""
                 + (args == null ? "" : ",\"arguments\":" + args) + "}}");
     }
 
@@ -83,6 +83,15 @@ public class McpServerTest {
         T.eq("{\"args\":{}}", Json.write(call("tv_echo", "null").get("structuredContent")));
     }
 
+    public void testASuccessSendsItsDataOnlyWhenAsked() {
+        String call = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{%s\"name\":\"%s\"}}";
+        T.eq("{\"content\":[{\"type\":\"text\",\"text\":\"echo\"}]}", Json.write(ok(String.format(call, "", "tv_echo"))));
+        String no = "\"_meta\":{\"tvmcp/structured\":false},";
+        T.check(!ok(String.format(call, no, "tv_echo")).containsKey("structuredContent"), "false is no");
+        T.check(ok(String.format(call, T.DATA, "tv_echo")).containsKey("structuredContent"), "asked");
+        T.check(ok(String.format(call, "", "tv_boom")).containsKey("structuredContent"), "an error always does");
+    }
+
     public void testToolsCallNotImplemented() {
         Map<String, Object> r = call("tv_later", "{}");
         T.eq(true, r.get("isError"));
@@ -110,11 +119,11 @@ public class McpServerTest {
     }
 
     public void testToolsCallUnknownOrMalformed() {
-        Map<String, Object> body = rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"tv_nope\"}}", 200, -32602);
+        Map<String, Object> body = rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\"tv_nope\"}}", 200, -32602);
         T.eq(9L, body.get("id"));
         T.contains(Json.write(body), "Unknown tool: tv_nope");
         rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{}}", 200, -32602);
-        rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":5}}", 200, -32602);
+        rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":5}}", 200, -32602);
         rpcError("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":[]}", 200, -32602);
     }
 
