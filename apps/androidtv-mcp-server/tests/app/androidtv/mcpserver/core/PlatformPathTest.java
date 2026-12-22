@@ -63,6 +63,13 @@ public class PlatformPathTest {
         tv.show("row");
     }
 
+    private int ref(String label) {
+        for (Object o : (List<?>) map(ok(call("snapshot", "{}")).get("snapshot")).get("elements")) {
+            if (label.equals(map(o).get("label"))) return ((Number) map(o).get("ref")).intValue();
+        }
+        throw new AssertionError("no element " + label);
+    }
+
     private void showRent() {
         UiNode rent = SnapshotTest.button("rent", "Rent HD $3.99", 100, 100, 600, 160);
         rent.focused = true;
@@ -215,15 +222,27 @@ public class PlatformPathTest {
         adbOff();
         input.sdk = 33;
         showRow(); // the fake never moves focus: the navigator presses more than once
-        int right = 0;
-        Map<String, Object> elements = map(ok(call("snapshot", "{}")).get("snapshot"));
-        for (Object o : (List<?>) elements.get("elements")) {
-            if ("Right".equals(map(o).get("label"))) right = ((Number) map(o).get("ref")).intValue();
+        int right = ref("Right");
+        for (String tool : new String[] {"focus", "select"}) {
+            input.calls.clear();
+            input.refuseAfter = 1;
+            stoppedAfterEarlierKeys("Tried to move focus to [" + right + "]", call(tool, "{\"ref\":" + right + "}"));
         }
+    }
+
+    public void testSelectWhoseCenterFailsDoesNotClaimThePress() {
+        adbOff();
+        input.sdk = 33;
+        showRow();
+        // The first arrow lands on the target; CENTER is refused.
+        input.onAction = () -> {
+            for (UiNode n : tv.cache.get("row").windows.get(0).root.children) n.focused = "right".equals(n.id);
+        };
         input.refuseAfter = 1;
-        Map<String, Object> e = error(call("focus", "{\"ref\":" + right + "}"));
-        T.eq(true, e.get("committed"));
-        T.contains((String) e.get("message"), "Earlier presses went through");
+        int right = ref("Right");
+        Map<String, Object> r = call("select", "{\"ref\":" + right + "}");
+        stoppedAfterEarlierKeys("Focused [" + right + "] with RIGHT (predicted path), then tried to press CENTER", r);
+        T.eq(Arrays.asList("global 19", "global 20"), input.calls);
     }
 
     /** The no-ADB platform on its own, as a TV without the legacy platform runs it. */

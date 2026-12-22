@@ -113,6 +113,7 @@ public final class FocusTools {
 
     /** Runs the navigator inside an action; failures become focus-failed (observed when keys were sent). */
     static Navigator.Result navigate(TvState tv, Keys keys, TvState.Run run, Snapshot.Item target) throws Exception {
+        run.action = "Tried to move focus to [" + target.ref + "]"; // until the outcome is known
         Navigator.Result r = new Navigator(nav(tv, keys)).focus(run.before, target);
         tv.lastNavigation = r;
         if (r.ok) return r;
@@ -269,6 +270,7 @@ public final class FocusTools {
                     return true;
                 }
                 if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart, moved);
+                run.action = focusPart == null ? "Tried to press CENTER" : focusPart + ", then tried to press CENTER";
                 pressCenter(tv, keys, moved);
                 run.action = focusPart == null ? (t == null ? "Pressed CENTER" : "Pressed CENTER on [" + t.ref + "]")
                         : focusPart + ", then pressed CENTER";
