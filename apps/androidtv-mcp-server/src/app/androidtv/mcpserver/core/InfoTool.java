@@ -3,8 +3,6 @@ package app.androidtv.mcpserver.core;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import app.androidtv.mcpserver.core.legacy.LocalAdb;
-
 /**
  * tv_info: device, contract version, capabilities and limits. Capabilities report honestly what works right
  * now; without the accessibility service the epoch and app are only what events last said (or 1 and "").
@@ -36,34 +34,23 @@ public final class InfoTool implements Tool {
     public ToolResult call(Map<String, Object> arguments) {
         if (!arguments.isEmpty()) return ToolResult.error(ErrorCode.BAD_ARGS, "info takes no arguments; call it with {}.");
         DeviceInfo d = device.get();
-        d.accessibility = tv.device.accessibility();
-        // tv_info is where a session starts and where the model checks after permission-missing: connect lazily
-        // here (rate-limited by the link; never re-asks while the TV's prompt is up).
-        if (tv.adb != null) tv.adb.connectInBackground();
-        // Capabilities say what calls can use now, as the resolver picks the path: screenshots, playback state and
-        // transport controls (dumpsys / the shell helper; the owner declined the notification-listener
-        // permission) and the server IME (enabled on first use, active only while typing) come with the ADB path.
-        Backends.Path path = tv.paths.resolve();
-        LocalAdb.Status adb = tv.paths.status();
-        d.localAdb = path.adb && adb.connected();
-        d.screenshot = path.screenshots.available();
-        d.mediaSession = path.media.readable();
-        Keyboard kb = path.keyboard;
-        d.ime = kb.available();
+        boolean accessibility = tv.device.accessibility();
+        // What calls can use now; asking also starts connecting whatever would make more work.
+        Platform.Status works = tv.platform.status();
         // A crash mid-typing must not leave the user on the server keyboard; while tv_type runs it is ours on
         // purpose, so recover only when no action holds the gate.
-        if (d.ime) tv.whenIdle(kb::recover);
+        if (works.keyboard) tv.whenIdle(tv.platform.keyboard()::recover);
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
         Snapshot now = null;
-        if (d.accessibility) {
+        if (accessibility) {
             try {
                 now = tv.snapshot();
                 epoch = now.epochId;
                 app = (Map<String, Object>) now.json.get("app");
             } catch (TvState.Failure f) {
-                d.accessibility = false;
+                accessibility = false;
             }
         }
         if (now == null) {
@@ -88,11 +75,11 @@ public final class InfoTool implements Tool {
                         "server_package", clip(d.serverPackage, 200),
                         "server_version", clip(d.serverVersion, 32)),
                 "capabilities", Json.obj(
-                        "accessibility", d.accessibility,
-                        "local_adb", d.localAdb,
-                        "ime", d.ime,
-                        "media_session", d.mediaSession,
-                        "screenshot", d.screenshot,
+                        "accessibility", accessibility,
+                        "local_adb", works.localAdb,
+                        "ime", works.keyboard,
+                        "media_session", works.playbackState,
+                        "screenshot", works.screenshots,
                         "events", false),
                 "limits", Json.obj(
                         "max_elements_default", MAX_ELEMENTS_DEFAULT,
@@ -103,25 +90,24 @@ public final class InfoTool implements Tool {
                         "screenshot_max_side", SCREENSHOT_MAX_SIDE),
                 "epoch", epoch,
                 "app", app);
-        return ToolResult.ok(text(d, now, adb, path), structured);
+        return ToolResult.ok(text(d, now, accessibility, works), structured);
     }
 
     /** Server-authored only: the user-set device name (untrusted) is deliberately left out. */
     @SuppressWarnings("unchecked")
-    private String text(DeviceInfo d, Snapshot now, LocalAdb.Status adb, Backends.Path path) {
+    private String text(DeviceInfo d, Snapshot now, boolean accessibility, Platform.Status works) {
         StringBuilder sb = new StringBuilder();
         sb.append("Android TV MCP server ").append(d.serverVersion).append(", contract ").append(bundle.contractVersion)
                 .append(". ").append(d.manufacturer).append(' ').append(d.model).append(", Android ")
                 .append(d.androidRelease).append(" (SDK ").append(d.sdk).append("), ")
                 .append(d.screenWidth).append('x').append(d.screenHeight).append(".\n");
-        sb.append("Capabilities: accessibility ").append(yes(d.accessibility))
-                .append(", local_adb ").append(yes(d.localAdb))
-                .append(", ime ").append(yes(d.ime))
-                .append(", media_session ").append(yes(d.mediaSession))
-                .append(", screenshot ").append(yes(d.screenshot))
+        sb.append("Capabilities: accessibility ").append(yes(accessibility))
+                .append(", local_adb ").append(yes(works.localAdb))
+                .append(", ime ").append(yes(works.keyboard))
+                .append(", media_session ").append(yes(works.playbackState))
+                .append(", screenshot ").append(yes(works.screenshots))
                 .append(", events no.\n");
-        if (tv.adb != null) sb.append(adbLine(adb)).append('\n');
-        if (tv.keys) sb.append(tv.paths.describe(path)).append('\n');
+        for (String line : works.lines) sb.append(line).append('\n');
         sb.append("Tools that work in this server build: ")
                 .append(String.join(", ", registry.implementedNames()))
                 .append(". Every other tool returns action-unsupported until the server on the TV is updated.\n");
@@ -133,25 +119,6 @@ public final class InfoTool implements Tool {
                     + "on the TV (Settings > Device Preferences > Accessibility > AskRemote).");
         }
         return sb.toString();
-    }
-
-    /** Server-authored: the link state and what the user has to do about it. */
-    static String adbLine(LocalAdb.Status adb) {
-        String line = "Local ADB (keys, screenshots): " + adb.state;
-        switch (adb.state) {
-            case LocalAdb.CONNECTED:
-                return line + ".";
-            case LocalAdb.WAITING_FOR_USER:
-                return line + ": the TV shows \"Allow USB debugging?\" for the MCP server. Ask the user to accept "
-                        + "it with the remote, ticking \"Always allow from this computer\", then call tv_info again.";
-            case LocalAdb.CONNECTING:
-                return line + ": call tv_info again in a few seconds.";
-            case LocalAdb.UNAUTHORIZED:
-                return line + ": the TV did not allow the server's key (prompt denied or dismissed). A later tv_info "
-                        + "call shows the prompt again.";
-            default:
-                return line + " (" + clip(adb.reason, 120) + ").";
-        }
     }
 
     private static String yes(boolean b) {

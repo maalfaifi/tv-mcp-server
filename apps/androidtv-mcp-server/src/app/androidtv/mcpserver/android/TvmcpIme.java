@@ -16,7 +16,7 @@ import app.androidtv.mcpserver.core.Handoff;
 
 /**
  * The server keyboard, with no visible keys. tv_type makes it the active input method only while it commits
- * text into a field that refuses accessibility set-text (core {@code ImeSwitch} switches back afterwards).
+ * text into a field that refuses accessibility set-text (the core {@code Keyboard} switches back afterwards).
  * Committed text is never logged or kept. When a field starts input while tv_type is not typing through it
  * (unarmed), it switches itself away to the previous input method.
  */
@@ -60,7 +60,7 @@ public final class TvmcpIme extends InputMethodService {
         startedAt = attribute != null && attribute.inputType != 0 ? SystemClock.uptimeMillis() : -1;
         if (!armed && startedAt >= 0) {
             // Nobody is typing through us: the user was left on a keyboard with no keys (a crash, a failed
-            // switch back). Give the field back to another input method, without needing the ADB link.
+            // switch back). Give the field back to another input method.
             main.postDelayed(() -> {
                 if (!armed && startedAt >= 0) switchAway();
             }, SWITCH_AWAY_DELAY_MS);

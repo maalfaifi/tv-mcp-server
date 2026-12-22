@@ -20,10 +20,7 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import app.androidtv.mcpserver.android.legacy.FullAccessRunner;
 import app.androidtv.mcpserver.core.Pairing;
-import app.androidtv.mcpserver.core.legacy.LocalAdb;
-import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 import app.androidtv.mcpserver.core.Secrets;
 import app.androidtv.mcpserver.core.relay.QrCode;
 import app.androidtv.mcpserver.core.relay.RelayLink;
@@ -36,15 +33,14 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
  * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
  * open. Paired: the link's state and an example prompt. Then the buttons: "New code" (pairs, or a fresh code while
- * pairing; turns remote control on/off once paired), "Allow full access" and "More options". More options reveals the
+ * pairing; turns remote control on/off once paired), the platform's setup and "More options". More options reveals the
  * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh /
  * Start-Stop / New token, and Unpair. No relay URL: the local section starts open. "New token" replaces the pairing
  * token (protocol/README.md section 5) after a second press, then restarts a running server so the old token stops
  * working at once and every client must register again. Unpair (second press within 5 s) deletes the pairing.
  *
- * <p>"Allow full access" (shown while the local ADB link is not connected) has the screen to itself while it asks for
- * confirmation and while it runs: the server then turns on Developer options and USB debugging and accepts the prompt
- * for its own key ({@link FullAccessRunner}). Only this button starts it.
+ * <p>The platform's setup ({@link PlatformSetup}, shown while there is something to set up) has the screen to itself
+ * while it asks for confirmation and while it runs. Only its button starts it.
  *
  * <p>Agents never see or act on this screen: its window is secure (FLAG_SECURE: no screenshots), and while it is
  * resumed {@link #inFront()} makes the server refuse actions on it (core OwnScreen).
@@ -58,10 +54,6 @@ public final class MainActivity extends Activity {
     /** What the website asks for after a scan (relay pages/pair.ts). */
     private static final int CODE_TAIL = 4;
 
-    static final String FULL_ACCESS_CONFIRM = "Turns on Developer options and USB debugging so the server can use the "
-            + "TV's own ADB: all keys, screenshots, playback. Turn off any time in Settings → Device Preferences → "
-            + "Developer options.";
-
     /** True between onResume and onPause: this screen is in front (read by the server's threads). */
     private static volatile boolean resumed;
 
@@ -69,8 +61,10 @@ public final class MainActivity extends Activity {
         return resumed;
     }
 
-    /** What the screen shows: everything, or full access asking for confirmation or running. */
+    /** What the screen shows: everything, or the setup asking for confirmation or running. */
     private enum Page { HOME, CONFIRM, SETUP }
+
+    private final PlatformSetup setup = PlatformFactory.setup();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresher = new Runnable() {
@@ -90,7 +84,7 @@ public final class MainActivity extends Activity {
     private View home;
     private View buttons;
     private Button remoteButton;
-    private Button fullAccessButton;
+    private Button setupButton;
     private Button moreButton;
 
     /** The relay base URL; null hides remote control. */
@@ -132,15 +126,16 @@ public final class MainActivity extends Activity {
     private TextView setupTitleView;
     private TextView setupTextView;
     private View confirmButtons;
-    private Button fullAccessCancel;
-    private Button fullAccessStop;
+    private Button setupCancel;
+    private Button setupStop;
     private boolean confirming;
-    private boolean adbKicked;
-    /** Why full access cannot start (accessibility off, server stopped), or how its last run ended. */
-    private TextView fullAccessNoteView;
-    private String fullAccessNote;
+    /** The setup was resumed on this visit. */
+    private boolean setupResumed;
+    /** Why the setup cannot start (accessibility off, server stopped), or how its last run ended. */
+    private TextView setupNoteView;
+    private String setupNote;
     /** The note on screen, to scroll to a new one. */
-    private String shownNote = FullAccessRunner.state().text;
+    private String shownNote = setup.progress();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -165,7 +160,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         handler.post(refresher);
-        adbKicked = false;
+        setupResumed = false;
     }
 
     @Override
@@ -221,14 +216,14 @@ public final class MainActivity extends Activity {
         LinearLayout row = ui.row();
         remoteButton = ui.button("New code", TvUi.Role.MAIN, v -> remoteAction());
         remoteButton.setVisibility(View.GONE);
-        fullAccessButton = ui.button("Allow full access", TvUi.Role.PLAIN, v -> askFullAccess());
+        setupButton = ui.button(setup.action(), TvUi.Role.PLAIN, v -> askSetup());
         moreButton = ui.button("", TvUi.Role.PLAIN, v -> toggleMore());
-        for (Button b : new Button[] {remoteButton, fullAccessButton, moreButton}) row.addView(b, buttonGap());
+        for (Button b : new Button[] {remoteButton, setupButton, moreButton}) row.addView(b, buttonGap());
         buttons = row;
         col.addView(buttons, ui.below(20));
 
-        fullAccessNoteView = ui.note();
-        col.addView(fullAccessNoteView, ui.below(16));
+        setupNoteView = ui.note();
+        col.addView(setupNoteView, ui.below(16));
 
         localSection = buildLocalSection();
         col.addView(localSection, ui.below(16));
@@ -354,15 +349,15 @@ public final class MainActivity extends Activity {
         card.addView(setupTextView, ui.below(12));
 
         LinearLayout choices = ui.row();
-        choices.addView(ui.button("Continue", TvUi.Role.MAIN, v -> startFullAccess()), buttonGap());
-        fullAccessCancel = ui.button("Cancel", TvUi.Role.PLAIN, v -> closeFullAccessConfirm());
-        choices.addView(fullAccessCancel);
+        choices.addView(ui.button("Continue", TvUi.Role.MAIN, v -> startSetup()), buttonGap());
+        setupCancel = ui.button("Cancel", TvUi.Role.PLAIN, v -> closeSetupConfirm());
+        choices.addView(setupCancel);
         confirmButtons = choices;
         card.addView(confirmButtons, ui.below(28));
-        fullAccessStop = ui.button("Cancel setup", TvUi.Role.PLAIN, v -> FullAccessRunner.cancel());
+        setupStop = ui.button("Cancel setup", TvUi.Role.PLAIN, v -> setup.cancel());
         LinearLayout.LayoutParams lp = ui.after(0);
         lp.topMargin = ui.dp(28);
-        card.addView(fullAccessStop, lp);
+        card.addView(setupStop, lp);
         return card;
     }
 
@@ -380,71 +375,58 @@ public final class MainActivity extends Activity {
         moreButton.setText(show ? "Fewer options" : "More options");
     }
 
-    // Full access.
+    // The platform's setup.
 
     /** The button: explains what is missing, else asks for confirmation (Cancel focused). */
-    private void askFullAccess() {
-        fullAccessNote = null;
-        if (TvAccessibilityService.get() == null) {
-            fullAccessNote = app.androidtv.mcpserver.core.legacy.FullAccessSetup.BY_HAND_ACCESSIBILITY;
-        } else if (!McpServerService.status().running) {
-            fullAccessNote = "Start the server first.";
-        } else {
-            confirming = true;
-        }
+    private void askSetup() {
+        setupNote = setup.blocked();
+        if (setupNote == null && !McpServerService.status().running) setupNote = "Start the server first.";
+        confirming = setupNote == null;
         refresh();
     }
 
-    private void closeFullAccessConfirm() {
+    private void closeSetupConfirm() {
         confirming = false;
         refresh();
     }
 
-    private void startFullAccess() {
+    private void startSetup() {
         confirming = false;
-        fullAccessNote = null;
-        FullAccessRunner.start(this);
+        setupNote = null;
+        setup.start(this);
         refresh();
     }
 
     @Override
     public void onBackPressed() {
         if (confirming) {
-            closeFullAccessConfirm();
-        } else if (FullAccessRunner.running()) {
-            FullAccessRunner.cancel();
+            closeSetupConfirm();
+        } else if (setup.running()) {
+            setup.cancel();
         } else {
             super.onBackPressed();
         }
     }
 
-    private void refreshFullAccess(LocalAdb.Status adb) {
-        // Full access granted earlier: the link connects lazily, so connect once per visit (else "Allow" shows
-        // wrongly). Only when USB debugging is on, so this never brings up a prompt the user did not start.
-        LocalAdbLink link = McpServerService.localAdb();
-        if (!adbKicked && link != null && android.provider.Settings.Global.getInt(getContentResolver(),
-                android.provider.Settings.Global.ADB_ENABLED, 0) == 1) {
-            adbKicked = true;
-            link.connectInBackground();
-        }
-        FullAccessRunner.State st = FullAccessRunner.state();
-        boolean running = FullAccessRunner.running();
-        boolean connected = adb != null && adb.connected();
-        boolean busy = adb != null && LocalAdb.CONNECTING.equals(adb.state);
-        boolean showButton = !running && !connected && !busy;
-        if (!showButton && fullAccessButton.hasFocus()) moreButton.requestFocus();
-        fullAccessButton.setVisibility(showButton ? View.VISIBLE : View.GONE);
+    private void refreshSetup() {
+        boolean needed = setup.needed();
+        if (!setupResumed) setupResumed = setup.resume(this);
+        String progress = setup.progress();
+        boolean running = setup.running();
+        boolean showButton = !running && needed;
+        if (!showButton && setupButton.hasFocus()) moreButton.requestFocus();
+        setupButton.setVisibility(showButton ? View.VISIBLE : View.GONE);
 
-        if (running) setupTextView.setText(st.text);
+        if (running) setupTextView.setText(progress);
         Page next = confirming ? Page.CONFIRM : running ? Page.SETUP : Page.HOME;
         if (next != page) showPage(next);
 
-        String note = running ? null : fullAccessNote != null ? fullAccessNote : st.text;
-        fullAccessNoteView.setText(note);
-        fullAccessNoteView.setVisibility(note == null ? View.GONE : View.VISIBLE);
+        String note = running ? null : setupNote != null ? setupNote : progress;
+        setupNoteView.setText(note);
+        setupNoteView.setVisibility(note == null ? View.GONE : View.VISIBLE);
         if (note != null && !note.equals(shownNote)) {
-            scroll.post(() -> fullAccessNoteView.requestRectangleOnScreen(
-                    new Rect(0, 0, fullAccessNoteView.getWidth(), fullAccessNoteView.getHeight())));
+            scroll.post(() -> setupNoteView.requestRectangleOnScreen(
+                    new Rect(0, 0, setupNoteView.getWidth(), setupNoteView.getHeight())));
         }
         shownNote = note;
     }
@@ -455,25 +437,25 @@ public final class MainActivity extends Activity {
         home.setVisibility(next == Page.HOME ? View.VISIBLE : View.GONE);
         setupCard.setVisibility(next == Page.HOME ? View.GONE : View.VISIBLE);
         confirmButtons.setVisibility(next == Page.CONFIRM ? View.VISIBLE : View.GONE);
-        fullAccessStop.setVisibility(next == Page.SETUP ? View.VISIBLE : View.GONE);
+        setupStop.setVisibility(next == Page.SETUP ? View.VISIBLE : View.GONE);
         switch (next) {
             case CONFIRM:
-                setupTitleView.setText("Allow full access?");
-                setupTextView.setText(FULL_ACCESS_CONFIRM);
-                fullAccessCancel.requestFocus();
+                setupTitleView.setText(setup.question());
+                setupTextView.setText(setup.explanation());
+                setupCancel.requestFocus();
                 break;
             case SETUP:
-                setupTitleView.setText("Setting up full access");
-                fullAccessStop.requestFocus();
+                setupTitleView.setText(setup.runningTitle());
+                setupStop.requestFocus();
                 break;
             default:
                 optionalAction().requestFocus();
         }
     }
 
-    /** What is left to do once remote control works: full access, else nothing that changes anything. */
+    /** What is left to do once remote control works: the setup, else nothing that changes anything. */
     private Button optionalAction() {
-        return fullAccessButton.getVisibility() == View.VISIBLE ? fullAccessButton : moreButton;
+        return setupButton.getVisibility() == View.VISIBLE ? setupButton : moreButton;
     }
 
     // Remote control.
@@ -694,9 +676,9 @@ public final class MainActivity extends Activity {
             token = "(cannot read the token: " + e.getMessage() + ")";
         }
         String state = s.running ? "Running" : s.error != null ? "Failed: " + s.error : "Stopped";
-        LocalAdb.Status adb = McpServerService.localAdbStatus();
+        String platform = setup.status();
         statusView.setText(state + (ip == null ? " (no network)" : "")
-                + (adb == null ? "" : " · Local ADB (keys, screenshots): " + adb.state)
+                + (platform == null ? "" : " · " + platform)
                 + (tokenNote == null ? "" : "\n" + tokenNote));
         urlView.setText(Pairing.url(host, McpServerService.PORT));
         tokenView.setText(token);
@@ -705,7 +687,7 @@ public final class MainActivity extends Activity {
         boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
         tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
         ui.setRole(tokenButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
-        refreshFullAccess(adb);
+        refreshSetup();
         refreshRemote();
     }
 }

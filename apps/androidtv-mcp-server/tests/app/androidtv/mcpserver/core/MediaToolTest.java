@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
 import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
 
@@ -18,10 +19,9 @@ public class MediaToolTest {
 
     public MediaToolTest() throws Exception {
         tv.adb.pipes = s -> pipe;
-        ServerFactory.Local local = new ServerFactory.Local();
-        local.adb = tv.adb;
-        local.keyServerApk = "/data/app/x/base.apk";
-        server = ServerFactory.mcpServer(RealContract.bundle(), "0.3.0", RealContract::mitv, tv, local, Log.NONE);
+        LegacyPlatform.Parts parts = Platforms.parts(tv.adb, null);
+        parts.keyServerApk = "/data/app/x/base.apk";
+        server = RealContract.server(tv, Platforms.legacy(null, parts));
         noHelper = RealContract.server(tv);
     }
 

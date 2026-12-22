@@ -1,13 +1,12 @@
 package app.androidtv.mcpserver.core.legacy;
 
-import app.androidtv.mcpserver.core.KeyTool;
 import app.androidtv.mcpserver.core.T;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /** The long-lived key injector client: start, reuse, restart, fallback. */
 public class KeyServerClientTest {
     private final FakeLocalAdb adb = new FakeLocalAdb();
-    private final KeyTool.InputCommand input = new KeyTool.InputCommand(adb);
+    private final InputCommand input = new InputCommand(adb);
     private final KeyServerClient client = new KeyServerClient(adb, "/data/app/x/base.apk", input);
 
     public void testStartsOnceSkippingDebugLinesAndReusesTheHelper() throws Exception {

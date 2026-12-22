@@ -8,6 +8,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** tv_focus and tv_select over MCP on the fake Google TV home screen, keys through its fake local ADB link. */
 public class FocusToolsTest {
     private final GridTv tv = new GridTv();
@@ -219,7 +221,8 @@ public class FocusToolsTest {
     public void testWithoutLocalAdbSelectClicksAndFocusNeedsAccessibility() throws Exception {
         GridTv g = new GridTv();
         g.clickWorks = true;
-        McpServer s = RealContract.server(g, null);
+        g.adb.status = new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off");
+        McpServer s = RealContract.server(g, g.adb);
         T.eq("permission-missing", error(call(s, "focus", "{\"ref\":9}")).get("code"));
         Map<String, Object> r = call(s, "select", "{\"ref\":5}");
         T.check(!r.containsKey("isError"), "clicked: " + r);

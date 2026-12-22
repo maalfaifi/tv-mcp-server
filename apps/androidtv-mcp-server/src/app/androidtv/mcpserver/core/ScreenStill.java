@@ -34,7 +34,7 @@ public final class ScreenStill {
     static final int CELL_DELTA = 3;
     /**
      * Equal signatures after the first one of a still run. One is enough: a grab takes about 1 s on the MiTV
-     * (the 8 MB raw frame crosses adbd), so one match already spans the quiet window, and the sparse screens a
+     * (the 8 MB raw frame crosses a socket), so one match already spans the quiet window, and the sparse screens a
      * spinner turns on need {@link #SPARSE_QUIET_MS}.
      */
     static final int MATCHES = 1;

@@ -7,9 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.legacy.ImeSwitch;
-import app.androidtv.mcpserver.core.legacy.ImeSwitchTest;
-import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
 
 /** tv_type's ladder (set_text, then the server IME), masking, Arabic, submit and the IME switch-back. */
 public class TypeToolTest {
@@ -124,7 +122,7 @@ public class TypeToolTest {
 
     public void testTheAccessibilityPathTypesWithSetTextOnly() {
         try {
-            Backends.override(Backends.ACCESSIBILITY);
+            LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
             tv.adb.ran.clear();
             Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
             T.eq("permission-missing", code(r));
@@ -132,7 +130,7 @@ public class TypeToolTest {
             T.eq("set_text", field(type("{\"text\":\"lofi\",\"ref\":" + ref("q") + "}")).get("method"));
             T.eq(0, tv.adb.ran.size()); // the keyboard is never switched
         } finally {
-            Backends.override(Backends.AUTO);
+            LegacyPlatform.override(LegacyPlatform.AUTO);
         }
     }
 
@@ -385,25 +383,8 @@ public class TypeToolTest {
         T.eq(FieldTv.LATIN, tv.defaultIme);
     }
 
-    public void testRecoveryAtStartWaitsForTheLinkThenSwitchesBack() throws Exception {
-        java.io.File f = ImeSwitchTest.stateFile();
-        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        java.nio.file.Files.write(f.toPath(), FieldTv.LATIN.getBytes(StandardCharsets.UTF_8));
-        tv.defaultIme = FieldTv.OURS;
-        TvState state = new TvState(tv, tv.adb);
-        ImeSwitch ime = new ImeSwitch(tv.adb, FieldTv.OURS, f);
-        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
-        ServerFactory.recoverImeAtStart(state, ime, 5000); // never waits on the user
-        T.eq(FieldTv.OURS, tv.defaultIme);
-        tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "up");
-        ServerFactory.recoverImeAtStart(state, ime, 5000);
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        T.eq(false, f.exists());
-        T.check(tv.adb.connectCalls >= 2, "connected the link itself");
-    }
-
     public void testWhenIdleSkipsWhileAnActionRuns() {
-        TvState state = new TvState(tv);
+        TvState state = new TvState(tv, Platforms.standard(null));
         final int[] ran = {0};
         T.eq(true, state.whenIdle(() -> T.eq(false, state.whenIdle(() -> ran[0]++))));
         T.eq(0, ran[0]);
@@ -412,7 +393,7 @@ public class TypeToolTest {
     }
 
     public void testAnActionWaitsForHousekeepingInsteadOfDeviceBusy() throws Exception {
-        TvState state = new TvState(tv);
+        TvState state = new TvState(tv, Platforms.standard(null));
         java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         Thread house = new Thread(() -> state.whenIdle(() -> {

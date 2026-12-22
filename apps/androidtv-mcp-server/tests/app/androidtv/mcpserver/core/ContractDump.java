@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
 import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
 
@@ -181,10 +182,9 @@ public final class ContractDump {
             return "ok\n";
         };
         mt.adb.pipes = sv -> helper;
-        ServerFactory.Local ml = new ServerFactory.Local();
-        ml.adb = mt.adb;
+        LegacyPlatform.Parts ml = Platforms.parts(mt.adb, null);
         ml.keyServerApk = "/data/app/app.androidtv.mcpserver/base.apk";
-        McpHttpHandler mh = new McpHttpHandler(ServerFactory.mcpServer(bundle, "0.3.0", RealContract::mitv, mt, ml, Log.NONE),
+        McpHttpHandler mh = new McpHttpHandler(RealContract.server(mt, Platforms.legacy(null, ml)),
                 new BearerAuth(() -> Fixtures.TOKEN));
         mt.mediaDump = MediaDumpTest.dump("media_session.playing");
         String[][] media = {

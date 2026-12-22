@@ -6,11 +6,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * tv_media: playback control through {@link Media} (local ADB: the session's transport controls, else media keys;
- * accessibility: media keys only; {@link Backends}). Not a commit action (section 9.2).
+ * tv_media: playback control through {@link Media}. Not a commit action (section 9.2).
  */
 public final class MediaTool implements Tool {
-    static final Map<String, Integer> KEYS = new HashMap<>();
+    /** Commands that are also a media key. */
+    public static final Map<String, Integer> KEYS = new HashMap<>();
 
     static {
         KEYS.put("play", 126);
@@ -47,15 +47,21 @@ public final class MediaTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Media media = tv.paths.media();
+        Media media = tv.platform.media();
         String action = "Media " + cmd + (seconds != null ? " " + seconds + " s" : "");
         final Media.Sent[] sent = new Media.Sent[1];
-        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> media.check(cmd, seconds), run -> {
+        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> {
+            try {
+                return media.check(cmd, seconds);
+            } catch (IOException e) {
+                return tv.platform.failure(e, "the media command", false).result;
+            }
+        }, run -> {
             String before = run.before.playback == null ? null : (String) run.before.playback.get("state");
             try {
                 sent[0] = media.send(cmd, seconds, before);
             } catch (IOException e) {
-                throw tv.paths.failure(e, "the media command", false);
+                throw tv.platform.failure(e, "the media command", false);
             }
             run.action = action + " (" + sent[0].how + ")";
             return true;

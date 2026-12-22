@@ -39,7 +39,7 @@ public final class Navigator {
     static final long IME_QUIET_MS = 150;
     static final long IME_MAX_MS = 1000;
     /**
-     * Debug only (set over adb through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
+     * Debug only (set through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
      * to skip, e.g. "accessibility" or "accessibility,predicted", to measure the lower rungs on a real TV.
      */
     public static volatile String debugSkip = "";

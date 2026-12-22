@@ -3,7 +3,6 @@ package app.androidtv.mcpserver.core.legacy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.function.LongSupplier;
 
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.Device;
@@ -28,42 +27,27 @@ public final class PlaybackSource {
     static final String AUDIO_SERVICE = "exec:dumpsys audio";
 
     private final LocalAdb adb;
-    /** The TV's SystemClock.elapsedRealtime(): the clock of PlaybackState's update times. */
-    private final LongSupplier elapsedRealtime;
-    /** Clock for the cache's age. */
-    private final LongSupplier clock;
-    /** Foreground package and uids for the audio fallback; null: no fallback. */
-    private final Device apps;
+    /** The TV's clocks, and the foreground package and uids for the audio fallback. */
+    private final Device device;
     private final Reading sessions = new Reading(SERVICE);
     private final Reading audio = new Reading(AUDIO_SERVICE);
     /** How long the last dumpsys took (ms), for logs and the README's measurements. */
     public volatile long lastCostMs = -1;
 
-    public PlaybackSource(LocalAdb adb, LongSupplier elapsedRealtime, LongSupplier clock) {
-        this(adb, elapsedRealtime, clock, null);
-    }
-
-    public PlaybackSource(LocalAdb adb, LongSupplier elapsedRealtime, LongSupplier clock, Device apps) {
+    public PlaybackSource(LocalAdb adb, Device device) {
         this.adb = adb;
-        this.elapsedRealtime = elapsedRealtime;
-        this.clock = clock;
-        this.apps = apps;
-    }
-
-    /** True when playback can be read now (the local ADB link is up). */
-    public boolean available() {
-        return adb.status().connected();
+        this.device = device;
     }
 
     /** $defs/Playback or null, from a reading at most maxAgeMs old (0: read now). A fresh map every call. */
     public Map<String, Object> get(long maxAgeMs) {
         String d = sessions.read(maxAgeMs);
-        Map<String, Object> p = d == null ? null : MediaDump.playback(d, elapsedRealtime.getAsLong());
-        if (apps == null || d == null) return p; // no link: no fallback either
+        Map<String, Object> p = d == null ? null : MediaDump.playback(d, device.elapsedRealtimeMs());
+        if (d == null) return p; // no link: no fallback either
         if (p != null && "playing".equals(p.get("state"))) return p;
-        String fg = apps.foregroundPackage();
-        if (fg == null || fg.equals(apps.launcherPackage()) || (p != null && fg.equals(p.get("package")))) return p;
-        int uid = apps.uidOf(fg);
+        String fg = device.foregroundPackage();
+        if (fg == null || fg.equals(device.launcherPackage()) || (p != null && fg.equals(p.get("package")))) return p;
+        int uid = device.uidOf(fg);
         if (uid < 0) return p;
         String state = AudioDump.playerState(audio.read(maxAgeMs), uid);
         if (state == null) return p;
@@ -106,7 +90,7 @@ public final class PlaybackSource {
         }
 
         synchronized String read(long maxAgeMs) {
-            long now = clock.getAsLong();
+            long now = device.uptimeMs();
             if (have && maxAgeMs > 0 && now - readAt <= maxAgeMs) return dump;
             if (!adb.status().connected()) return null; // never wait for the link inside a snapshot
             long t0 = System.nanoTime();
@@ -116,7 +100,7 @@ public final class PlaybackSource {
                 dump = null;
             }
             if (service.equals(SERVICE)) lastCostMs = (System.nanoTime() - t0) / 1_000_000;
-            readAt = clock.getAsLong();
+            readAt = device.uptimeMs();
             have = true;
             return dump;
         }

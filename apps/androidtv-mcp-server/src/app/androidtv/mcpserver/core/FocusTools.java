@@ -12,7 +12,7 @@ import java.util.Set;
  * focus with the {@link Navigator}, then (select) press. Classification runs before any side effect, so a
  * flagged tv_select does not move focus before it asks (protocol/README.md section 9.2).
  *
- * <p>Keys go through {@link Keys}, resolved once per call ({@link Backends}). Pressing is CENTER by default: Leanback and Compose views often ignore
+ * <p>Keys go through {@link Keys}, resolved once per call. Pressing is CENTER by default: Leanback and Compose views often ignore
  * ACTION_CLICK (decision recorded in apps/androidtv-mcp-server/README.md). {@link #CLICK_PACKAGES} lists apps where an
  * accessibility click works better (none so far); elements that cannot take focus are clicked.
  */
@@ -114,13 +114,13 @@ public final class FocusTools {
         try {
             r = new Navigator(nav(tv, keys)).focus(run.before, target);
         } catch (IOException e) {
-            throw tv.paths.failure(e, "moving focus with arrow keys", false);
+            throw tv.platform.failure(e, "moving focus with arrow keys", false);
         }
         tv.lastNavigation = r;
         if (r.ok) return r;
         if ("no-keys".equals(r.failure)) {
-            // The app ignored accessibility focus and there are no D-pad keys: what the user can fix is local ADB.
-            throw new TvState.Failure(tv.paths.needsAdb("Moving focus to [" + target.ref + "]", "the app ignored "
+            // The app ignored accessibility focus and there are no D-pad keys: the platform says what would help.
+            throw new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app ignored "
                     + "accessibility focus, and arrow keys need it", false));
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
@@ -158,7 +158,7 @@ public final class FocusTools {
                 return f.result;
             }
             final Snapshot.Item[] target = new Snapshot.Item[1];
-            Keys keys = tv.paths.keys();
+            Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
                 if (opaque(run.before)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
                 try {
@@ -238,7 +238,7 @@ public final class FocusTools {
                 return tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", s, t, confirmed,
                         "Select [" + t.ref + "]", retry, tv.device.uptimeMs());
             };
-            Keys keys = tv.paths.keys();
+            Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run(ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER"), check, run -> {
                 Snapshot.Item t = target[0];
                 String focusPart = null;
@@ -255,7 +255,7 @@ public final class FocusTools {
                 }
                 if (click) {
                     if (t == null || !(t.clickable || t.has(UiNode.ACT_CLICK))) {
-                        throw new TvState.Failure(tv.paths.needsAdb("Pressing " + (t == null ? "CENTER" : "[" + t.ref
+                        throw new TvState.Failure(tv.platform.unsupported("Pressing " + (t == null ? "CENTER" : "[" + t.ref
                                 + "]"), "it takes no accessibility click, and CENTER needs it", focusPart != null),
                                 focusPart != null);
                     }
@@ -336,7 +336,7 @@ public final class FocusTools {
         try {
             keys.send(KeyTool.KEYCODES.get("CENTER"), 1, false);
         } catch (IOException e) {
-            throw tv.paths.failure(e, "CENTER", moved);
+            throw tv.platform.failure(e, "CENTER", moved);
         }
     }
 }

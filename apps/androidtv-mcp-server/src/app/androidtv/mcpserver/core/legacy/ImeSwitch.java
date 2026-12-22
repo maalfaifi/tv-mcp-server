@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.androidtv.mcpserver.core.Keyboard;
+
 /**
  * Makes the server IME the active input method only while tv_type types, over the local ADB link, and puts
  * the user's own keyboard back afterwards, on errors too ({@link #restore()} in a finally). The previous
@@ -17,7 +19,7 @@ import java.util.List;
  * enabled once, the first time it is needed, and stays enabled
  * (approved by the owner); it is never left as the default.
  */
-public final class ImeSwitch {
+public final class ImeSwitch implements Keyboard {
     static final String GET_DEFAULT = "exec:settings get secure default_input_method";
     static final String GET_ENABLED = "exec:settings get secure enabled_input_methods";
     static final long TIMEOUT_MS = 5000;
@@ -43,7 +45,13 @@ public final class ImeSwitch {
         this.state = state;
     }
 
+    @Override
+    public boolean available() {
+        return adb.status().connected();
+    }
+
     /** Switches to our IME. Throws if the link fails (then call {@link #restore()} anyway). */
+    @Override
     public void activate() throws IOException {
         String prev = get(GET_DEFAULT);
         if (prev == null || same(prev, ours)) prev = otherEnabled();
@@ -54,6 +62,7 @@ public final class ImeSwitch {
     }
 
     /** Puts the user's input method back and checks it took; true if the default is no longer ours. */
+    @Override
     public boolean restore() {
         return restoreTo(previous);
     }
@@ -91,6 +100,7 @@ public final class ImeSwitch {
      * After a crash mid-typing: if our IME is still the default, restore the saved one, else the best other
      * enabled one. Never touches {@link #previous} (what a running tv_type will restore); callers run it outside actions only.
      */
+    @Override
     public boolean recover() {
         try {
             String now = get(GET_DEFAULT);

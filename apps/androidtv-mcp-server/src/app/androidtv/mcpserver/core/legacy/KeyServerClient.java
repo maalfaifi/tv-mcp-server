@@ -3,7 +3,7 @@ package app.androidtv.mcpserver.core.legacy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import app.androidtv.mcpserver.core.KeyTool;
+import app.androidtv.mcpserver.core.Keys;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
@@ -12,7 +12,7 @@ import app.androidtv.mcpserver.core.legacy.adb.AdbException;
  * call when the injector cannot start. Starting costs one app_process launch (about 0.7 s on the MiTV), once;
  * after that a key takes milliseconds. Calls are serialized (tv_key runs one action at a time anyway).
  */
-public final class KeyServerClient implements KeyTool.Sender {
+public final class KeyServerClient implements Keys {
     static final long START_TIMEOUT_MS = 8000;
     static final long KEY_TIMEOUT_MS = 10_000;
     /** After a failed start, use the fallback for this long before trying again. */
@@ -20,14 +20,14 @@ public final class KeyServerClient implements KeyTool.Sender {
 
     private final LocalAdb adb;
     private final String apkPath;
-    private final KeyTool.Sender fallback;
+    private final Keys fallback;
     private LocalAdb.Pipe pipe;
     private long noServerUntilMs;
     private final StringBuilder pending = new StringBuilder();
     /** How the last key went: "server" or "input" (for tests and logs). */
     volatile String lastPath;
 
-    public KeyServerClient(LocalAdb adb, String apkPath, KeyTool.Sender fallback) {
+    public KeyServerClient(LocalAdb adb, String apkPath, Keys fallback) {
         this.adb = adb;
         this.apkPath = apkPath;
         this.fallback = fallback;
@@ -81,6 +81,11 @@ public final class KeyServerClient implements KeyTool.Sender {
             throw new AdbException("the key injector exited", true, false);
         }
         if (!"ok".equals(reply)) throw new AdbException("the key injector refused the key", true, false);
+    }
+
+    @Override
+    public boolean dpad() {
+        return true;
     }
 
     /**

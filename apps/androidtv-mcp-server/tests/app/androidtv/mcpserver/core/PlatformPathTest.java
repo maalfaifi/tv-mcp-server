@@ -3,90 +3,26 @@ package app.androidtv.mcpserver.core;
 import static app.androidtv.mcpserver.core.Fixtures.map;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
 import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
 
 /**
- * The path resolver ({@link Backends}): ADB when the link is connected, else the accessibility path (global
- * actions, focus moves, AudioManager); debug overrides; tools reach each capability only through its interface.
+ * What each tool sends on either path of the shipped platform: ADB when the link is connected, else global actions,
+ * focus moves and AudioManager. {@link ToolBehaviorTest} holds what is the same on both.
  */
-public class BackendsTest {
-    /** A fake accessibility/AudioManager backend that logs what it was asked. */
-    static final class FakeInput implements InputBackend {
-        int sdk = 29;
-        boolean accept = true;
-        final List<String> calls = new ArrayList<>();
-        int index = 5;
-        boolean muted;
-
-        @Override public int sdk() { return sdk; }
-
-        @Override
-        public boolean globalAction(int action) {
-            calls.add("global " + action);
-            return accept;
-        }
-
-        @Override
-        public boolean mediaKey(int keycode) {
-            calls.add("media " + keycode);
-            return accept;
-        }
-
-        @Override
-        public AudioDump.Music volume() {
-            AudioDump.Music m = new AudioDump.Music();
-            m.index = index;
-            m.min = 0;
-            m.max = 15;
-            m.muted = muted;
-            return m;
-        }
-
-        @Override
-        public boolean adjustVolume(int direction) {
-            calls.add("adjust " + direction);
-            if (direction == ADJUST_RAISE) index = Math.min(15, index + 1);
-            if (direction == ADJUST_LOWER) index = Math.max(0, index - 1);
-            if (direction == ADJUST_MUTE) muted = true;
-            if (direction == ADJUST_UNMUTE) muted = false;
-            return accept;
-        }
-
-        @Override
-        public boolean setVolume(int i) {
-            calls.add("set " + i);
-            index = i;
-            return accept;
-        }
-    }
-
+public class PlatformPathTest {
     private final FakeTv tv = new FakeTv();
     private final FakeInput input = new FakeInput();
     private final McpServer server;
 
-    public BackendsTest() throws Exception {
-        server = ServerFactory.mcpServer(RealContract.bundle(), "0.3.0", RealContract::mitv, tv, local(), Log.NONE);
-        Backends.override(Backends.AUTO);
-    }
-
-    private ServerFactory.Local local() {
-        ServerFactory.Local local = new ServerFactory.Local();
-        local.adb = tv.adb;
-        local.codec = tv.codec;
-        local.input = input;
-        return local;
-    }
-
-    /** The resolver over the same fakes, with a server keyboard. */
-    private Backends paths() {
-        return new TvState(tv, local(), new ImeSwitch(tv.adb, "app.androidtv.mcpserver/.android.TvmcpIme")).paths;
+    public PlatformPathTest() throws Exception {
+        server = RealContract.server(tv, Platforms.legacy(input, Platforms.parts(tv.adb, tv.codec)));
+        LegacyPlatform.override(LegacyPlatform.AUTO);
     }
 
     private Map<String, Object> call(String tool, String args) {
@@ -223,29 +159,20 @@ public class BackendsTest {
 
     public void testDebugOverrideForcesEitherPath() {
         try {
-            T.eq(true, Backends.override(Backends.ACCESSIBILITY));
+            T.eq(true, LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY));
             ok(call("key", "{\"key\":\"BACK\"}"));
             T.eq(Arrays.asList("global 1"), input.calls);
             T.eq(0, tv.adb.ran.size());
-            T.eq(true, Backends.override(Backends.ADB));
+            T.eq(true, LegacyPlatform.override(LegacyPlatform.ADB));
             tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
             Map<String, Object> e = error(call("key", "{\"key\":\"BACK\"}"));
             T.eq("permission-missing", e.get("code"));
             T.contains((String) e.get("message"), "Allow USB debugging?");
             T.eq(1, input.calls.size());
-            T.eq(false, Backends.override("both"));
-            T.eq(Backends.ADB, Backends.override());
+            T.eq(false, LegacyPlatform.override("both"));
         } finally {
-            Backends.override(Backends.AUTO);
+            LegacyPlatform.override(LegacyPlatform.AUTO);
         }
-    }
-
-    public void testDpadDecidesHowSelectPresses() {
-        T.eq(true, paths().keys().dpad());
-        adbOff();
-        T.eq(false, paths().keys().dpad()); // API 29: tv_select clicks instead of CENTER
-        input.sdk = 33;
-        T.eq(true, paths().keys().dpad());
     }
 
     // ---------------------------------------------------------------------------------- media and volume
@@ -329,82 +256,6 @@ public class BackendsTest {
         T.contains((String) map(((List<?>) r.get("content")).get(0)).get("text"), "Keys now: local ADB");
     }
 
-    // ---------------------------------------------------------------------------------- the resolver
-
-    private static void adbImpls(Backends p) {
-        T.check(p.keys() instanceof Keys.Adb, "keys");
-        T.check(p.media() instanceof Media.Adb, "media");
-        T.check(p.volume() instanceof Volume.Adb, "volume");
-        T.check(p.screenshots() instanceof Screenshots.Adb, "screenshots");
-        T.check(p.keyboard() instanceof Keyboard.Adb, "keyboard");
-    }
-
-    private static void accessibilityImpls(Backends p) {
-        T.check(p.keys() instanceof Keys.Accessibility, "keys");
-        T.check(p.media() instanceof Media.Accessibility, "media");
-        T.check(p.volume() instanceof Volume.Accessibility, "volume");
-        T.check(p.screenshots() instanceof Screenshots.Accessibility, "screenshots");
-        T.check(p.keyboard() instanceof Keyboard.Accessibility, "keyboard");
-        T.eq(false, p.screenshots().available());
-        T.eq(false, p.media().readable());
-        T.eq(false, p.keyboard().available());
-    }
-
-    public void testConnectedPicksEveryAdbImplementation() {
-        Backends p = paths();
-        T.eq(true, p.adb());
-        adbImpls(p);
-    }
-
-    public void testNotConnectedPicksAccessibilityAndKicksAReconnect() {
-        Backends p = paths();
-        for (String state : new String[] {LocalAdb.UNAVAILABLE, LocalAdb.CONNECTING, LocalAdb.WAITING_FOR_USER,
-                LocalAdb.UNAUTHORIZED}) {
-            tv.adb.status = new LocalAdb.Status(state, "x");
-            int before = tv.adb.connectCalls;
-            T.eq(false, p.adb());
-            accessibilityImpls(p);
-            T.check(tv.adb.connectCalls > before, "reconnect kicked in " + state);
-        }
-    }
-
-    public void testWithoutALinkTheAccessibilityPathIsTheDefault() {
-        ServerFactory.Local local = new ServerFactory.Local();
-        local.input = input;
-        Backends p = new TvState(tv, local, null).paths;
-        T.eq(false, p.adb());
-        accessibilityImpls(p);
-        T.eq(LocalAdb.UNAVAILABLE, p.status().state);
-    }
-
-    public void testOverridesPickThePathWhateverTheLink() {
-        Backends p = paths();
-        try {
-            Backends.override(Backends.ACCESSIBILITY);
-            accessibilityImpls(p);
-            Backends.override(Backends.ADB);
-            adbOff();
-            adbImpls(p); // calls then fail with the link's state
-            Backends.override(Backends.AUTO);
-            accessibilityImpls(p);
-        } finally {
-            Backends.override(Backends.AUTO);
-        }
-    }
-
-    public void testThePathFollowsTheLinkAtRuntime() {
-        ok(call("key", "{\"key\":\"BACK\"}"));
-        T.eq("shell:input keyevent 4", tv.adb.last());
-        adbOff();
-        ok(call("key", "{\"key\":\"BACK\"}"));
-        T.eq(Arrays.asList("global 1"), input.calls);
-        tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "up");
-        tv.adb.ran.clear();
-        ok(call("key", "{\"key\":\"BACK\"}"));
-        T.eq(Arrays.asList("shell:input keyevent 4"), tv.adb.ran);
-        T.eq(1, input.calls.size());
-    }
-
     // ---------------------------------------------------------------------------------- tools use the interfaces
 
     public void testScreenshotGoesThroughScreenshots() {
@@ -421,26 +272,26 @@ public class BackendsTest {
     public void testWaitForPlaybackGoesThroughMedia() {
         tv.mediaDump = MediaDumpTest.dump("media_session.playing");
         try {
-            Backends.override(Backends.ACCESSIBILITY);
+            LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
             Map<String, Object> e = error(call("wait_for", "{\"condition\":\"playing\"}"));
             T.eq("action-unsupported", e.get("code"));
             T.eq(null, map(ok(call("snapshot", "{}")).get("snapshot")).get("playback"));
             T.eq(0, tv.adb.reads.size()); // the link is up, but this path never reads dumpsys
         } finally {
-            Backends.override(Backends.AUTO);
+            LegacyPlatform.override(LegacyPlatform.AUTO);
         }
         T.eq(true, ok(call("wait_for", "{\"condition\":\"playing\",\"timeout_s\":2}")).get("met"));
     }
 
     public void testVolumeGoesThroughVolume() {
         try {
-            Backends.override(Backends.ACCESSIBILITY);
+            LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
             ok(call("volume", "{\"cmd\":\"down\"}"));
             T.eq(Arrays.asList("adjust -1"), input.calls);
             T.eq(0, tv.adb.ran.size());
             T.eq(0, tv.adb.reads.size());
         } finally {
-            Backends.override(Backends.AUTO);
+            LegacyPlatform.override(LegacyPlatform.AUTO);
         }
         ok(call("volume", "{\"cmd\":\"down\"}"));
         T.eq("shell:input keyevent 25", tv.adb.last());

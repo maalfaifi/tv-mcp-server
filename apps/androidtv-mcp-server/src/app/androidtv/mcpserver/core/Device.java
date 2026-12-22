@@ -33,6 +33,11 @@ public interface Device {
     /** Monotonic clock (ms) shared with {@link #lastChangeMs()}. */
     long uptimeMs();
 
+    /** The TV's SystemClock.elapsedRealtime() (ms, deep sleep included): PlaybackState's clock. */
+    default long elapsedRealtimeMs() {
+        return uptimeMs();
+    }
+
     /** When accessibility events last reported a screen change, on the {@link #uptimeMs()} clock. */
     long lastChangeMs();
 
@@ -98,7 +103,7 @@ public interface Device {
     /**
      * Tells the server IME whether tv_type is using it. Unarmed, the IME switches itself away to another input
      * method as soon as a field starts input (it has no keys: a user left on it after a crash or a failed switch
-     * back gets their keyboard back without the ADB link).
+     * back gets their keyboard back without anything else's help).
      */
     default void imeArm(boolean armed) {}
 

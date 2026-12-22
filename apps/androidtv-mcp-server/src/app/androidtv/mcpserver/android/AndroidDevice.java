@@ -54,6 +54,11 @@ public final class AndroidDevice implements Device {
     }
 
     @Override
+    public long elapsedRealtimeMs() {
+        return SystemClock.elapsedRealtime();
+    }
+
+    @Override
     public long lastChangeMs() {
         return TvAccessibilityService.EVENTS.lastChangeAtMs();
     }

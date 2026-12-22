@@ -12,13 +12,14 @@ import java.util.Map;
  * value plus the text). Kept when the field's value changed (to what was asked, or to the app's own reformatting
  * of it).</li>
  * <li>{@code ime}: the server IME commits the text into the field (replace selects everything first), for
- * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}: local ADB
- * only, {@link Backends}).</li>
+ * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}).
+ *</li>
  * </ol>
  * There is no {@code input text} rung: the contract's {@code field.method} has no value for it, and it cannot
  * type Unicode anyway. Password and PIN fields are refused before anything happens (policy-blocked). submit is
  * a commit action: the safety floor classifies the field first; then the field's editor action through the
- * server IME (after set_text too, when the local ADB link is up), else ENTER. Typed text is never logged, never put in change.action, never sent over ADB.
+ * server IME (after set_text too, when it is available), else ENTER. Typed text is never logged, never put in
+ * change.action, never part of a command.
  */
 public final class TypeTool implements Tool {
     static final long ATTACH_WAIT_MS = 2500;
@@ -26,7 +27,7 @@ public final class TypeTool implements Tool {
     static final int KEYCODE_ENTER = 66;
 
     /**
-     * Debug only (set over adb through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
+     * Debug only (set through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
      * "set_text" skips that rung, to verify the IME rung on fields that accept set_text.
      */
     public static volatile String debugSkip = "";
@@ -78,8 +79,8 @@ public final class TypeTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Keyboard kb = tv.paths.keyboard();
-        Keys keys = tv.paths.keys();
+        Keyboard kb = tv.platform.keyboard();
+        Keys keys = tv.platform.keys();
         final Snapshot.Item[] field = new Snapshot.Item[1];
         final String[] method = {null};
         final String[] typed = {""};
@@ -110,8 +111,8 @@ public final class TypeTool implements Tool {
             }
             field[0] = t;
             if (ladder(t, kb.available()).isEmpty()) {
-                return tv.paths.needsAdb("Typing into [" + t.ref + "]", "it does not accept text from accessibility, "
-                        + "and the server keyboard is switched over the local ADB link", false);
+                return tv.platform.unsupported("Typing into [" + t.ref + "]", "it does not accept text from "
+                        + "accessibility, and " + tv.platform.why(Platform.Gap.SERVER_KEYBOARD), false);
             }
             if (!submit) return null;
             String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
@@ -256,8 +257,8 @@ public final class TypeTool implements Tool {
         focusForSubmit(t);
         try {
             keys.send(KEYCODE_ENTER, 1, false);
-        } catch (Backends.Refusal e) {
-            throw new TvState.Failure(tv.paths.needsAdb("Submitting the typed text", "no ENTER key without it; use "
+        } catch (Refusal e) {
+            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "no ENTER key without it; use "
                     + "the on-screen keyboard's search key, or select a suggestion", true), true);
         } catch (IOException e) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
@@ -334,7 +335,7 @@ public final class TypeTool implements Tool {
         try {
             kb.activate();
         } catch (IOException e) {
-            throw tv.paths.failure(e, "switching to the server keyboard", false);
+            throw tv.platform.failure(e, "switching to the server keyboard", false);
         }
         if (!await(since)) {
             // A field that is focused but not yet an input target starts input when clicked.

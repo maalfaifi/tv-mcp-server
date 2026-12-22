@@ -171,7 +171,7 @@ public class ScreenStillTest {
 
     public void testLumaGridSeesAThinSpinnerArc() {
         byte[] raw = FakeCodec.raw(1920, 1080, true);
-        ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+        ScreenCapture.Frame f = FakeCodec.frame(raw);
         int[] before = ScreenCapture.lumaGrid(f, ScreenCapture.GRID_W, ScreenCapture.GRID_H, 2);
         // A 4 px wide, 24 px long white arc segment in the middle of the screen.
         for (int y = 530; y < 554; y++) {
@@ -183,19 +183,6 @@ public class ScreenStillTest {
         int[] after = ScreenCapture.lumaGrid(f, ScreenCapture.GRID_W, ScreenCapture.GRID_H, 2);
         T.check(!ScreenStill.same(before, after), "arc seen");
         T.eq(3, before[0]); // near-black frame: luma 3 everywhere
-    }
-
-    public void testSignatureOverTheLink() throws Exception {
-        ScreenCapture c = new ScreenCapture(tv.adb, tv.codec);
-        int[] s = c.signature();
-        T.eq(ScreenCapture.GRID_W * ScreenCapture.GRID_H, s.length);
-        T.check(ScreenStill.same(s, c.signature()), "a static fake screen is stable");
-        tv.show("tvplus_menu"); // live video: a black capture is still a frame (apps start on black too)
-        int[] black = c.signature();
-        T.eq(3, black[0]);
-        T.check(!ScreenStill.same(s, black), "black differs from the page");
-        tv.show("netflix"); // secure window: no data
-        T.eq(null, c.signature());
     }
 
     // ------------------------------------------------------------------- settling on the fake TV (YouTube is opaque)
@@ -219,10 +206,10 @@ public class ScreenStillTest {
             int n = shots[0]++;
             byte[] raw = FakeCodec.raw(192, 108, false);
             if (video) {
-                ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+                ScreenCapture.Frame f = FakeCodec.frame(raw);
                 for (int i = f.offset; i < raw.length; i += 4) raw[i] = (byte) (n * 40);
             } else if (n < spinnerShots) {
-                ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+                ScreenCapture.Frame f = FakeCodec.frame(raw);
                 int x0 = 90 + (n % 4) * 3;
                 for (int y = 50; y < 56; y++) {
                     for (int x = x0; x < x0 + 3; x++) {
@@ -232,7 +219,7 @@ public class ScreenStillTest {
                 }
             } else {
                 // The results page replaces the spinner page.
-                ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+                ScreenCapture.Frame f = FakeCodec.frame(raw);
                 for (int i = f.offset + 2; i < raw.length; i += 4) raw[i] = (byte) 220;
             }
             return raw;

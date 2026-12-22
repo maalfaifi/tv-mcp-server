@@ -34,9 +34,9 @@ public final class ScreenshotTool implements Tool {
         }
         ScreenCapture.Shot shot;
         try {
-            shot = tv.paths.screenshots().take(maxSide, png);
+            shot = tv.platform.screenshots().take(maxSide, png);
         } catch (IOException e) {
-            return tv.paths.readFailure(e, "the screen capture");
+            return tv.platform.readFailure(e, "the screen capture");
         }
         // Record the status for the current epoch (a snapshot finds the epoch; without the service, the last one).
         long epoch;

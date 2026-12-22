@@ -28,11 +28,7 @@ import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.McpHttpHandler;
 import app.androidtv.mcpserver.core.McpServer;
-import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.Secrets;
-import app.androidtv.mcpserver.core.legacy.adb.AdbKeyStore;
-import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
-import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 import app.androidtv.mcpserver.core.relay.RelayHttp;
 import app.androidtv.mcpserver.core.relay.RelayLink;
 import app.androidtv.mcpserver.core.relay.RelayStore;
@@ -62,14 +58,13 @@ public final class McpServerService extends Service {
     }
 
     private static volatile Status status = new Status(false, null);
-    /** The server's ADB link to this TV's adbd; created with the server, connected lazily by the tools. */
-    private static volatile LocalAdbLink localAdb;
     /** The relay link; null without a relay URL or while the server is not running. */
     private static volatile RelayLink relay;
 
     private final Log log = new AndroidLog();
     private HttpServer server;
     private McpServer mcp;
+    private PlatformFactory platform;
     private Discovery discovery;
     private boolean destroyed;
 
@@ -96,17 +91,6 @@ public final class McpServerService extends Service {
     /** The relay base URL: files/relay/url, else the build's; null hides remote control. */
     static String relayUrl(Context context) throws IOException {
         return relayStore(context).url(new String(readAsset(context, RELAY_URL_ASSET), StandardCharsets.UTF_8));
-    }
-
-    /** The local ADB link, or null when the server is not running. For "Allow full access" only. */
-    public static LocalAdbLink localAdb() {
-        return localAdb;
-    }
-
-    /** The local ADB link's state for the status screen, or null when the server is not running. */
-    static LocalAdb.Status localAdbStatus() {
-        LocalAdbLink l = localAdb;
-        return l == null ? null : l.status();
     }
 
     @Override
@@ -137,9 +121,8 @@ public final class McpServerService extends Service {
             discovery = null;
             if (server != null) server.stop();
             server = null;
-            LocalAdbLink l = localAdb;
-            localAdb = null;
-            if (l != null) l.close();
+            if (platform != null) platform.close();
+            platform = null;
             RelayLink r = relay;
             relay = null;
             if (r != null) r.stop();
@@ -161,22 +144,15 @@ public final class McpServerService extends Service {
             BearerAuth auth = new BearerAuth(() -> token);
             final String version = versionName();
             final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
-            // The key lives in private storage (files/adb) and is created on the first connect, not here.
-            LocalAdbLink adb = new LocalAdbLink(new AdbKeyStore(getFilesDir()), AdbKeys.keyName(android.os.Build.MODEL), log);
-            ServerFactory.Local local = new ServerFactory.Local();
-            local.adb = adb;
-            local.codec = new AndroidCodec();
-            local.keyServerApk = getPackageCodePath();
-            local.elapsedRealtime = android.os.SystemClock::elapsedRealtime;
-            local.imeState = new java.io.File(getFilesDir(), "ime_previous");
-            local.input = new AccessibilityInput(this);
-            mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), local, log);
+            PlatformFactory factory = new PlatformFactory(this, log);
+            mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), factory, log);
             HttpServer.Config config = new HttpServer.Config();
             config.port = PORT;
             HttpServer s = new HttpServer(config, new McpHttpHandler(mcp, auth), log);
             s.start();
             server = s;
-            localAdb = adb;
+            factory.serving();
+            platform = factory;
             app.androidtv.mcpserver.core.DeviceInfo facts = device.get();
             discovery = new Discovery(this, log);
             discovery.register(facts.name, PORT, bundle.contractVersion, facts.model, facts.id);

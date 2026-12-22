@@ -7,11 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.legacy.LocalAdb;
-import app.androidtv.mcpserver.core.legacy.adb.AdbException;
-
 /**
- * tv_key: remote keys through {@link Keys} (local ADB or accessibility, {@link Backends}). POWER and SLEEP are
+ * tv_key: remote keys through {@link Keys}. POWER and SLEEP are
  * not in the contract's Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies
  * the focused element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element). CENTER is
  * one press per call (times 1): a later press would land on a screen nobody classified.
@@ -50,38 +47,6 @@ public final class KeyTool implements Tool {
         k.put("SETTINGS", 176);
         k.put("DEL", 67);
         KEYCODES = Collections.unmodifiableMap(k);
-    }
-
-    /** Injects key presses over the local ADB link (the ADB path of {@link Keys}). */
-    public interface Sender {
-        /** Sends times presses of keycode (or one long press). Throws as {@link LocalAdb#run} does. */
-        void send(int keycode, int times, boolean longPress) throws IOException;
-    }
-
-    /** One {@code input keyevent} process per call: every press of a batch in one command. */
-    public static final class InputCommand implements Sender {
-        static final long TIMEOUT_MS = 10_000;
-        private final LocalAdb adb;
-
-        public InputCommand(LocalAdb adb) {
-            this.adb = adb;
-        }
-
-        static String command(int keycode, int times, boolean longPress) {
-            StringBuilder sb = new StringBuilder("shell:input keyevent");
-            if (longPress) sb.append(" --longpress");
-            for (int i = 0; i < times; i++) sb.append(' ').append(keycode);
-            return sb.toString();
-        }
-
-        @Override
-        public void send(int keycode, int times, boolean longPress) throws IOException {
-            byte[] out = adb.run(command(keycode, times, longPress), TIMEOUT_MS, 64 * 1024);
-            String text = new String(out, java.nio.charset.StandardCharsets.UTF_8);
-            if (text.contains("Exception") || text.contains("Error")) {
-                throw new AdbException("input keyevent failed", true, false);
-            }
-        }
     }
 
     private final TvState tv;
@@ -160,7 +125,7 @@ public final class KeyTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Keys keys = tv.paths.keys();
+        Keys keys = tv.platform.keys();
         if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
         final int code = KEYCODES.get(key);
         String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
@@ -247,7 +212,7 @@ public final class KeyTool implements Tool {
         try {
             keys.send(code, times, longPress);
         } catch (IOException e) {
-            throw tv.paths.failure(e, "the key", committedBefore);
+            throw tv.platform.failure(e, "the key", committedBefore);
         }
     }
 }

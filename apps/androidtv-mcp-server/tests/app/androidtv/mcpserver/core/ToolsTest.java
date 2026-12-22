@@ -74,25 +74,6 @@ public class ToolsTest {
         T.contains(text(r), "Local ADB (keys, screenshots): waiting-for-user: the TV shows \"Allow USB debugging?\"");
     }
 
-    public void testNeedsAdbMessages() {
-        for (String state : new String[] {LocalAdb.WAITING_FOR_USER, LocalAdb.CONNECTING, LocalAdb.UNAUTHORIZED,
-                LocalAdb.UNAVAILABLE}) {
-            ToolResult r = Backends.needsAdb("MENU", "why", false, new LocalAdb.Status(state, "nothing listens on the "
-                    + "TV's ADB port"));
-            Map<String, Object> e = map(r.structured.get("error"));
-            T.eq("permission-missing", e.get("code"));
-            T.eq(false, e.get("committed"));
-            T.eq(LocalAdb.CONNECTING.equals(state), e.get("retryable"));
-            T.eq("{\"permission\":\"local_adb\"}", Json.write(e.get("details")));
-            T.contains((String) e.get("message"), "MENU needs USB debugging on this TV (why). Nothing was sent.");
-        }
-        T.contains(Backends.needsAdb("MENU", null, false, new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "")).text,
-                "Always allow");
-        ToolResult r = Backends.needsAdb("CENTER", null, true, new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off"));
-        T.eq(true, map(r.structured.get("error")).get("committed"));
-        T.contains(r.text, "Earlier steps of this call went through");
-    }
-
     public void testInfoWithAccessibilityOff() throws Exception {
         FakeTv tv = new FakeTv();
         tv.accessibility = false;
@@ -151,7 +132,7 @@ public class ToolsTest {
 
     public void testTaskDeadlineAndShutdown() {
         FakeTv tv = new FakeTv();
-        TaskTools tasks = new TaskTools(tv, tv::uptimeMs);
+        TaskTools tasks = new TaskTools(tv);
         Map<String, Object> goal = Json.obj("goal", "Play Lo-fi");
         Map<String, Object> beat = Json.obj("task_id", tasks.start(goal).structured.get("task_id"));
         T.eq(true, tv.taskActive);

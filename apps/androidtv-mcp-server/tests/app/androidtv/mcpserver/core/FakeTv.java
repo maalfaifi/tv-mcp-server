@@ -14,7 +14,7 @@ import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
  * opening a link shows that app's recorded screen, BACK pops, HOME shows the launcher. Time is simulated, so
  * settling and waiting run instantly.
  */
-final class FakeTv implements Device {
+public final class FakeTv implements Device {
     static final String LAUNCHER = "com.google.android.tvlauncher";
     static final List<App> APPS = Arrays.asList(
             new App("com.google.android.youtube.tv", "YouTube", true),
@@ -36,8 +36,8 @@ final class FakeTv implements Device {
 
     boolean accessibility = true;
     /** The server's local ADB link on this fake TV. */
-    final FakeLocalAdb adb = new FakeLocalAdb();
-    final FakeCodec codec = new FakeCodec();
+    public final FakeLocalAdb adb = new FakeLocalAdb();
+    public final FakeCodec codec = new FakeCodec();
 
     {
         // Screen captures: Netflix is a secure window (no data), Xiaomi TV+ plays live video (black).
@@ -65,7 +65,7 @@ final class FakeTv implements Device {
         return Dumps.load(name);
     }
 
-    void show(String name) {
+    public void show(String name) {
         if (!name.equals(current)) stack.push(current);
         current = name;
         lastChange = now;
