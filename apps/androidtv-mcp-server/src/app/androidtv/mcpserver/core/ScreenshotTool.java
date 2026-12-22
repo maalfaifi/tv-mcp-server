@@ -60,7 +60,7 @@ public final class ScreenshotTool implements Tool {
             String fg = tv.device.foregroundPackage();
             pkg = fg == null ? "" : fg;
         }
-        pkg = InfoTool.clip(pkg, 200);
+        pkg = Text.clip(pkg, 200);
         String where = (pkg.isEmpty() ? "unknown app" : pkg) + " (epoch " + epoch + ")";
         if ("blocked".equals(shot.status)) {
             return ToolResult.error(ErrorCode.CAPTURE_BLOCKED, "The screen of " + where + " is a secure window and "

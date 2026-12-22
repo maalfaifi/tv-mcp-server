@@ -1,6 +1,6 @@
 package app.androidtv.mcpserver.core.legacy;
 
-import app.androidtv.mcpserver.core.InfoTool;
+import app.androidtv.mcpserver.core.Text;
 import app.androidtv.mcpserver.core.Platform;
 
 /** Server-authored text about the ADB link: its state with the setup step left to the user, and why it is needed. */
@@ -22,7 +22,7 @@ final class AdbWording {
                 return line + ": the TV did not allow the server's key (prompt denied or dismissed). A later tv_info "
                         + "call shows the prompt again.";
             default:
-                return line + " (" + InfoTool.clip(adb.reason, 120) + ").";
+                return line + " (" + Text.clip(adb.reason, 120) + ").";
         }
     }
 

@@ -37,4 +37,9 @@ public final class UiScreen {
     public String imePackage;
     /** Windows in Android's order (top-most first). The server's own windows are already removed. */
     public final List<Window> windows = new ArrayList<>();
+
+    /** In pixels, at least 1. */
+    long area() {
+        return (long) Math.max(1, width) * Math.max(1, height);
+    }
 }

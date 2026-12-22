@@ -326,8 +326,8 @@ public class SnapshotTest {
         List<Map<String, Object>> texts = list(s.json, "texts");
         int total = 0;
         for (Map<String, Object> t : texts) total += ((String) t.get("text")).length();
-        T.check(total <= SnapshotBuilder.TEXTS_TOTAL_CHARS, "total cap");
-        T.check(texts.size() <= SnapshotBuilder.TEXTS_MAX, "count cap");
+        T.check(total <= SnapshotJson.TEXTS_TOTAL_CHARS, "total cap");
+        T.check(texts.size() <= SnapshotJson.TEXTS_MAX, "count cap");
         T.eq(60 - texts.size(), map(s.json.get("truncation")).get("texts_omitted"));
     }
 

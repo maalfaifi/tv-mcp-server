@@ -19,7 +19,7 @@ All 16 contract tools. Not built: events ([protocol/README.md](../../protocol/RE
 
 | Path | What |
 |---|---|
-| `src/app/androidtv/mcpserver/core/` | Pure Java (no `android.*`), runs and tested on Mac JVM: strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry + result builders, tools, snapshot pipeline, `Navigator`, `SafetyFloor`, `Confirmations`, `Platform` (`Keys`, `Media`, `Volume`, `Screenshots`, `Keyboard`) and `StandardPlatform`, token + install-id storage (`Secrets`) |
+| `src/app/androidtv/mcpserver/core/` | Pure Java (no `android.*`), runs and tested on Mac JVM: strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry + result builders, tools, snapshot pipeline (`SnapshotBuilder` and one class per step), `Navigator`, `SafetyFloor`, `Confirmations`, `Platform` (`Keys`, `Media`, `Volume`, `Screenshots`, `Keyboard`) and `StandardPlatform`, token + install-id storage (`Secrets`) |
 | `src/app/androidtv/mcpserver/core/legacy/` | Everything ADB: `LegacyPlatform` and its capabilities, USB debugging setup (`AdbSetup`) |
 | `src/app/androidtv/mcpserver/core/legacy/adb/` | ADB client: `AdbMessage` (framing), `AdbKeys` (key format, signature), `AdbConnection` (handshake, streams), `AdbKeyStore`, `LocalAdbLink` (lazy link + states) |
 | `src/app/androidtv/mcpserver/core/relay/` | Relay client: `WebSocketClient` (RFC 6455), `RelayHttp`, `RelayPairing` (device grant), `RelayStore` (`files/relay/`), `RelaySession`/`RelayLink` (connection loop), `RelayStatus`, `QrCode` |

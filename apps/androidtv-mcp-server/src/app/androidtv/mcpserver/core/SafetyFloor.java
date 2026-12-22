@@ -245,7 +245,7 @@ public final class SafetyFloor {
     /** A price in text ("$3.99", "٣٫٩٩ ر.س", "SAR 15"), as written after normalization, or null. */
     public static String price(String text) {
         Matcher m = PRICE.matcher(normalize(text));
-        return m.find() ? InfoTool.clip(m.group().trim(), 80) : null;
+        return m.find() ? Text.clip(m.group().trim(), 80) : null;
     }
 
     /** Keywords, else a price: the purchase/subscription/... flag for one piece of context. */
@@ -309,7 +309,7 @@ public final class SafetyFloor {
         }
         if (f == null && isPicker(s.texts)) {
             f = new Flag(ACCOUNT_SWITCH, new ArrayList<>(Collections.singletonList(
-                    InfoTool.clip(target.label.isEmpty() ? "profile picker" : target.label, 80))), "picker");
+                    Text.clip(target.label.isEmpty() ? "profile picker" : target.label, 80))), "picker");
         }
         return f;
     }
@@ -348,7 +348,7 @@ public final class SafetyFloor {
                 || isConfirm(t.label)));
         if (!grant) return null;
         String what = t.label.isEmpty() ? (usb ? "Allow USB debugging" : "Allow") : t.label;
-        return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(InfoTool.clip(what, 80))), "dialog");
+        return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(Text.clip(what, 80))), "dialog");
     }
 
     /** "Allow", "Always allow", "Allow all the time", "السماح", "اسمح"...: a label that grants. */
@@ -373,7 +373,7 @@ public final class SafetyFloor {
         String[][] destructive = {concat(SETTINGS, SETTINGS_WORDS)};
         String what = t.label.isEmpty() ? t.role : t.label;
         if ("toggle".equals(t.role) || "slider".equals(t.role) || t.checkable || t.control) {
-            return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(InfoTool.clip(what, 80))), "settings");
+            return new Flag(SETTINGS, new ArrayList<>(Collections.singletonList(Text.clip(what, 80))), "settings");
         }
         for (String part : new String[] {t.label, t.detail}) {
             Flag f = part == null ? null : pick(hits(part, destructive, false), destructive, "settings");

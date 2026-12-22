@@ -40,7 +40,7 @@ public final class LinkTool implements Tool {
             }
             String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
             if (!SCHEMES.contains(scheme)) {
-                throw a.bad("the \"" + InfoTool.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
+                throw a.bad("the \"" + Text.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
                         + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
             }
         } catch (TvState.Failure f) {
@@ -76,7 +76,7 @@ public final class LinkTool implements Tool {
             tv.device.openLink(uri, handler);
             return true;
         }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),
-                screenshot, null, sc -> sc.put("handled_by", InfoTool.clip(handler, 200)));
+                screenshot, null, sc -> sc.put("handled_by", Text.clip(handler, 200)));
     }
 
     static String describe(String category) {
@@ -90,12 +90,12 @@ public final class LinkTool implements Tool {
                 + "details.confirmation.summary and ask. Only if they say yes to this exact link, call tv_open_link "
                 + "again with the same uri and package and confirmed: true (within " + SafetyFloor.EXPIRES_S + " s).");
         java.util.List<Object> matched = new ArrayList<>();
-        for (String m : flag.matched) matched.add(InfoTool.clip(m, 80));
+        for (String m : flag.matched) matched.add(Text.clip(m, 80));
         String summary = "Would open a link in " + handler + ": it " + what + " (matched: \""
                 + String.join("\", \"", flag.matched) + "\")";
         Map<String, Object> confirmation = Json.obj("category", flag.category, "action", "Open link",
-                "summary", InfoTool.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
-                "package", InfoTool.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
+                "summary", Text.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
+                "package", Text.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
         ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("confirmation", confirmation));
         return r;
     }

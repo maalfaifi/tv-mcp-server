@@ -102,8 +102,8 @@ public class ToolsTest {
     }
 
     public void testClipCountsCodePoints() {
-        T.eq("ab", InfoTool.clip("abc", 2));
-        T.eq("📺📺", InfoTool.clip("📺📺📺", 2));
-        T.eq("", InfoTool.clip(null, 3));
+        T.eq("ab", Text.clip("abc", 2));
+        T.eq("📺📺", Text.clip("📺📺📺", 2));
+        T.eq("", Text.clip(null, 3));
     }
 }
