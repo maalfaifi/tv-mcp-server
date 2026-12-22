@@ -319,6 +319,23 @@ public class SnapshotTest {
         T.eq(0, map(f.json.get("truncation")).get("elements_omitted"));
     }
 
+    /** A pressable wrapper around a list whose first item fills it: both rows start at the same corner. */
+    public void testRowsAtTheSamePositionKeepTreeOrder() {
+        for (int i = 0; i < 20; i++) { // an order that depends on object identity differs between runs
+            UiNode outer = node("outer", "android.widget.ScrollView", 0, 0, 500, 300);
+            UiNode inner = node("inner", "android.widget.ListView", 0, 0, 500, 300);
+            outer.scrollable = true;
+            inner.scrollable = true;
+            UiNode wrapper = button("wrapper", "Wrapper", 0, 0, 500, 300);
+            outer.children.add(wrapper);
+            wrapper.children.add(inner);
+            inner.children.add(button("item", "Item", 0, 0, 500, 300));
+            Snapshot s = SnapshotBuilder.build(screen("com.x", "com.x.A", outer), new RefRegistry(), options());
+            T.eq("Wrapper", s.labels.get(1));
+            T.eq("Item", s.labels.get(2));
+        }
+    }
+
     public void testTextCaps() {
         UiNode[] lines = new UiNode[60];
         for (int i = 0; i < 60; i++) lines[i] = text("x" + i, "Line " + i + " " + repeat('a', 250), 0, i * 10, 1900, i * 10 + 9);

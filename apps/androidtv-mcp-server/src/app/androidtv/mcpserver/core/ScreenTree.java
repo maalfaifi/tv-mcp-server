@@ -85,8 +85,8 @@ final class ScreenTree {
     /** In tree order, top-most window first. */
     final List<TextBlock> texts = new ArrayList<>();
     private final UiScreen screen;
-    /** By identity, so rows at the same position come in no fixed order (see {@link ScreenRows}). */
-    private final Map<UiNode, Row> containers = new IdentityHashMap<>();
+    /** In tree order, which is also the order of rows at the same position ({@link ScreenRows}). */
+    private final List<Row> containers = new ArrayList<>();
     private final Map<UiNode, Element> elementByNode = new IdentityHashMap<>();
     private final Map<UiNode, Boolean> hasCandidateBelow = new IdentityHashMap<>();
     private final Map<UiNode, UiNode> parentOf = new IdentityHashMap<>();
@@ -103,7 +103,7 @@ final class ScreenTree {
     /** The containers that hold elements. */
     List<Row> containerRows() {
         List<Row> out = new ArrayList<>();
-        for (Row r : containers.values()) if (!r.elements.isEmpty()) out.add(r);
+        for (Row r : containers) if (!r.elements.isEmpty()) out.add(r);
         return out;
     }
 
@@ -169,7 +169,7 @@ final class ScreenTree {
             // A scrolling list or collection with items inside is a row container, not an element.
             if (containerish(n) && hasCandidateBelow.get(n)) {
                 containerBelow = new Row(win.window.id + "|" + n.id, n);
-                containers.put(n, containerBelow);
+                containers.add(containerBelow);
             } else if (interactive(n)) {
                 addElement(new Element(n, win, container));
                 insideBelow = true;
