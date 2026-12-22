@@ -23,7 +23,7 @@ screen before Android 11.
    `dumpsys`, `media volume`, `screencap`, `ime set`). Picks per capability request; a tool takes a capability once per
    call, so a call never mixes. Link connected → ADB, else the standard platform. Dropped link reconnects in background,
    never waited for. Exception: screenshots use the standard way wherever it works (API 30+), link or not: faster and
-   one path to maintain ([timings](../reference/device-notes.md#measured-server-timings)).
+   one path to maintain; ADB only steps in when Android fails to take one ([timings](../reference/device-notes.md#measured-server-timings)).
 4. **One chooser**, `android/PlatformFactory`. Today: legacy around standard on **every** Android version. The Android 13+
    switch (standard alone, no ADB) is decided (A28) but **not on yet**.
 5. **Tools never know the path.** Impossible = one error from the platform: what, why, whether anything was sent, what the
