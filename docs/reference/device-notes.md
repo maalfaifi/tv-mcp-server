@@ -170,3 +170,23 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 - With ADB, results opened from a playing video used to return "settled" at 0.8-1.1 s, once still showing the page
   before: the old session still said "playing", which skipped the pixel watch. Always watched now: 3.2-3.9 s, right page
   drawn. `tv_wait_for settled` during a video 3.8 s.
+- YouTube videos sit in a hardware overlay here: their captures are black except captions and controls.
+- YouTube can stay black for 4.2 s before its "Who's watching?" picker (seen once, opening a video link). The 2.5 s
+  sparse window called that settled at 3.8 s; hence 5 s on a blank screen while nothing plays.
+- Settle times before → after that change, YouTube, few runs each, so differences are noise unless named. "Not settled":
+  still changing after the 6 s watch.
+
+| Case | USB debugging on, before | On, after | Off, after |
+|---|---|---|---|
+| Results from home | 3.2-4.2 s | 3.7 s | 5.8 s; one not settled at 7.0 s, page drawn |
+| Results from a playing video | 4.2-4.5 s | 3.5-3.9 s | 3.7 s |
+| Open a video | 5.3-6.8 s | 4.4-7.7 s | 4.0-4.2 s |
+| `tv_wait_for settled` during a video | 3.3-3.7 s | 3.4-3.6 s, also 5.9 and 6.7 s | 3.4 s; one timeout after 6.7 s |
+| Launch, already running | 2.7 s | 4.5 s, on a video | not settled at 7.6 s, on a video |
+| Launch, force-stopped | not measured | 7.0-7.6 s, page drawn | not measured |
+| Netflix launch (captures always black) | not measured | not settled at 8.3 s | not measured |
+| Settings / HOME | 1.4-1.7 / 1.2 s | 2.5 / 1.4 s | 1.7 / 1.2 s |
+
+- Speed-ups looked at and dropped: watching pixels while the tree settles gains nothing on results (drawn at 1.5-2.4 s,
+  after the tree is quiet) and 0.5-0.9 s on a warm launch, where splashes and pickers show; closer grabs ~0.1-0.2 s;
+  recognising a video by its motion cannot work on black captures.
