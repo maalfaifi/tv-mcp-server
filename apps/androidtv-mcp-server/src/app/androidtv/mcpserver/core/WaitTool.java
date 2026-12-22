@@ -62,7 +62,7 @@ public final class WaitTool implements Tool {
                         boolean still = tv.stillScreen(deadline);
                         if (Cancellation.requested()) return Cancellation.result();
                         if (still) break;
-                        return ToolResult.error(ErrorCode.TIMEOUT, "The screen was still changing after "
+                        return ToolResult.error(ErrorCode.TIMEOUT, "The screen had not settled after "
                                 + (tv.device.uptimeMs() - start) / 1000
                                 + " s (an animation, a video or a slow load). Request a screenshot to see it, then "
                                 + "decide whether to wait again.");

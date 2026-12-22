@@ -66,7 +66,7 @@ public class ScreenStillTest {
     public void testStaticScreenIsStillAfterAMatchAndTheQuietWindow() throws Exception {
         int[] grabs = {0};
         long start = tv.now;
-        String r = ScreenStill.await(script(400, Arrays.asList(sig(40)), grabs), tv, 600, start + 10_000);
+        String r = ScreenStill.await(script(400, Arrays.asList(sig(40)), grabs), tv, () -> false, 600, start + 10_000);
         T.eq(ScreenStill.STILL, r);
         T.eq(3, grabs[0]); // 400 ms apart: the second match spans the 600 ms
         T.check(tv.now - start < 1500, "fast on a still screen: " + (tv.now - start));
@@ -75,7 +75,7 @@ public class ScreenStillTest {
     public void testQuietWindowCountsEvenWithFastGrabs() throws Exception {
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.STILL, ScreenStill.await(script(10, Arrays.asList(sig(40)), grabs), tv, 600, start + 10_000));
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(10, Arrays.asList(sig(40)), grabs), tv, () -> false, 600, start + 10_000));
         T.check(tv.now - start >= 600, "waited the quiet window");
     }
 
@@ -86,14 +86,14 @@ public class ScreenStillTest {
         frames.add(page(120)); // thumbnails arriving
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 10_000));
         T.eq(9, grabs[0]); // the still run starts at grab 7 (thumbnails) and needs 600 ms
     }
 
     public void testAStillPageAfterASmallChangeIsStill() throws Exception {
         // The spinner vanishes and the page stays: still against the new frame, not the first one.
         int[] grabs = {0};
-        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig(200), sig(40)), grabs), tv, 600,
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig(200), sig(40)), grabs), tv, () -> false, 600,
                 tv.now + 10_000));
         T.eq(4, grabs[0]);
     }
@@ -104,7 +104,7 @@ public class ScreenStillTest {
         for (int i = 0; i < 40; i++) frames.add(region(8, 60 + (i % 5) * 20));
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.ANIMATED, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 10_000));
+        T.eq(ScreenStill.ANIMATED, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 10_000));
         T.check(tv.now - start >= ScreenStill.STEADY_MS && tv.now - start < ScreenStill.STEADY_MS + 1000,
                 "steady time: " + (tv.now - start));
     }
@@ -114,7 +114,7 @@ public class ScreenStillTest {
         for (int i = 0; i < 40; i++) frames.add(region(30, 60 + (i % 5) * 20)); // a video in a large window
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 8000));
         T.check(tv.now - start >= 8000 && tv.now - start < 9000, "bounded by the deadline: " + (tv.now - start));
     }
 
@@ -125,7 +125,7 @@ public class ScreenStillTest {
                 page(90));
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 8000));
         T.eq(9, grabs[0]); // the results page, plus 600 ms of it
     }
 
@@ -135,12 +135,68 @@ public class ScreenStillTest {
         T.eq(0, ScreenStill.contentPercent(blank(200))); // one spinner cell rounds to 0%
     }
 
-    public void testABlankLoadingScreenNeedsTheLongerQuiet() throws Exception {
-        int[] grabs = {0};
+    /** How long a screen that never changes takes to count as still. */
+    private long timeToStill(int[] sig, boolean playing) throws Exception {
         long start = tv.now;
-        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(blank(30)), grabs), tv, 600,
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, Arrays.asList(sig), new int[1]), tv, () -> playing, 600,
                 start + 10_000));
-        T.check(tv.now - start >= ScreenStill.SPARSE_QUIET_MS, "sparse quiet: " + (tv.now - start));
+        return tv.now - start;
+    }
+
+    public void testTheLessThereIsToSeeTheLongerTheQuiet() throws Exception {
+        int[] sparse = blank(30);
+        Arrays.fill(sparse, 0, CELLS * 5 / 100, 200); // a header on an empty page
+        long page = timeToStill(page(40), false);
+        long header = timeToStill(sparse, false);
+        long nothing = timeToStill(blank(30), false);
+        T.check(page < 1500, "page " + page);
+        T.check(header >= ScreenStill.SPARSE_QUIET_MS && header < ScreenStill.SPARSE_QUIET_MS + 1000, "sparse " + header);
+        T.check(nothing >= ScreenStill.BLANK_QUIET_MS && nothing < ScreenStill.BLANK_QUIET_MS + 1000, "blank " + nothing);
+    }
+
+    public void testAVideoCapturesCannotShowIsNoLoadingScreen() throws Exception {
+        // As on the TCL: YouTube's video sits in a hardware overlay, so its captures are black.
+        long video = timeToStill(blank(3), true);
+        T.check(video >= ScreenStill.SPARSE_QUIET_MS && video < ScreenStill.SPARSE_QUIET_MS + 1000, "video " + video);
+    }
+
+    public void testABlackStartIsNotSettledBeforeItsPageShows() throws Exception {
+        // As recorded on the TCL: 4.2 s of black, then YouTube's profile picker.
+        List<int[]> frames = new ArrayList<>(java.util.Collections.nCopies(10, blank(3)));
+        frames.add(page(90));
+        int[] grabs = {0};
+        T.eq(ScreenStill.STILL, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, tv.now + 10_000));
+        T.check(grabs[0] > 11, "settled on the page, not on black: " + grabs[0]);
+    }
+
+    /** What an action's watch says of a page that is there for pageMs and then black, or black with a spinner. */
+    private String pageThenBlack(long pageMs, boolean spinner, long watchMs) throws Exception {
+        long start = tv.now;
+        int[] n = {0};
+        return ScreenStill.await(() -> {
+            tv.now += 300;
+            if (tv.now - start <= pageMs) return page(40 + 10 * n[0]++); // a splash fading in
+            return spinner ? blank(n[0]++ % 2 == 0 ? 200 : 90) : blank(3);
+        }, tv, () -> false, TvState.STILL_QUIET_MS, start + watchMs);
+    }
+
+    public void testAnAppCapturesCannotShowSettlesByTheDeadline() throws Exception {
+        // As Netflix on Android 11+: its splash shows, then every capture is black.
+        T.eq(ScreenStill.STILL, pageThenBlack(1500, false, TvState.STILL_MAX_MS));
+        T.eq(ScreenStill.STILL, pageThenBlack(3000, false, TvState.STILL_MAX_MS));
+    }
+
+    public void testAScreenThatWentBlankJustBeforeTheDeadlineIsNotSettled() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(4000, false, TvState.STILL_MAX_MS));
+    }
+
+    public void testASpinnerOnABlankScreenIsNotBlankAtTheDeadline() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(1500, true, TvState.STILL_MAX_MS));
+        T.eq(ScreenStill.MOVING, pageThenBlack(0, true, TvState.STILL_MAX_MS));
+    }
+
+    public void testAShortWatchCannotTellABlankScreenFromASlowStart() throws Exception {
+        T.eq(ScreenStill.MOVING, pageThenBlack(0, false, 4000));
     }
 
     public void testASpinnerOnABlankScreenIsNeverASettledLoop() throws Exception {
@@ -148,7 +204,7 @@ public class ScreenStillTest {
         for (int i = 0; i < 40; i++) frames.add(blank(i % 2 == 0 ? 200 : 90));
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 8000));
     }
 
     public void testSlowDriftIsComparedAgainstTheRunsFirstFrame() throws Exception {
@@ -156,16 +212,16 @@ public class ScreenStillTest {
         for (int v = 40; v < 160; v += 4) frames.add(page(v)); // a fade over the whole screen
         int[] grabs = {0};
         long start = tv.now;
-        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, 600, start + 8000));
+        T.eq(ScreenStill.MOVING, ScreenStill.await(script(400, frames, grabs), tv, () -> false, 600, start + 8000));
     }
 
     public void testBlindScreens() throws Exception {
         int[] grabs = {0};
-        T.eq(ScreenStill.BLIND, ScreenStill.await(script(400, Arrays.asList((int[]) null), grabs), tv, 600,
+        T.eq(ScreenStill.BLIND, ScreenStill.await(script(400, Arrays.asList((int[]) null), grabs), tv, () -> false, 600,
                 tv.now + 5000));
         T.eq(1, grabs[0]);
         int[] later = {0};
-        T.eq(ScreenStill.BLIND, ScreenStill.await(script(400, Arrays.asList(sig(40), null), later), tv, 600,
+        T.eq(ScreenStill.BLIND, ScreenStill.await(script(400, Arrays.asList(sig(40), null), later), tv, () -> false, 600,
                 tv.now + 5000));
     }
 
@@ -321,8 +377,22 @@ public class ScreenStillTest {
         long start = tv.now;
         Map<String, Object> r = call(server, "wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
         T.eq("timeout", map(sc(r).get("error")).get("code"));
-        T.contains((String) map(sc(r).get("error")).get("message"), "still changing");
+        T.contains((String) map(sc(r).get("error")).get("message"), "had not settled");
         T.check(tv.now - start < 5000, "bounded by timeout_s");
+    }
+
+    public void testWaitForSettledOnABlackScreen() throws Exception {
+        McpServer server = RealContract.server(tv);
+        tv.show("youtube");
+        Function<String, byte[]> base = tv.adb.output;
+        tv.adb.output = service -> {
+            if (!service.equals("exec:screencap")) return base.apply(service);
+            tv.now += 400;
+            return FakeCodec.raw(192, 108, true);
+        };
+        Map<String, Object> r = call(server, "wait_for", "{\"condition\":\"settled\",\"timeout_s\":3}");
+        T.eq("timeout", map(sc(r).get("error")).get("code")); // too short to tell it from a slow start
+        T.eq(true, sc(call(server, "wait_for", "{\"condition\":\"settled\"}")).get("met"));
     }
 
     public void testTreeScreensSkipTheScreenWatch() throws Exception {

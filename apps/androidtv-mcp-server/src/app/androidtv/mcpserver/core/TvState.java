@@ -2,6 +2,7 @@ package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -309,7 +310,8 @@ public final class TvState {
      */
     public boolean stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
-        if (playing(platform.media().playback(PLAYBACK_TTL_MS))) deadline = Math.min(deadline, t0 + STILL_MAX_MS);
+        BooleanSupplier playing = () -> playing(platform.media().playback(PLAYBACK_TTL_MS));
+        if (playing.getAsBoolean()) deadline = Math.min(deadline, t0 + STILL_MAX_MS);
         int[] grabs = {0};
         Screenshots screen = platform.screenshots();
         String r = ScreenStill.await(() -> {
@@ -319,7 +321,7 @@ public final class TvState {
             } catch (IOException e) {
                 return null;
             }
-        }, device, STILL_QUIET_MS, deadline);
+        }, device, playing, STILL_QUIET_MS, deadline);
         log.info("still screen: " + r + " after " + (device.uptimeMs() - t0) + " ms, " + grabs[0] + " grabs");
         return !ScreenStill.MOVING.equals(r) || videoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
     }
