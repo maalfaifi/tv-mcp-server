@@ -7,12 +7,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /**
  * A fake TV backed by the real node dumps in tests/fixtures (path in -Dtvmcp.fixtures): launching an app or
  * opening a link shows that app's recorded screen, BACK pops, HOME shows the launcher. Time is simulated, so
  * settling and waiting run instantly.
  */
-final class FakeTv implements Device {
+public final class FakeTv implements Device {
     static final String LAUNCHER = "com.google.android.tvlauncher";
     static final List<App> APPS = Arrays.asList(
             new App("com.google.android.youtube.tv", "YouTube", true),
@@ -34,8 +36,8 @@ final class FakeTv implements Device {
 
     boolean accessibility = true;
     /** The server's local ADB link on this fake TV. */
-    final FakeLocalAdb adb = new FakeLocalAdb();
-    final FakeCodec codec = new FakeCodec();
+    public final FakeLocalAdb adb = new FakeLocalAdb();
+    public final FakeCodec codec = new FakeCodec();
 
     {
         // Screen captures: Netflix is a secure window (no data), Xiaomi TV+ plays live video (black).
@@ -63,7 +65,7 @@ final class FakeTv implements Device {
         return Dumps.load(name);
     }
 
-    void show(String name) {
+    public void show(String name) {
         if (!name.equals(current)) stack.push(current);
         current = name;
         lastChange = now;
@@ -147,12 +149,16 @@ final class FakeTv implements Device {
 
     /** What nodeAction answers (the screen never changes either way). */
     boolean acceptNodeActions;
+    /** Runs after every node action (what the app does with it). */
+    java.util.function.Consumer<String> onNodeAction = action -> {};
     /** Node actions performed: "focus|click windowId nodeId". The recorded screens never change on them. */
     final java.util.List<String> nodeActions = new java.util.ArrayList<>();
 
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
-        nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + windowId + " " + nodeId);
+        String done = (action == UiNode.ACT_CLICK ? "click " : "focus ") + windowId + " " + nodeId;
+        nodeActions.add(done);
+        onNodeAction.accept(done);
         return acceptNodeActions; // false: like Google TV, which ignores ACTION_FOCUS on its cards
     }
 

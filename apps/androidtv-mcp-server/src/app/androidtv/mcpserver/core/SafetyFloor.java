@@ -142,7 +142,7 @@ public final class SafetyFloor {
     }
 
     /** Normalized words: letters and digits (any script) and apostrophes; everything else separates. */
-    static List<String> words(String s) {
+    public static List<String> words(String s) {
         List<String> out = new ArrayList<>();
         String n = normalize(s);
         StringBuilder w = new StringBuilder();

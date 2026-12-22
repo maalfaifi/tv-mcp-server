@@ -15,11 +15,4 @@ public final class DeviceInfo {
     public String launcher;
     public String serverPackage = "";
     public String serverVersion = "";
-
-    /** What works right now; a false entry makes the tools needing it fail. Stage 1 implements none. */
-    public boolean accessibility;
-    public boolean localAdb;
-    public boolean ime;
-    public boolean mediaSession;
-    public boolean screenshot;
 }

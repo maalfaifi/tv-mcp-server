@@ -9,7 +9,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
-import app.androidtv.mcpserver.core.Backends;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.UiJson;
 import app.androidtv.mcpserver.core.UiScreen;
@@ -31,7 +30,7 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  * makes a set_text submit press ENTER instead of the IME's editor action (both: comma-separated; {@code none}
  * resets). {@code --es input_backend accessibility} makes every call take the accessibility path (as on a TV
  * without USB debugging), {@code adb} always the ADB path, {@code auto} (default) ADB when connected
- * ({@link Backends}).
+ * ({@link PlatformFactory}).
  *
  * <p>Relay knobs (debuggable builds only): {@code --es relay_url https://…} sets the relay URL override ({@code none}
  * removes it) and restarts the server; {@code --ez relay_pair true}, {@code relay_on}, {@code relay_off},
@@ -52,8 +51,7 @@ public final class DumpReceiver extends BroadcastReceiver {
         }
         String backend = intent.getStringExtra("input_backend");
         if (backend != null) {
-            setResultData(Backends.override(backend) ? "input backend: " + backend
-                    : "input_backend must be auto, adb or accessibility");
+            setResultData(PlatformFactory.forcePath(backend));
             return;
         }
         String typeSkip = intent.getStringExtra("type_skip");

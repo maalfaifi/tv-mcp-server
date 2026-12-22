@@ -7,6 +7,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
+
 /** tv_type's ladder (set_text, then the server IME), masking, Arabic, submit and the IME switch-back. */
 public class TypeToolTest {
     static final String ARABIC = "موسيقى هادئة";
@@ -82,6 +84,19 @@ public class TypeToolTest {
         T.eq(Arrays.asList("lofi beats"), tv.typedLog);
     }
 
+    public void testAccessibilityTurnedOffRightAfterTypingSaysTheTextWentThrough() {
+        for (String field : new String[] {"q", "name"}) { // set_text, the server keyboard
+            tv.accessibility = true;
+            tv.accessibilityOffAfterText = false;
+            int ref = ref(field);
+            tv.accessibilityOffAfterText = true;
+            Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + ref + "}");
+            T.eq("permission-missing", code(r));
+            T.eq(true, map(sc(r).get("error")).get("committed"));
+            T.eq("lofi", tv.values.get(field));
+        }
+    }
+
     public void testEmptyReplaceClears() {
         tv.values.put("q", "old");
         int q = ref("q");
@@ -120,7 +135,7 @@ public class TypeToolTest {
 
     public void testTheAccessibilityPathTypesWithSetTextOnly() {
         try {
-            Backends.override(Backends.ACCESSIBILITY);
+            LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
             tv.adb.ran.clear();
             Map<String, Object> r = type("{\"text\":\"x\",\"ref\":" + ref("name") + "}");
             T.eq("permission-missing", code(r));
@@ -128,7 +143,7 @@ public class TypeToolTest {
             T.eq("set_text", field(type("{\"text\":\"lofi\",\"ref\":" + ref("q") + "}")).get("method"));
             T.eq(0, tv.adb.ran.size()); // the keyboard is never switched
         } finally {
-            Backends.override(Backends.AUTO);
+            LegacyPlatform.override(LegacyPlatform.AUTO);
         }
     }
 
@@ -365,38 +380,6 @@ public class TypeToolTest {
         T.eq("c", TypeTool.expected(f, "c", false));
     }
 
-    public void testRecoverAfterACrashLeftOurKeyboard() {
-        tv.defaultIme = FieldTv.OURS;
-        tv.enabledImes = FieldTv.OURS + ":" + FieldTv.LATIN + ";123:" + FieldTv.BRIDGE;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
-        T.eq(true, s.recover());
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        T.eq(false, s.recover()); // nothing to do now
-        T.check(ImeSwitch.same("app.androidtv.mcpserver/.android.TvmcpIme",
-                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.TvmcpIme"), "short and long forms");
-        T.check(!ImeSwitch.safe("a/b;rm -rf"), "never a shell metacharacter");
-        for (String bad : new String[] {"a/b'c", "a/b c", "a/b`x`", "a/b|c", "a/b&c", "a/b\\c", "a/b\"c", "a/b(c)", "",
-                null}) {
-            T.check(!ImeSwitch.safe(bad), "refused: " + bad);
-        }
-    }
-
-    public void testNestedClassIdsAreQuoted() throws Exception {
-        String nested = "com.vendor.ime/.Service$Inner";
-        T.check(ImeSwitch.safe(nested), "'$' of nested classes");
-        T.eq("exec:ime set 'com.vendor.ime/.Service$Inner'", ImeSwitch.command("set", nested));
-        try {
-            ImeSwitch.command("set", "a/b';reboot;'");
-            throw new AssertionError("must refuse");
-        } catch (java.io.IOException expected) {
-            // refused before anything runs
-        }
-        tv.defaultIme = FieldTv.OURS;
-        tv.enabledImes = FieldTv.OURS + ":" + nested;
-        T.eq(true, new ImeSwitch(tv.adb, FieldTv.OURS).recover());
-        T.eq(nested, tv.defaultIme);
-    }
-
     public void testTvInfoNeverRecoversTheKeyboardMidTyping() {
         // tv_info arrives while tv_type has our keyboard active (another client, same server).
         final java.util.function.Function<String, byte[]> real = tv.adb.output;
@@ -413,101 +396,8 @@ public class TypeToolTest {
         T.eq(FieldTv.LATIN, tv.defaultIme);
     }
 
-    public void testRecoverNeverOverwritesWhatTypingWillRestore() throws Exception {
-        tv.defaultIme = FieldTv.BRIDGE;
-        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
-        s.activate(); // remembers BRIDGE
-        T.eq(true, s.recover()); // e.g. a stray call: falls back to the best other enabled one
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        tv.defaultIme = FieldTv.OURS;
-        T.eq(true, s.restore());
-        T.eq(FieldTv.BRIDGE, tv.defaultIme); // still the user's own choice
-    }
-
-    static final String VENDOR = "com.vendor.ime/.VendorIme";
-
-    public void testFallbacksPreferASystemKeyboardAndNeverOurs() {
-        T.eq(Arrays.asList(FieldTv.LATIN, VENDOR, FieldTv.BRIDGE), ImeSwitch.rank(
-                FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + VENDOR + ";1:" + FieldTv.LATIN + ";2", FieldTv.OURS));
-        T.eq(Arrays.asList("com.google.android.leanback.ime/.LeanbackImeService"), ImeSwitch.rank(
-                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.TvmcpIme:com.google.android.leanback.ime/"
-                        + ".LeanbackImeService", FieldTv.OURS));
-        T.eq(Arrays.asList(), ImeSwitch.rank(FieldTv.OURS, FieldTv.OURS));
-        T.eq(Arrays.asList(), ImeSwitch.rank(null, FieldTv.OURS));
-        T.eq(Arrays.asList(FieldTv.LATIN), ImeSwitch.rank("a/b';reboot:" + FieldTv.LATIN, FieldTv.OURS));
-    }
-
-    public void testRecoverWhenTheSavedKeyboardIsGone() throws Exception {
-        java.io.File f = stateFile();
-        java.nio.file.Files.write(f.toPath(), "com.gone.ime/.GoneIme".getBytes(StandardCharsets.UTF_8));
-        tv.defaultIme = FieldTv.OURS;
-        tv.enabledImes = FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + FieldTv.LATIN; // the saved one was uninstalled
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
-        T.eq(true, s.recover());
-        T.eq(FieldTv.LATIN, tv.defaultIme); // a real keyboard, not the keyless bridge listed first
-        T.eq(false, f.exists());
-    }
-
-    public void testRestoreWhenThePreviousKeyboardWentAwayMidTyping() throws Exception {
-        tv.enabledImes = VENDOR + ":" + FieldTv.LATIN;
-        tv.defaultIme = VENDOR;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
-        s.activate();
-        tv.enabledImes = FieldTv.LATIN + ":" + FieldTv.OURS; // VENDOR uninstalled while ours was active
-        T.eq(true, s.restore());
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        // Nothing to fall back to: reported, never a loop on ours.
-        tv.defaultIme = FieldTv.OURS;
-        tv.enabledImes = FieldTv.OURS;
-        T.eq(false, s.restore());
-    }
-
-    private static java.io.File stateFile() throws Exception {
-        java.io.File f = java.io.File.createTempFile("ime_previous", "");
-        T.check(f.delete(), "fresh");
-        f.deleteOnExit();
-        return f;
-    }
-
-    public void testThePreviousKeyboardIsKeptOnDiskUntilSwitchedBack() throws Exception {
-        java.io.File f = stateFile();
-        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
-        s.activate();
-        T.eq(true, s.interrupted());
-        T.eq(FieldTv.LATIN, new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-        // The server dies here. A new one restores the user's own keyboard, not the first enabled one.
-        ImeSwitch after = new ImeSwitch(tv.adb, FieldTv.OURS, f);
-        T.eq(true, after.recover());
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        T.eq(false, f.exists());
-        T.eq(false, after.interrupted());
-        // A normal round trip leaves no file either.
-        s.activate();
-        T.eq(true, s.restore());
-        T.eq(false, f.exists());
-    }
-
-    public void testRecoveryAtStartWaitsForTheLinkThenSwitchesBack() throws Exception {
-        java.io.File f = stateFile();
-        tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        java.nio.file.Files.write(f.toPath(), FieldTv.LATIN.getBytes(StandardCharsets.UTF_8));
-        tv.defaultIme = FieldTv.OURS;
-        TvState state = new TvState(tv, tv.adb);
-        ImeSwitch ime = new ImeSwitch(tv.adb, FieldTv.OURS, f);
-        tv.adb.status = new LocalAdb.Status(LocalAdb.WAITING_FOR_USER, "prompt");
-        ServerFactory.recoverImeAtStart(state, ime, 5000); // never waits on the user
-        T.eq(FieldTv.OURS, tv.defaultIme);
-        tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "up");
-        ServerFactory.recoverImeAtStart(state, ime, 5000);
-        T.eq(FieldTv.LATIN, tv.defaultIme);
-        T.eq(false, f.exists());
-        T.check(tv.adb.connectCalls >= 2, "connected the link itself");
-    }
-
     public void testWhenIdleSkipsWhileAnActionRuns() {
-        TvState state = new TvState(tv);
+        TvState state = new TvState(tv, Platforms.standard(null));
         final int[] ran = {0};
         T.eq(true, state.whenIdle(() -> T.eq(false, state.whenIdle(() -> ran[0]++))));
         T.eq(0, ran[0]);
@@ -516,7 +406,7 @@ public class TypeToolTest {
     }
 
     public void testAnActionWaitsForHousekeepingInsteadOfDeviceBusy() throws Exception {
-        TvState state = new TvState(tv);
+        TvState state = new TvState(tv, Platforms.standard(null));
         java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         Thread house = new Thread(() -> state.whenIdle(() -> {

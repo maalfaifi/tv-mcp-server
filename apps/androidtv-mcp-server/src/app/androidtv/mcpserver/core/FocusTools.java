@@ -1,6 +1,5 @@
 package app.androidtv.mcpserver.core;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -12,7 +11,7 @@ import java.util.Set;
  * focus with the {@link Navigator}, then (select) press. Classification runs before any side effect, so a
  * flagged tv_select does not move focus before it asks (protocol/README.md section 9.2).
  *
- * <p>Keys go through {@link Keys}, resolved once per call ({@link Backends}). Pressing is CENTER by default: Leanback and Compose views often ignore
+ * <p>Keys go through {@link Keys}, resolved once per call. Pressing is CENTER by default: Leanback and Compose views often ignore
  * ACTION_CLICK (decision recorded in apps/androidtv-mcp-server/README.md). {@link #CLICK_PACKAGES} lists apps where an
  * accessibility click works better (none so far); elements that cannot take focus are clicked.
  */
@@ -25,15 +24,21 @@ public final class FocusTools {
     /** After the press: like tv_key CENTER, and accept another app taking over. */
     static final TvState.Settle SELECT_SETTLE = new TvState.Settle(300, 3000, null);
 
-    static final String OPAQUE = "This app exposes no usable elements, so refs here are not meaningful targets. "
-            + "Request a screenshot and use tv_key.";
+    /** The refusal of a ref on an opaque screen. */
+    private static ToolResult refuseOpaque(TvState tv) {
+        return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "This app exposes no usable elements, so refs here are "
+                + "not meaningful targets: " + Sight.of(tv.platform).advice(tv.registry.capture()) + ".");
+    }
 
     /** The navigator's view of the real TV: snapshots, ACTION_FOCUS, keys. */
     static Navigator.Tv nav(TvState tv, Keys keys) {
         return new Navigator.Tv() {
+            /** Keys of this navigation went through. */
+            private boolean pressed;
+
             @Override
             public Snapshot look() throws TvState.Failure {
-                return tv.look();
+                return tv.look(pressed);
             }
 
             @Override
@@ -47,11 +52,12 @@ public final class FocusTools {
             }
 
             @Override
-            public void press(List<String> names) throws IOException {
+            public void press(List<String> names) throws TvState.Failure {
                 for (int i = 0; i < names.size(); ) {
                     int j = i;
                     while (j < names.size() && names.get(j).equals(names.get(i))) j++;
-                    keys.send(KeyTool.KEYCODES.get(names.get(i)), j - i, false);
+                    KeyTool.send(tv, keys, names.get(i), j - i, false, "moving focus with arrow keys", pressed);
+                    pressed = true;
                     i = j;
                 }
             }
@@ -110,18 +116,14 @@ public final class FocusTools {
 
     /** Runs the navigator inside an action; failures become focus-failed (observed when keys were sent). */
     static Navigator.Result navigate(TvState tv, Keys keys, TvState.Run run, Snapshot.Item target) throws Exception {
-        Navigator.Result r;
-        try {
-            r = new Navigator(nav(tv, keys)).focus(run.before, target);
-        } catch (IOException e) {
-            throw tv.paths.failure(e, "moving focus with arrow keys", false);
-        }
+        run.action = "Tried to move focus to [" + target.ref + "]"; // until the outcome is known
+        Navigator.Result r = new Navigator(nav(tv, keys)).focus(run.before, target);
         tv.lastNavigation = r;
         if (r.ok) return r;
         if ("no-keys".equals(r.failure)) {
-            // The app ignored accessibility focus and there are no D-pad keys: what the user can fix is local ADB.
-            throw new TvState.Failure(tv.paths.needsAdb("Moving focus to [" + target.ref + "]", "the app ignored "
-                    + "accessibility focus, and arrow keys need it", false));
+            // Accessibility focus did not get there and no D-pad can go on: the platform says what would help.
+            throw new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
+                    + "put accessibility focus there, and there are no real arrow keys", r.committed), r.committed);
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
         ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, r.message, false, r.committed);
@@ -158,9 +160,9 @@ public final class FocusTools {
                 return f.result;
             }
             final Snapshot.Item[] target = new Snapshot.Item[1];
-            Keys keys = tv.paths.keys();
+            Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
-                if (opaque(run.before)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
+                if (opaque(run.before)) return refuseOpaque(tv);
                 try {
                     target[0] = resolve(tv, run.before, ref, epoch);
                 } catch (TvState.Failure f) {
@@ -211,7 +213,7 @@ public final class FocusTools {
             TvState.Check check = run -> {
                 Snapshot s = run.before;
                 if (ref != 0) {
-                    if (opaque(s)) return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, OPAQUE);
+                    if (opaque(s)) return refuseOpaque(tv);
                     try {
                         target[0] = resolve(tv, s, ref, epoch);
                     } catch (TvState.Failure f) {
@@ -238,10 +240,11 @@ public final class FocusTools {
                 return tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", s, t, confirmed,
                         "Select [" + t.ref + "]", retry, tv.device.uptimeMs());
             };
-            Keys keys = tv.paths.keys();
+            Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run(ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER"), check, run -> {
                 Snapshot.Item t = target[0];
                 String focusPart = null;
+                boolean moved = false;
                 boolean click;
                 if (t != null && ref != 0) {
                     boolean canFocus = t.focusable || t.has(UiNode.ACT_FOCUS);
@@ -249,14 +252,15 @@ public final class FocusTools {
                     if (canFocus && !click) {
                         Navigator.Result r = navigate(tv, keys, run, t);
                         focusPart = describe(r, ref);
+                        moved = r.committed;
                     }
                 } else {
                     click = t != null && !keys.dpad();
                 }
                 if (click) {
                     if (t == null || !(t.clickable || t.has(UiNode.ACT_CLICK))) {
-                        throw new TvState.Failure(tv.paths.needsAdb("Pressing " + (t == null ? "CENTER" : "[" + t.ref
-                                + "]"), "it takes no accessibility click, and CENTER needs it", focusPart != null),
+                        throw new TvState.Failure(tv.platform.unsupported("Pressing " + (t == null ? "CENTER" : "[" + t.ref
+                                + "]"), "it takes no accessibility click, and there is no real CENTER key", focusPart != null),
                                 focusPart != null);
                     }
                     via[0] = "click";
@@ -268,8 +272,9 @@ public final class FocusTools {
                     run.action = "Clicked [" + t.ref + "]";
                     return true;
                 }
-                if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart);
-                pressCenter(tv, keys, focusPart != null);
+                if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart, moved);
+                run.action = focusPart == null ? "Tried to press CENTER" : focusPart + ", then tried to press CENTER";
+                pressCenter(tv, keys, moved);
                 run.action = focusPart == null ? (t == null ? "Pressed CENTER" : "Pressed CENTER on [" + t.ref + "]")
                         : focusPart + ", then pressed CENTER";
                 Snapshot.Item open = t == null ? null : launcherMenuOpen(tv, t);
@@ -287,11 +292,11 @@ public final class FocusTools {
      * go to. Players hide their control overlay a few seconds after the last key, and accessibility focus does
      * not count as one: CENTER would then land on the video (play/pause) instead. Fails without pressing.
      */
-    static void verifyFocus(TvState tv, TvState.Run run, Snapshot.Item t, String focusPart) throws TvState.Failure {
-        Snapshot now = tv.look();
+    static void verifyFocus(TvState tv, TvState.Run run, Snapshot.Item t, String focusPart, boolean moved)
+            throws TvState.Failure {
+        Snapshot now = tv.look(moved);
         Snapshot.Item tt = Navigator.relocate(now, t, t);
         if (tt != null && Navigator.onTarget(now, tt)) return;
-        boolean moved = focusPart != null && !focusPart.startsWith("Focus was already");
         Snapshot.Item f = now.focused();
         run.action = (focusPart == null ? "Select [" + t.ref + "]" : focusPart) + ", CENTER not pressed";
         String at = f == null ? "nothing has input focus" : "input focus is on [" + f.ref + "]"
@@ -321,7 +326,7 @@ public final class FocusTools {
         String launcher = tv.device.launcherPackage();
         if (!"card".equals(card.role) || launcher == null || !launcher.equals(card.windowPackage)) return null;
         tv.settle(new TvState.Settle(250, 1500, null), tv.device.uptimeMs());
-        Snapshot s = tv.look();
+        Snapshot s = tv.look(true);
         Snapshot.Item f = s.focused();
         if (f == null || f.windowId == card.windowId || !launcher.equals(f.windowPackage) || f.rowKey == null) return null;
         if (!OPEN_LABELS.contains(f.label.trim().toLowerCase(java.util.Locale.ROOT))) return null;
@@ -333,10 +338,6 @@ public final class FocusTools {
 
     /** CENTER, mapping path failures like tv_key; moved: focus was moved before. */
     static void pressCenter(TvState tv, Keys keys, boolean moved) throws TvState.Failure {
-        try {
-            keys.send(KeyTool.KEYCODES.get("CENTER"), 1, false);
-        } catch (IOException e) {
-            throw tv.paths.failure(e, "CENTER", moved);
-        }
+        KeyTool.send(tv, keys, "CENTER", 1, false, "CENTER", moved);
     }
 }

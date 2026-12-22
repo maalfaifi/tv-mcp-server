@@ -267,8 +267,9 @@ items). Otherwise `source` is `media_session` (optional; absent = `media_session
 but mostly unlabeled, e.g. YouTube, Prime Video), `none` (no usable nodes, e.g. Netflix's secure empty frame; one
 unlabeled focusable covering ≥90% of screen counts as none). `perception.capture`: last screenshot result in this
 epoch: `ok`, `blocked` (secure window, 0 bytes), `black` (≥98% near-black luminance, typically video),
-`unavailable` (no capture path), `unknown` (not attempted this epoch). `hint` = server-authored advice, e.g. "Tree is
-opaque: request a screenshot and navigate with tv_key."
+`unavailable` (no capture path), `unknown` (not attempted this epoch). `hint` = server-authored advice that
+names only what works at that moment, e.g. "Tree is opaque: request a screenshot and navigate with tv_key", or, without
+screenshots and arrow keys, to use `tv_open_link`, `tv_back` and `tv_home`.
 
 ### 6.7 Size caps, ordering, truncation
 
@@ -460,7 +461,8 @@ Message guidance (written for the model, says what to do next):
 - `target-stale`: "Element [15] is no longer on screen (the screen changed). Use refs from the latest snapshot."
 - `focus-failed`: "Focus stopped at [9] after RIGHT (dead end); the target [14] is in another row. Try UP first,
   or use tv_key."
-- `action-unsupported` (opaque): "This app exposes no usable elements. Request a screenshot and use tv_key."
+- `action-unsupported` (opaque): "This app exposes no usable elements: request a screenshot and navigate with tv_key."
+  (or what works instead, as in `hint`, section 6.6)
 - `permission-missing`: "The AskRemote accessibility service is off. Tell the user to enable it on the TV."
 - `device-busy`: "Another action is running. Wait for it, then retry."
 - `needs-confirmation`: "This looks like a purchase. Show the user the summary and ask. Only if they say yes,

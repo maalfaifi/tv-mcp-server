@@ -3,8 +3,7 @@ package app.androidtv.mcpserver.core;
 import java.util.Map;
 
 /**
- * tv_back and tv_home. Keys come from the server's local ADB link in a later stage; until then both use the
- * accessibility global actions, which the contract names as their fallback.
+ * tv_back and tv_home: the accessibility global actions, on every platform.
  */
 public final class NavTools {
     private NavTools() {}

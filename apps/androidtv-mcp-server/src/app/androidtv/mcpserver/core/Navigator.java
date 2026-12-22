@@ -1,6 +1,5 @@
 package app.androidtv.mcpserver.core;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -39,7 +38,7 @@ public final class Navigator {
     static final long IME_QUIET_MS = 150;
     static final long IME_MAX_MS = 1000;
     /**
-     * Debug only (set over adb through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
+     * Debug only (set through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
      * to skip, e.g. "accessibility" or "accessibility,predicted", to measure the lower rungs on a real TV.
      */
     public static volatile String debugSkip = "";
@@ -55,8 +54,8 @@ public final class Navigator {
         /** Whether D-pad keys can be injected. */
         boolean keys();
 
-        /** Sends these keys (UP/DOWN/LEFT/RIGHT) in order, as fast as the TV takes them. */
-        void press(List<String> keys) throws IOException;
+        /** Sends these keys (UP/DOWN/LEFT/RIGHT, BACK) in order, as fast as the TV takes them. */
+        void press(List<String> keys) throws TvState.Failure;
 
         /** Waits until the screen is quiet for quietMs (at most maxMs). */
         void settle(long quietMs, long maxMs) throws InterruptedException;
@@ -99,7 +98,7 @@ public final class Navigator {
     }
 
     /** Moves focus to target, found in start (the screen the ref came from). */
-    public Result focus(Snapshot start, Snapshot.Item target) throws IOException, InterruptedException, TvState.Failure {
+    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, TvState.Failure {
         res = new Result();
         started = tv.now();
         res.last = start;
@@ -124,21 +123,10 @@ public final class Navigator {
         String skip = debugSkip;
         // Rung 1: accessibility focus.
         if ((t.has(UiNode.ACT_FOCUS) || t.focusable) && !skip.contains("accessibility")) {
-            if (tv.focusNode(t)) {
-                res.committed = true;
-                tv.settle(40, A11Y_VERIFY_MS);
-                Snapshot s = look();
-                if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
-                Snapshot.Item tt = relocate(s, target, t);
-                if (tt != null && onTarget(s, tt)) {
-                    res.accessibility = "worked";
-                    return ok("accessibility");
-                }
-                res.accessibility = "ignored";
-                if (tt != null) t = tt;
-            } else {
-                res.accessibility = "refused";
-            }
+            Result done = focusByNode(start, target, t);
+            if (done != null) return done;
+            Snapshot.Item here = relocate(res.last, target, t);
+            if (here != null) t = here;
         }
         if (!tv.keys()) return fail("accessibility", "no-keys", t);
 
@@ -203,11 +191,39 @@ public final class Navigator {
 
     // ------------------------------------------------------------------------------------- keys and looks
 
-    private void send(String key) throws IOException {
+    /**
+     * ACTION_FOCUS on the target; the result when that settles it, null to go on with keys. Focus can land
+     * on a neighbor of the target instead (seen in Google TV's top bar). Keys go on from there; without them the
+     * target is asked for once more, now that focus is near it.
+     */
+    private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
+            throws InterruptedException, TvState.Failure {
+        Snapshot.Item before = start.focused();
+        for (boolean again = false; ; again = true) {
+            if (!tv.focusNode(t)) {
+                if (!again) res.accessibility = "refused";
+                return null;
+            }
+            res.committed = true;
+            tv.settle(40, A11Y_VERIFY_MS);
+            Snapshot s = look();
+            if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
+            t = relocate(s, target, t);
+            if (t != null && onTarget(s, t)) {
+                res.accessibility = "worked";
+                return ok("accessibility");
+            }
+            res.accessibility = "ignored";
+            boolean moved = res.focus != null && (before == null || res.focus.ref != before.ref);
+            if (again || t == null || !moved || tv.keys()) return null;
+        }
+    }
+
+    private void send(String key) throws TvState.Failure {
         sendAll(Collections.singletonList(key));
     }
 
-    private void sendAll(List<String> keys) throws IOException {
+    private void sendAll(List<String> keys) throws TvState.Failure {
         res.committed = true; // from here a key may have been sent, whatever happens
         tv.press(keys);
         res.presses += keys.size();

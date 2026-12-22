@@ -1,9 +1,11 @@
 package app.androidtv.mcpserver.core;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 
 /** Stands in for Android's Bitmap codec: a JPEG/PNG signature plus the size and a pixel checksum. */
-final class FakeCodec implements ScreenCapture.Codec {
+public final class FakeCodec implements ScreenCapture.Codec {
     int[] lastArgb;
 
     @Override
@@ -23,12 +25,13 @@ final class FakeCodec implements ScreenCapture.Codec {
         return null;
     }
 
+    private static final byte[] PREFIX = "Init wrapper sys mutex successful. Pid:1.\nopen mma dev failed\n".getBytes(
+            StandardCharsets.US_ASCII);
+
     /** Raw screencap output as this TV prints it: debug lines, a 16-byte header, then RGBA pixels. */
-    static byte[] raw(int w, int h, boolean black) {
-        byte[] prefix = "Init wrapper sys mutex successful. Pid:1.\nopen mma dev failed\n".getBytes(
-                java.nio.charset.StandardCharsets.US_ASCII);
-        ByteBuffer b = ByteBuffer.allocate(prefix.length + 16 + w * h * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        b.put(prefix).putInt(w).putInt(h).putInt(1).putInt(0x100);
+    public static byte[] raw(int w, int h, boolean black) {
+        ByteBuffer b = ByteBuffer.allocate(PREFIX.length + 16 + w * h * 4).order(ByteOrder.LITTLE_ENDIAN);
+        b.put(PREFIX).putInt(w).putInt(h).putInt(1).putInt(0x100);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 if (black) b.put((byte) 3).put((byte) 3).put((byte) 3).put((byte) 0xff);
@@ -36,5 +39,12 @@ final class FakeCodec implements ScreenCapture.Codec {
             }
         }
         return b.array();
+    }
+
+    /** The pixels of what {@link #raw} made. */
+    static ScreenCapture.Frame frame(byte[] raw) {
+        ByteBuffer b = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+        return new ScreenCapture.Frame(raw, PREFIX.length + 16, b.getInt(PREFIX.length), b.getInt(PREFIX.length + 4),
+                false);
     }
 }

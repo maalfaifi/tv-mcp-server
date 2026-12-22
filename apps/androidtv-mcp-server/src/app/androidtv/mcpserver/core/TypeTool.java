@@ -12,13 +12,14 @@ import java.util.Map;
  * value plus the text). Kept when the field's value changed (to what was asked, or to the app's own reformatting
  * of it).</li>
  * <li>{@code ime}: the server IME commits the text into the field (replace selects everything first), for
- * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}: local ADB
- * only, {@link Backends}).</li>
+ * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}).
+ *</li>
  * </ol>
  * There is no {@code input text} rung: the contract's {@code field.method} has no value for it, and it cannot
  * type Unicode anyway. Password and PIN fields are refused before anything happens (policy-blocked). submit is
  * a commit action: the safety floor classifies the field first; then the field's editor action through the
- * server IME (after set_text too, when the local ADB link is up), else ENTER. Typed text is never logged, never put in change.action, never sent over ADB.
+ * server IME (after set_text too, when it is available), else ENTER. Typed text is never logged, never put in
+ * change.action, never part of a command.
  */
 public final class TypeTool implements Tool {
     static final long ATTACH_WAIT_MS = 2500;
@@ -26,7 +27,7 @@ public final class TypeTool implements Tool {
     static final int KEYCODE_ENTER = 66;
 
     /**
-     * Debug only (set over adb through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
+     * Debug only (set through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
      * "set_text" skips that rung, to verify the IME rung on fields that accept set_text.
      */
     public static volatile String debugSkip = "";
@@ -78,8 +79,8 @@ public final class TypeTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Keyboard kb = tv.paths.keyboard();
-        Keys keys = tv.paths.keys();
+        Keyboard kb = tv.platform.keyboard();
+        Keys keys = tv.platform.keys();
         final Snapshot.Item[] field = new Snapshot.Item[1];
         final String[] method = {null};
         final String[] typed = {""};
@@ -110,8 +111,8 @@ public final class TypeTool implements Tool {
             }
             field[0] = t;
             if (ladder(t, kb.available()).isEmpty()) {
-                return tv.paths.needsAdb("Typing into [" + t.ref + "]", "it does not accept text from accessibility, "
-                        + "and the server keyboard is switched over the local ADB link", false);
+                return tv.platform.unsupported("Typing into [" + t.ref + "]", "it does not accept text from "
+                        + "accessibility, and " + tv.platform.why(Platform.Gap.SERVER_KEYBOARD), false);
             }
             if (!submit) return null;
             String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
@@ -136,7 +137,7 @@ public final class TypeTool implements Tool {
                     if (!tv.device.setText(t.windowId, t.nodeId, want)) continue;
                     sent = true;
                     tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-                    String now = valueOf(tv.look(), t);
+                    String now = valueOf(tv.look(true), t);
                     if (now != null && (now.equals(want) || !now.equals(t.value))) {
                         method[0] = "set_text";
                         typed[0] = now;
@@ -243,7 +244,7 @@ public final class TypeTool implements Tool {
         }
         if (!await(since)) return false;
         Device.ImeEditor ed = tv.device.imeEditor();
-        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(), t)) return false;
+        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), t)) return false;
         if (!tv.device.imeSubmit(pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                     + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
@@ -256,8 +257,8 @@ public final class TypeTool implements Tool {
         focusForSubmit(t);
         try {
             keys.send(KEYCODE_ENTER, 1, false);
-        } catch (Backends.Refusal e) {
-            throw new TvState.Failure(tv.paths.needsAdb("Submitting the typed text", "no ENTER key without it; use "
+        } catch (Refusal e) {
+            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "there is no ENTER key; use "
                     + "the on-screen keyboard's search key, or select a suggestion", true), true);
         } catch (IOException e) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
@@ -267,10 +268,10 @@ public final class TypeTool implements Tool {
 
     /** Gives the field input focus (and checks it took) before submitting: never submit something else. */
     private void focusForSubmit(Snapshot.Item t) throws Exception {
-        if (!hasFocus(tv.look(), t)) {
+        if (!hasFocus(tv.look(true), t)) {
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
             tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
-            if (!hasFocus(tv.look(), t)) {
+            if (!hasFocus(tv.look(true), t)) {
                 // ENTER goes to whatever has focus: never press it on something else.
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
                         + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
@@ -334,7 +335,7 @@ public final class TypeTool implements Tool {
         try {
             kb.activate();
         } catch (IOException e) {
-            throw tv.paths.failure(e, "switching to the server keyboard", false);
+            throw tv.platform.failure(e, "switching to the server keyboard", false);
         }
         if (!await(since)) {
             // A field that is focused but not yet an input target starts input when clicked.
@@ -353,7 +354,7 @@ public final class TypeTool implements Tool {
                     false, false));
         }
         tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-        String now = valueOf(tv.look(), t);
+        String now = valueOf(tv.look(true), t);
         if (submit && !tv.device.imeSubmit(pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                     + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);

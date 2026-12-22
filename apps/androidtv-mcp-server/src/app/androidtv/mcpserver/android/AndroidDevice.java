@@ -25,10 +25,10 @@ import app.androidtv.mcpserver.core.UiScreen;
  * enabled accessibility service is exempt from Android 10's background activity-start limits), PackageManager
  * for apps and links.
  */
-final class AndroidDevice implements Device {
+public final class AndroidDevice implements Device {
     private final Context context;
 
-    AndroidDevice(Context context) {
+    public AndroidDevice(Context context) {
         this.context = context.getApplicationContext();
     }
 
@@ -51,6 +51,11 @@ final class AndroidDevice implements Device {
     @Override
     public long uptimeMs() {
         return SystemClock.uptimeMillis();
+    }
+
+    @Override
+    public long elapsedRealtimeMs() {
+        return SystemClock.elapsedRealtime();
     }
 
     @Override

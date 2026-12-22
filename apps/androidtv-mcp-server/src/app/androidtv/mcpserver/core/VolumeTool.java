@@ -5,8 +5,7 @@ import java.util.Arrays;
 import java.util.Map;
 
 /**
- * tv_volume through {@link Volume} (local ADB: volume keys and {@code media volume}; accessibility: AudioManager;
- * {@link Backends}). The music stream is read before and after. Not a commit action (section 9.2).
+ * tv_volume through {@link Volume}. The music stream is read before and after. Not a commit action (section 9.2).
  */
 public final class VolumeTool implements Tool {
     static final long WAIT_MS = 1200;
@@ -32,7 +31,7 @@ public final class VolumeTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Volume volume = tv.paths.volume();
+        Volume volume = tv.platform.volume();
         final AudioDump.Music[] now = new AudioDump.Music[2];
         String action = cmd.equals("set") ? "Volume set to " + level : "Volume " + cmd;
         return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> {
@@ -47,7 +46,7 @@ public final class VolumeTool implements Tool {
             try {
                 run.action = volume.apply(cmd, cmd.equals("set") ? b.indexFor(level) : 0, b, run.action);
             } catch (IOException e) {
-                throw tv.paths.failure(e, "the volume change", false);
+                throw tv.platform.failure(e, "the volume change", false);
             }
             now[1] = await(volume, cmd, b);
             return true;

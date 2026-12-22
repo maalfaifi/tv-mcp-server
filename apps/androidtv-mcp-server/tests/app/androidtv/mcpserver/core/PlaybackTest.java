@@ -6,6 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDump;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /** Playback in snapshots, change summaries and tv_wait_for, from real media_session dumps on the fake TV. */
 public class PlaybackTest {
     private final FakeTv tv = new FakeTv();
@@ -84,7 +88,7 @@ public class PlaybackTest {
     }
 
     public void testPlaybackChangeIsSummarized() throws Exception {
-        TvState plain = new TvState(tv);
+        TvState plain = new TvState(tv, Platforms.standard(null));
         Snapshot a = plain.snapshot();
         Snapshot b = plain.snapshot();
         T.eq(false, ChangeSummary.diff("x", a, b, 1, true).get("playback_changed"));

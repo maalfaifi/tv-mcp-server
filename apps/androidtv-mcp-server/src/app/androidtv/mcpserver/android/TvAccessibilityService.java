@@ -53,7 +53,7 @@ public final class TvAccessibilityService extends AccessibilityService {
     private static final ConcurrentHashMap<String, Boolean> IS_ACTIVITY = new ConcurrentHashMap<>();
 
     /** The connected service, or null when accessibility is off. */
-    static TvAccessibilityService get() {
+    public static TvAccessibilityService get() {
         return instance;
     }
 

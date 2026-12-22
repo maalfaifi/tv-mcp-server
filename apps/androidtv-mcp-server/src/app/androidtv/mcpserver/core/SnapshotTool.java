@@ -23,9 +23,8 @@ public final class SnapshotTool implements Tool {
             ScreenCapture.Shot shot = screenshot ? tv.shoot(maxSide, false) : null;
             Snapshot s = tv.snapshot(region, max, shot == null ? null : shot.status);
             Map<String, Object> sc = Json.obj("snapshot", s.json);
-            Map<String, Object> capture = shot == null ? null : shot.json();
-            if (capture != null) sc.put("capture", capture);
-            return TvState.attach(ToolResult.ok(Render.snapshot(s.json, capture), sc), shot);
+            if (shot != null) sc.put("capture", shot.json());
+            return TvState.attach(ToolResult.ok(Render.snapshot(s.json, shot), sc), shot);
         } catch (TvState.Failure f) {
             return f.result;
         }

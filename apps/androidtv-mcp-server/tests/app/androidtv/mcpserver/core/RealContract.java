@@ -3,8 +3,10 @@ package app.androidtv.mcpserver.core;
 import java.io.File;
 import java.nio.file.Files;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /** The real protocol bundle (protocol/bundle.py output), whose path test.sh passes as -Dtvmcp.bundle. */
-final class RealContract {
+public final class RealContract {
     private RealContract() {}
 
     static Bundle bundle() throws Exception {
@@ -32,17 +34,16 @@ final class RealContract {
 
     /** The real contract over a fake TV built from the recorded fixtures. */
     static McpServer server(FakeTv tv) throws Exception {
-        ServerFactory.Local local = new ServerFactory.Local();
-        local.adb = tv.adb;
-        local.codec = tv.codec;
-        return ServerFactory.mcpServer(bundle(), "0.3.0", RealContract::mitv, tv, local, Log.NONE);
+        return server(tv, Platforms.legacy(null, Platforms.parts(tv.adb, tv.codec)));
     }
 
-    /** The real contract over any fake device with a fake local ADB link (null: a build without one). */
+    /** The real contract over any fake device with a fake local ADB link. */
     static McpServer server(Device device, FakeLocalAdb adb) throws Exception {
-        ServerFactory.Local local = new ServerFactory.Local();
-        local.adb = adb;
-        return ServerFactory.mcpServer(bundle(), "0.3.0", RealContract::mitv, device, local, Log.NONE);
+        return server(device, Platforms.legacy(null, Platforms.parts(adb, null)));
+    }
+
+    public static McpServer server(Device device, Platform.Factory platform) throws Exception {
+        return ServerFactory.mcpServer(bundle(), "0.3.0", RealContract::mitv, device, platform, Log.NONE);
     }
 
     static McpServer server() throws Exception {

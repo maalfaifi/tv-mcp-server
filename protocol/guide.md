@@ -38,8 +38,9 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 ## Acting
 - When the tree is good (`perception.tree` = good or partial), act by ref: `tv_select(ref)` to open or press
   something, `tv_focus(ref)` to only move to it. The TV navigates there itself; do not count arrow presses.
-- When the tree is opaque or none, request `screenshot: true` (on `tv_snapshot` or the action), read the focus
-  highlight from the image, and move with `tv_key` (UP/DOWN/LEFT/RIGHT, CENTER to press, BACK).
+- When the tree is opaque or none, follow the snapshot's `Hint:` line: it names what works on this TV now. Usually:
+  request `screenshot: true` (on `tv_snapshot` or the action), read the focus highlight from the image, and move
+  with `tv_key` (UP/DOWN/LEFT/RIGHT, CENTER to press, BACK). Some TVs have neither there: use deep links.
 - CENTER is one press per `tv_key` call (`times` 1): read the result before pressing again.
 - Video players hide their control overlay a few seconds after the last key, faster than one look-and-act
   round trip. Do such steps in one call with `tv_key` `keys`, e.g. `["DOWN", "RIGHT", "RIGHT", "CENTER"]`:
@@ -72,8 +73,8 @@ has focus at a time and the remote's D-pad moves it. Work in small steps and loo
 ## Apps on this TV
 - Good element trees: the launcher, Settings, Xiaomi TV+ (live TV; its video is black in screenshots, but
   overlays are readable).
-- Screenshot-only (opaque trees): YouTube, YouTube Music, Prime Video. Use screenshots and `tv_key`. YouTube
-  opens on an account picker.
+- Screenshot-only (opaque trees): YouTube, YouTube Music, Prime Video. Use screenshots and `tv_key` where
+  the hint offers them, else deep links. YouTube opens on an account picker.
 - Netflix is blind: no tree and screenshots are blocked. Use deep links (`https://www.netflix.com/title/<id>`),
   media keys, BACK and HOME; say so plainly if a task cannot be done blind.
 

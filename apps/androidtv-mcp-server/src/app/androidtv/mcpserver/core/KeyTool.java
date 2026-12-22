@@ -7,10 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
-
 /**
- * tv_key: remote keys through {@link Keys} (local ADB or accessibility, {@link Backends}). POWER and SLEEP are
+ * tv_key: remote keys through {@link Keys}. POWER and SLEEP are
  * not in the contract's Key enum, so they can never be sent. CENTER is a commit action: the safety floor classifies
  * the focused element first (needs-confirmation; a confirmed CENTER is re-checked against the same focused element). CENTER is
  * one press per call (times 1): a later press would land on a screen nobody classified.
@@ -49,38 +47,6 @@ public final class KeyTool implements Tool {
         k.put("SETTINGS", 176);
         k.put("DEL", 67);
         KEYCODES = Collections.unmodifiableMap(k);
-    }
-
-    /** Injects key presses over the local ADB link (the ADB path of {@link Keys}). */
-    public interface Sender {
-        /** Sends times presses of keycode (or one long press). Throws as {@link LocalAdb#run} does. */
-        void send(int keycode, int times, boolean longPress) throws IOException;
-    }
-
-    /** One {@code input keyevent} process per call: every press of a batch in one command. */
-    public static final class InputCommand implements Sender {
-        static final long TIMEOUT_MS = 10_000;
-        private final LocalAdb adb;
-
-        public InputCommand(LocalAdb adb) {
-            this.adb = adb;
-        }
-
-        static String command(int keycode, int times, boolean longPress) {
-            StringBuilder sb = new StringBuilder("shell:input keyevent");
-            if (longPress) sb.append(" --longpress");
-            for (int i = 0; i < times; i++) sb.append(' ').append(keycode);
-            return sb.toString();
-        }
-
-        @Override
-        public void send(int keycode, int times, boolean longPress) throws IOException {
-            byte[] out = adb.run(command(keycode, times, longPress), TIMEOUT_MS, 64 * 1024);
-            String text = new String(out, java.nio.charset.StandardCharsets.UTF_8);
-            if (text.contains("Exception") || text.contains("Error")) {
-                throw new AdbException("input keyevent failed", true, false);
-            }
-        }
     }
 
     private final TvState tv;
@@ -159,9 +125,8 @@ public final class KeyTool implements Tool {
         } catch (TvState.Failure f) {
             return f.result;
         }
-        Keys keys = tv.paths.keys();
+        Keys keys = tv.platform.keys();
         if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
-        final int code = KEYCODES.get(key);
         String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
         TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
             Snapshot.Item focused = run.before.focused();
@@ -174,10 +139,17 @@ public final class KeyTool implements Tool {
                             + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
                             + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
         };
-        TvState.Run run0 = new TvState.Run(action);
+        TvState.Run run0 = new TvState.Run("Tried to press " + key + (times > 1 ? " x" + times : ""));
         if (OwnScreen.allows(Collections.singletonList(key))) run0.allowOnOwnScreen();
         return tv.action(run0, floor, run -> {
-            send(keys, code, times, longPress, false);
+            try {
+                keys.send(KEYCODES.get(key), times, longPress);
+            } catch (IOException e) {
+                int pressed = e instanceof Refusal ? ((Refusal) e).pressed : 0;
+                if (pressed > 0) run.action = "Pressed " + key + " " + pressed + " of " + times + " times, then stopped";
+                throw tv.platform.failure(e, "the key", false);
+            }
+            run.action = action;
             return true;
         }, settle(key, tv.device.launcherPackage()), screenshot, null, null);
     }
@@ -219,9 +191,11 @@ public final class KeyTool implements Tool {
             List<String> done = new ArrayList<>();
             for (int i = 0; i < keys.size(); i++) {
                 String k = keys.get(i);
+                run.action = done.isEmpty() ? "Tried to press " + k // until k went through
+                        : "Pressed " + Navigator.runs(done) + ", then stopped at " + k;
                 if (i > 0) tv.settle(new TvState.Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null), tv.device.uptimeMs());
                 if ("CENTER".equals(k)) {
-                    Snapshot now = tv.look();
+                    Snapshot now = tv.look(true); // CENTER is never the first key
                     Snapshot.Item focused = now.focused();
                     ToolResult refused = focused == null ? null : tv.confirmations.gate("key", "focus short", now,
                             focused, confirmed, "Press CENTER on [" + focused.ref + "]", "repeat this call with "
@@ -233,20 +207,21 @@ public final class KeyTool implements Tool {
                         throw new TvState.Failure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
                     }
                 }
-                send(sender, KEYCODES.get(k), 1, false, !done.isEmpty());
+                send(tv, sender, k, 1, false, "the key", !done.isEmpty());
                 done.add(k);
             }
+            run.action = "Pressed " + Navigator.runs(keys);
             return true;
         }, settle(last, tv.device.launcherPackage()), screenshot, null, null);
     }
 
-    /** Sends one key command, mapping path failures; committedBefore: earlier keys of this call were sent. */
-    private void send(Keys keys, int code, int times, boolean longPress, boolean committedBefore)
-            throws TvState.Failure {
+    /** Sends one key command, mapping failures while doing what; committedBefore: earlier keys of this call were sent. */
+    static void send(TvState tv, Keys keys, String key, int times, boolean longPress, String what,
+            boolean committedBefore) throws TvState.Failure {
         try {
-            keys.send(code, times, longPress);
+            keys.send(KEYCODES.get(key), times, longPress);
         } catch (IOException e) {
-            throw tv.paths.failure(e, "the key", committedBefore);
+            throw tv.platform.failure(e, what, committedBefore);
         }
     }
 }

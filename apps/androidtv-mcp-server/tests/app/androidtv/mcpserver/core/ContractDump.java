@@ -9,6 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /**
  * Writes the server's real HTTP response bodies (initialize, tools/list, a tools/call of every tool) into a
  * directory, so tests/test_server_contract.py can check them against protocol/ with the contract's own
@@ -113,7 +118,7 @@ public final class ContractDump {
         dump(handler, out, "call.screenshot.waiting-for-user", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":"
                 + "\"tools/call\",\"params\":{\"name\":\"screenshot\",\"arguments\":{}}}");
         tv.adb.status = new LocalAdb.Status(LocalAdb.CONNECTED, "connected");
-        tv.adb.failure = new app.androidtv.mcpserver.core.adb.AdbException("timed out", true, true);
+        tv.adb.failure = new app.androidtv.mcpserver.core.legacy.adb.AdbException("timed out", true, true);
         dump(handler, out, "call.key.timeout", "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"key\",\"arguments\":{\"key\":\"UP\"}}}");
         tv.adb.failure = null;
@@ -177,10 +182,9 @@ public final class ContractDump {
             return "ok\n";
         };
         mt.adb.pipes = sv -> helper;
-        ServerFactory.Local ml = new ServerFactory.Local();
-        ml.adb = mt.adb;
+        LegacyPlatform.Parts ml = Platforms.parts(mt.adb, null);
         ml.keyServerApk = "/data/app/app.androidtv.mcpserver/base.apk";
-        McpHttpHandler mh = new McpHttpHandler(ServerFactory.mcpServer(bundle, "0.3.0", RealContract::mitv, mt, ml, Log.NONE),
+        McpHttpHandler mh = new McpHttpHandler(RealContract.server(mt, Platforms.legacy(null, ml)),
                 new BearerAuth(() -> Fixtures.TOKEN));
         mt.mediaDump = MediaDumpTest.dump("media_session.playing");
         String[][] media = {

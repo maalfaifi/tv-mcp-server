@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** The stage-2 tools over a fake TV that replays real node dumps. Schema checks live in test_server_contract.py. */
 public class DeviceToolsTest {
     private final FakeTv tv = new FakeTv();
@@ -304,7 +306,7 @@ public class DeviceToolsTest {
     }
 
     public void testCancelBeforeAndAfterTheCommitPoint() throws Exception {
-        TvState state = new TvState(tv);
+        TvState state = new TvState(tv, Platforms.standard(null));
         TvState.Settle settle = new TvState.Settle(0, 0, null);
         Cancellation.Token token = new Cancellation.Token();
         token.cancel();

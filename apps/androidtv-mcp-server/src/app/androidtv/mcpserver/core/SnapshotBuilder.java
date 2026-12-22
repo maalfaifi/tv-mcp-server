@@ -42,9 +42,8 @@ public final class SnapshotBuilder {
         public int maxElements = InfoTool.MAX_ELEMENTS_DEFAULT;
         /** Launcher label of a package (UNTRUSTED), or null. */
         public Function<String, String> appLabel = p -> null;
-        /** Whether screenshots / key injection work in this build: hints only suggest what is available. */
-        public boolean screenshots;
-        public boolean keys;
+        /** What works now where the tree does not help: hints only suggest that. */
+        Sight sight = new Sight(false, false);
         /** The server IME's package, or null when this build has none. */
         public String ownImePackage;
         /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */
@@ -973,26 +972,19 @@ public final class SnapshotBuilder {
                 "unlabeled_focusables", unlabeled, "hint", hint(tree, focus, hinted));
     }
 
-    /** Server-authored advice; never contains screen text. Only suggests tools this build can run. */
+    /** Server-authored advice; never contains screen text. Only suggests what works now. */
     private String hint(String tree, El focus, int hinted) {
         String h = hint(tree, focus);
         if (hinted == 0 || "opaque".equals(tree) || "none".equals(tree)) return h;
         String ids = hinted + " element" + (hinted == 1 ? " has" : "s have") + " no label, only a view-id hint (label_hint, "
-                + "the app's internal name): a guess at what it is, so check with a screenshot before pressing.";
+                + "the app's internal name): a guess at what it is"
+                + (opt.sight.screenshots ? ", so check with a screenshot before pressing." : ".");
         return h == null ? ids : h + " " + ids;
     }
 
     private String hint(String tree, El focus) {
         if (opt.ownScreen != null) return OwnScreen.MESSAGE;
-        String capture = registry.capture();
-        String sight = opt.keys && "blocked".equals(capture)
-                ? "screenshots are blocked here (a secure app), so navigate blind with tv_key"
-                : opt.keys && "black".equals(capture)
-                ? "screenshots come out black here (video), so navigate with tv_key and check again after a key press"
-                : opt.screenshots && opt.keys
-                ? "request a screenshot and navigate with tv_key"
-                : opt.keys ? "navigate with tv_key" : opt.screenshots ? "request a screenshot"
-                : "screenshots and tv_key are not available in this server build yet, so use tv_open_link deep links, tv_back and tv_home";
+        String sight = opt.sight.advice(registry.capture());
         switch (tree) {
             case "none":
                 return "This screen exposes no usable elements (a video surface or a blind app): " + sight

@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /** A tiny fake contract: tv_echo (implemented), tv_boom (throws), tv_later (listed, not implemented). */
-final class Fixtures {
+public final class Fixtures {
     static final String TOKEN = "test-token-0123456789abcdefghijklmnopqrstuv";
     static final String GUIDE = "# Guide\nRefs: [1]. Arabic: مرحبا";
 
@@ -33,7 +33,7 @@ final class Fixtures {
     }
 
     @SuppressWarnings("unchecked")
-    static Map<String, Object> map(Object o) {
+    public static Map<String, Object> map(Object o) {
         return (Map<String, Object>) o;
     }
 }

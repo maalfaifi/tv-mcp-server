@@ -2,12 +2,12 @@ package app.androidtv.mcpserver.core;
 
 import static app.androidtv.mcpserver.core.Fixtures.map;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
 
 /** Raw screencap parsing, black detection, scaling, and tv_screenshot / screenshot: true on the fake TV. */
 public class ScreenshotTest {
@@ -33,45 +33,12 @@ public class ScreenshotTest {
         return (List<?>) r.get("content");
     }
 
-    public void testParseRawSkipsTheDebugPrefix() {
-        byte[] raw = FakeCodec.raw(40, 20, false);
-        ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
-        T.check(f != null, "parsed");
-        T.eq(40, f.width);
-        T.eq(20, f.height);
-        T.eq(raw.length - 40 * 20 * 4, f.offset);
-        T.check(!f.bgra, "RGBA");
-    }
-
-    public void testParseRawTwelveByteHeaderAndBgra() {
-        ByteBuffer b = ByteBuffer.allocate(12 + 4 * 4 * 3).order(ByteOrder.LITTLE_ENDIAN);
-        b.putInt(4).putInt(3).putInt(5);
-        ScreenCapture.Frame f = ScreenCapture.parseRaw(b.array());
-        T.eq(12, f.offset);
-        T.check(f.bgra, "format 5 is BGRA");
-    }
-
-    public void testParseRawRejectsWhatDoesNotAddUp() {
-        T.eq(null, ScreenCapture.parseRaw(new byte[0]));
-        byte[] raw = FakeCodec.raw(40, 20, false);
-        T.eq(null, ScreenCapture.parseRaw(java.util.Arrays.copyOf(raw, raw.length - 1)));
-        ByteBuffer b = ByteBuffer.allocate(16 + 16).order(ByteOrder.LITTLE_ENDIAN);
-        b.putInt(2).putInt(2).putInt(4).putInt(0); // RGB_565: unsupported
-        T.eq(null, ScreenCapture.parseRaw(b.array()));
-    }
-
-    public void testPngStartAfterPrefix() {
-        byte[] p = "debug line\n\u0089PNG\r\n\u001a\n....".getBytes(StandardCharsets.ISO_8859_1);
-        T.eq(11, ScreenCapture.pngStart(p));
-        T.eq(-1, ScreenCapture.pngStart("no image".getBytes(StandardCharsets.US_ASCII)));
-    }
-
     public void testBlackDetection() {
-        T.check(ScreenCapture.isBlack(ScreenCapture.parseRaw(FakeCodec.raw(192, 108, true))), "black frame");
-        T.check(!ScreenCapture.isBlack(ScreenCapture.parseRaw(FakeCodec.raw(192, 108, false))), "gradient");
+        T.check(ScreenCapture.isBlack(FakeCodec.frame(FakeCodec.raw(192, 108, true))), "black frame");
+        T.check(!ScreenCapture.isBlack(FakeCodec.frame(FakeCodec.raw(192, 108, false))), "gradient");
         // A dark frame with a small bright logo (3% of the samples) is not black.
         byte[] raw = FakeCodec.raw(100, 100, true);
-        ScreenCapture.Frame f = ScreenCapture.parseRaw(raw);
+        ScreenCapture.Frame f = FakeCodec.frame(raw);
         for (int y = 0; y < 18; y++) {
             for (int x = 0; x < 18; x++) {
                 int i = f.offset + (y * 100 + x) * 4;

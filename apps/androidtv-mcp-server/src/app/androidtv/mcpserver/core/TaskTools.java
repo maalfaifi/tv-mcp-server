@@ -6,13 +6,11 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.function.LongSupplier;
 
 /** One task per server, independent of the navigation lock. Never retain or log the goal. */
 final class TaskTools {
     static final int TIMEOUT_MS = 120_000;
     private final Device device;
-    private final LongSupplier clock;
     private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, r -> {
         Thread thread = new Thread(r, "tvmcp-task-watchdog");
         thread.setDaemon(true);
@@ -22,9 +20,8 @@ final class TaskTools {
     private long deadline;
     private ScheduledFuture<?> alarm;
 
-    TaskTools(Device device, LongSupplier clock) {
+    TaskTools(Device device) {
         this.device = device;
-        this.clock = clock;
         timer.setRemoveOnCancelPolicy(true);
     }
 
@@ -62,7 +59,7 @@ final class TaskTools {
     }
 
     private ToolResult renew() {
-        deadline = clock.getAsLong() + TIMEOUT_MS;
+        deadline = device.elapsedRealtimeMs() + TIMEOUT_MS;
         if (alarm != null) alarm.cancel(false);
         alarm = timer.schedule(this::expire, TIMEOUT_MS, TimeUnit.MILLISECONDS);
         return ToolResult.ok("Active task_id: " + id + ". Timeout: 120 seconds.",
@@ -71,7 +68,7 @@ final class TaskTools {
 
     // A cancelled callback can already be waiting for this lock. Check the current deadline.
     synchronized void expire() {
-        if (id != null && clock.getAsLong() >= deadline) finish();
+        if (id != null && device.elapsedRealtimeMs() >= deadline) finish();
     }
 
     private void finish() {

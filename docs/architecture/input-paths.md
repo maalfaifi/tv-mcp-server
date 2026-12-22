@@ -14,16 +14,24 @@ Without root or system signature, Android apps can't inject keys, capture screen
 
 ## The pattern
 
-1. **One interface per capability** in `core/`: `Keys`, `Media` (playback state + `tv_media`), `Volume`, `Screenshots`,
-   `Keyboard` (server IME).
-2. **Two implementations**: `.Adb` (KeyServer or `input`, `dumpsys`, `media volume`, `screencap`, `ime set`),
-   `.Accessibility` (through `core/InputBackend`, implemented by `android/AccessibilityInput`). No accessibility version of
-   screenshots, playback state, seeking, IME: they refuse (4).
-3. **One resolver**, `core/Backends`: picks once per call, never mixes. Link connected → ADB, else accessibility (default).
-   Dropped link reconnects in background, never waited for.
-4. **Tools never check ADB.** Impossible on a path = one error, `Backends.needsAdb` (`permission-missing`,
-   `details.permission: local_adb`): what needs USB debugging, why, whether anything was sent, what user can do.
-5. **Safety floor runs in tools**, before any send: same on both paths.
+1. **One interface**, `core/Platform`: capabilities (`Keys`, `Media` = playback state + `tv_media`, `Volume`,
+   `Screenshots`, `Keyboard` = server IME), what works now, and the wording of errors.
+2. **`StandardPlatform`** (`core/`): accessibility + AudioManager, through `core/InputBackend` (implemented by
+   `android/AccessibilityInput`). No screenshots, playback state, seeking or IME yet: they refuse (5).
+3. **`LegacyPlatform`** (`core/legacy/`): wraps the standard one, overrides what ADB does better (KeyServer or `input`,
+   `dumpsys`, `media volume`, `screencap`, `ime set`). Picks per capability request; a tool takes a capability once per
+   call, so a call never mixes. Link connected → ADB, else the standard platform. Dropped link reconnects in background,
+   never waited for.
+4. **One chooser**, `android/PlatformFactory`. Today: legacy around standard on **every** Android version. The Android 13+
+   switch (standard alone, no ADB) is decided (A28) but **not on yet**.
+5. **Tools never know the path.** Impossible = one error from the platform: what, why, whether anything was sent, what the
+   user can do. Legacy words it as missing USB debugging (`permission-missing`, `details.permission: local_adb`), standard
+   as `action-unsupported`.
+6. **Safety floor runs in tools**, before any send: same on both paths.
+
+ADB code lives only in `core/legacy/`, `android/legacy/`, `shell/legacy/`. `ArchitectureTest` fails on ADB elsewhere, or on
+the Android version read outside `android/` and the standard platform. Allowed: `PlatformFactory`, and the wire
+capability `local_adb`.
 
 Force a path: `DumpReceiver --es input_backend accessibility|adb|auto` ([debugging](../guides/debugging.md)).
 

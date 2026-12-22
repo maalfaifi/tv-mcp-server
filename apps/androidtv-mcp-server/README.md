@@ -19,11 +19,12 @@ All 16 contract tools. Not built: events ([protocol/README.md](../../protocol/RE
 
 | Path | What |
 |---|---|
-| `src/app/androidtv/mcpserver/core/` | Pure Java (no `android.*`), runs and tested on Mac JVM: strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry + result builders, tools, snapshot pipeline, `Navigator`, `SafetyFloor`, `Confirmations`, two input paths (`Keys`, `Media`, `Volume`, `Screenshots`, `Keyboard`, picked by `Backends`), token + install-id storage (`Secrets`), "Allow full access" (`FullAccessSetup`, `FullAccessLabels`, `FullAccessDevice`) |
-| `src/app/androidtv/mcpserver/core/adb/` | ADB client: `AdbMessage` (framing), `AdbKeys` (key format, signature), `AdbConnection` (handshake, streams), `AdbKeyStore`, `LocalAdbLink` (lazy link + states) |
+| `src/app/androidtv/mcpserver/core/` | Pure Java (no `android.*`), runs and tested on Mac JVM: strict JSON (`Json`), HTTP/1.1 server (`HttpServer`), `BearerAuth`, MCP dispatch (`McpServer`, `McpHttpHandler`), tool registry + result builders, tools, snapshot pipeline, `Navigator`, `SafetyFloor`, `Confirmations`, `Platform` (`Keys`, `Media`, `Volume`, `Screenshots`, `Keyboard`) and `StandardPlatform`, token + install-id storage (`Secrets`) |
+| `src/app/androidtv/mcpserver/core/legacy/` | Everything ADB: `LegacyPlatform` and its capabilities, "Allow full access" (`FullAccessSetup`, `FullAccessLabels`, `FullAccessDevice`) |
+| `src/app/androidtv/mcpserver/core/legacy/adb/` | ADB client: `AdbMessage` (framing), `AdbKeys` (key format, signature), `AdbConnection` (handshake, streams), `AdbKeyStore`, `LocalAdbLink` (lazy link + states) |
 | `src/app/androidtv/mcpserver/core/relay/` | Relay client: `WebSocketClient` (RFC 6455), `RelayHttp`, `RelayPairing` (device grant), `RelayStore` (`files/relay/`), `RelaySession`/`RelayLink` (connection loop), `RelayStatus`, `QrCode` |
-| `src/app/androidtv/mcpserver/shell/` | `KeyServer`: runs as shell user via `app_process`, injects keys with `InputManager`, sends media transport controls |
-| `src/app/androidtv/mcpserver/android/` | Foreground `McpServerService` hosts server; `MainActivity` (server's own screen: state, actions) + look: `TvUi` (view factories), `Glass` (backdrop, panes), generated `Tokens` ([design language](../../docs/reference/design-language.md)); `BootReceiver`; `DeviceInfoProvider` (tv_info facts); `TvAccessibilityService`; `AccessibilityInput` (accessibility path's global actions + AudioManager); `TvmcpIme` (keyboard); `Discovery` (mDNS); `NodeCapture` (node trees to core model, password/PIN text masked here); `AndroidDevice` (core `Device`: tree, global actions, app + link starts); `AndroidFullAccessDevice`, `FullAccessRunner` ("Allow full access"); `DumpReceiver` (debug dumps, knobs) |
+| `src/app/androidtv/mcpserver/shell/legacy/` | `KeyServer`: runs as shell user via `app_process`, injects keys with `InputManager`, sends media transport controls |
+| `src/app/androidtv/mcpserver/android/` | Foreground `McpServerService` hosts server; `MainActivity` (server's own screen: state, actions) + look: `TvUi` (view factories), `Glass` (backdrop, panes), generated `Tokens` ([design language](../../docs/reference/design-language.md)); `BootReceiver`; `DeviceInfoProvider` (tv_info facts); `TvAccessibilityService`; `AccessibilityInput` (accessibility path's global actions + AudioManager); `TvmcpIme` (keyboard); `Discovery` (mDNS); `NodeCapture` (node trees to core model, password/PIN text masked here); `AndroidDevice` (core `Device`: tree, global actions, app + link starts); `PlatformFactory` (the only chooser of the platform), `PlatformSetup` (what its setup shows on `MainActivity`), `legacy/` (`FullAccess`, `AndroidFullAccessDevice`); `DumpReceiver` (debug dumps, knobs) |
 | `AndroidManifest.xml`, `res/` | minSdk 26, targetSdk 34 (Play Protect blocks low targetSdk), Leanback + normal launcher, vector banner; `values/colors.xml` generated |
 | `build.sh` | Release APK `build/androidtv-mcp-server.apk`, or debug ([variants](../../docs/guides/build-and-install.md#release-and-debug-builds)) |
 | `test.sh` | Mac JVM tests for core + contract check |
@@ -52,12 +53,13 @@ apps/androidtv-mcp-server/test.sh      # also run by scripts/test.sh
 | Area | Tests | Runs against |
 |---|---|---|
 | JSON, MCP dispatch, auth, HTTP, snapshots, simple tools | `JsonTest`, `McpServerTest`, `BearerAuthTest`, `HttpServerTest`, `SnapshotTest`, `RealDumpsTest`, `ToolsTest` | real sockets; `FakeTv` replaying real dumps (`tests/fixtures/`) |
-| ADB link, keys, screenshots | `AdbWireTest`, `LocalAdbTest`, `KeyToolTest`, `KeyServerClientTest`, `ScreenshotTest`, `ScreenStillTest` | `FakeAdbd`, small adbd on real socket |
+| ADB link, keys, screenshots | `AdbWireTest`, `LocalAdbTest`, `KeyToolTest`, `KeyServerClientTest`, `ScreencapTest`, `ScreenshotTest`, `ScreenStillTest` | `FakeAdbd`, small adbd on real socket |
 | Safety floor (English, Arabic), own screen | `SafetyFloorTest`, `OwnScreenTest` | real launcher, Settings dumps |
 | Focus, select, navigation | `NavigatorTest`, `FocusToolsTest`, `SearchNavigationTest` | `GridTv`, fake Google TV home |
 | Playback, media, volume | `MediaDumpTest`, `PlaybackTest`, `MediaToolTest`, `VolumeToolTest` | real `dumpsys` output (`tests/fixtures/dumpsys`) |
-| Typing | `TypeToolTest` | `FieldTv`, fake search screen |
-| Input paths | `BackendsTest` | |
+| Typing | `TypeToolTest`, `ImeSwitchTest` | `FieldTv`, fake search screen |
+| Input paths: choice, each path, same results on both | `LegacyPlatformTest`, `PlatformPathTest`, `ToolBehaviorTest` | `FakeTv`, `FakeInput` |
+| ADB only in `legacy/` | `ArchitectureTest` | the sources |
 | Allow full access | `FullAccessTest` | `SettingsTv`, scripted Settings + prompt |
 | Relay client | `WebSocketClientTest`, `RelayHttpTest`, `RelayPairingTest`, `RelayStoreTest`, `RelayLinkTest` (end to end), `QrCodeTest` | `FakeWsServer` on real socket, scripted relay |
 

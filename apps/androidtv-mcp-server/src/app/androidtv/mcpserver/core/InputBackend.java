@@ -1,7 +1,7 @@
 package app.androidtv.mcpserver.core;
 
 /**
- * The platform calls behind the accessibility path ({@link Keys.Accessibility}, {@link Volume.Accessibility}): what
+ * The platform calls behind the accessibility path ({@link StandardKeys}, {@link StandardVolume}): what
  * a normal app with the server's AccessibilityService can do without Developer options: global actions, media
  * keys and the music stream through AudioManager. Android: {@code android/AccessibilityInput}; tests use a fake.
  */

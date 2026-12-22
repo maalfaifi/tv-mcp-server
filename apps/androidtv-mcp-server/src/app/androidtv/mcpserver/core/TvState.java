@@ -75,17 +75,15 @@ public final class TvState {
             + "Accessibility > AskRemote. Then call tv_info to check.";
 
     public final Device device;
-    /** The server's own ADB link (its status for tv_info), or null in builds without one. */
-    public final LocalAdb adb;
-    /** The path resolver: every capability with an ADB and an accessibility way goes through it. */
-    public final Backends paths;
+    /** Everything beyond reading the screen: keys, media, volume, screenshots, the server keyboard. */
+    public final Platform platform;
     public final RefRegistry registry = new RefRegistry();
     /** The one-action gate: who holds it (null, {@link #ACTION} or {@link #HOUSEKEEPING}), guarded by gate. */
     private final Object gate = new Object();
     private Object holder;
     private static final Object ACTION = new Object();
     private static final Object HOUSEKEEPING = new Object();
-    /** How long an action waits for housekeeping (the IME recovery: a few ADB calls) before device-busy. */
+    /** How long an action waits for housekeeping (the keyboard recovery) before device-busy. */
     static final long HOUSEKEEPING_WAIT_MS = 10_000;
     /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
     public final Confirmations confirmations = new Confirmations();
@@ -98,42 +96,22 @@ public final class TvState {
     /** Timing logs. */
     public Log log = Log.NONE;
 
-    /** Whether this build has screenshots / key injection (hints only suggest what exists). */
-    public boolean screenshots;
-    public boolean keys;
-
-    public TvState(Device device) {
-        this(device, null);
-    }
-
-    public TvState(Device device, LocalAdb adb) {
-        this(device, local(adb), null);
-    }
-
-    /** ime: the server keyboard over the link, or null. */
-    TvState(Device device, ServerFactory.Local local, ImeSwitch ime) {
+    /** platform gets this object while it is being built: it may keep it, not use it yet, except for {@link #device}. */
+    public TvState(Device device, Platform.Factory platform) {
         this.device = device;
-        this.adb = local.adb;
-        this.paths = new Backends(this, local, ime);
-        this.screenshots = paths.hasScreenshots();
-    }
-
-    private static ServerFactory.Local local(LocalAdb adb) {
-        ServerFactory.Local l = new ServerFactory.Local();
-        l.adb = adb;
-        return l;
+        this.platform = platform.create(this);
     }
 
     /**
-     * A screenshot now; unavailable (never an exception) when the path has none or it failed; blocked, without
+     * A screenshot now; unavailable (never an exception) when the platform has none or it failed; blocked, without
      * capturing, while the server's own screen is in front ({@link OwnScreen}).
      */
     public ScreenCapture.Shot shoot(int maxSide, boolean png) {
         if (device.ownScreen() != null) return ScreenCapture.Shot.blocked();
         try {
-            return paths.screenshots().take(maxSide, png);
+            return platform.screenshots().take(maxSide, png);
         } catch (IOException e) {
-            return ScreenCapture.Shot.unavailable();
+            return ScreenCapture.Shot.unavailable(platform.why(Platform.Gap.ATTACHED_SCREENSHOT));
         }
     }
 
@@ -144,7 +122,13 @@ public final class TvState {
     }
 
     public static ToolResult permissionMissing() {
-        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF);
+        return permissionMissing(false);
+    }
+
+    /** committed: earlier steps of the call went through. */
+    static ToolResult permissionMissing(boolean committed) {
+        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + (committed
+                ? " Earlier steps of this call went through; look before retrying." : ""), false, committed);
         @SuppressWarnings("unchecked")
         Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
         error.put("details", Json.obj("permission", "accessibility"));
@@ -156,8 +140,7 @@ public final class TvState {
         o.region = region;
         o.maxElements = maxElements;
         o.appLabel = device::appLabel;
-        o.screenshots = screenshots;
-        o.keys = keys;
+        o.sight = Sight.of(platform);
         o.ownScreen = device.ownScreen();
         String imeId = device.imeId();
         o.ownImePackage = imeId == null ? null : imeId.substring(0, Math.max(0, imeId.indexOf('/')));
@@ -180,7 +163,7 @@ public final class TvState {
         SnapshotBuilder.Options o = options(region, maxElements);
         o.captureStatus = captureStatus;
         Snapshot s = SnapshotBuilder.build(screen, registry, o);
-        if (playbackMaxAgeMs >= 0) s.setPlayback(paths.media().playback(playbackMaxAgeMs));
+        if (playbackMaxAgeMs >= 0) s.setPlayback(platform.media().playback(playbackMaxAgeMs));
         return s;
     }
 
@@ -192,6 +175,15 @@ public final class TvState {
     /** A snapshot without playback: intermediate looks that never reach a result. */
     public Snapshot look() throws Failure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
+    }
+
+    /** {@link #look()} in the middle of an action; committed: earlier steps of the call went through. */
+    Snapshot look(boolean committed) throws Failure {
+        try {
+            return look();
+        } catch (Failure f) {
+            throw new Failure(permissionMissing(committed), committed);
+        }
     }
 
     public Snapshot snapshot() throws Failure {
@@ -289,8 +281,8 @@ public final class TvState {
      */
     public boolean needsSight(Snapshot s) {
         if (!"opaque".equals(s.tree) && !"none".equals(s.tree)) return false;
-        if (!paths.screenshots().available()) return false;
-        Map<String, Object> p = s.playback != null ? s.playback : paths.media().playback(PLAYBACK_TTL_MS);
+        if (!platform.screenshots().available()) return false;
+        Map<String, Object> p = s.playback != null ? s.playback : platform.media().playback(PLAYBACK_TTL_MS);
         return p == null || !videoPlaying(p);
     }
 
@@ -309,7 +301,7 @@ public final class TvState {
     public String stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
         int[] grabs = {0};
-        Screenshots screen = paths.screenshots();
+        Screenshots screen = platform.screenshots();
         String r = ScreenStill.await(() -> {
             grabs[0]++;
             try {
@@ -459,10 +451,9 @@ public final class TvState {
             Map<String, Object> change = ChangeSummary.diff(run.action, before, after, elapsed, settled);
             Map<String, Object> sc = Json.obj("change", change);
             if (after.epochId != before.epochId) sc.put("snapshot", after.json);
-            Map<String, Object> capture = shot == null ? null : shot.json();
-            if (capture != null) sc.put("capture", capture);
+            if (shot != null) sc.put("capture", shot.json());
             if (extra != null) extra.add(sc);
-            return attach(ToolResult.ok(Render.change(change, after, capture), sc), shot);
+            return attach(ToolResult.ok(Render.change(change, after, shot), sc), shot);
         } finally {
             release();
         }
@@ -492,10 +483,5 @@ public final class TvState {
         error.structured.put("change", change);
         ToolResult r = error.withText(error.text + "\n" + Render.change(change, after, null));
         return r;
-    }
-
-    /** Capture metadata when no screenshot could be taken (no link, or it failed): not an error. */
-    public static Map<String, Object> unavailableCapture() {
-        return ScreenCapture.Shot.unavailable().json();
     }
 }
