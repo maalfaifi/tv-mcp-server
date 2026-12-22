@@ -56,6 +56,9 @@ public interface InputBackend {
     /** AudioManager.dispatchMediaKeyEvent, down then up; false if it could not be dispatched. */
     boolean mediaKey(int keycode);
 
+    /** The accessibility service's own connection to text fields, or null (before Android 13, or service off). */
+    TextInput textInput();
+
     /** STREAM_MUSIC now (index -1 when unknown). */
     AudioDump.Music volume();
 

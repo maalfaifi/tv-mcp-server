@@ -40,6 +40,7 @@ public class LegacyPlatformTest {
 
     private LegacyPlatform platform(File imeState) {
         LegacyPlatform.Parts parts = Platforms.parts(tv.adb, new FakeTv().codec);
+        parts.ime = tv.ime;
         parts.imeState = imeState;
         return (LegacyPlatform) new TvState(tv, state -> {
             standard = new StandardPlatform(state, input, parts.codec);

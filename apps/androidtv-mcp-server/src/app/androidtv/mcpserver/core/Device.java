@@ -44,6 +44,11 @@ public interface Device {
     /** Foreground package from accessibility events, or null if unknown. */
     String foregroundPackage();
 
+    /** The server's own package, or null if unknown. */
+    default String ownPackage() {
+        return null;
+    }
+
     /**
      * The server's own package while its own screen is in front, else null. Its windows and events are never
      * captured, so this is the only way to know ({@link OwnScreen}).
@@ -81,8 +86,8 @@ public interface Device {
     boolean globalAction(String which);
 
     /**
-     * Performs an accessibility action ({@link UiNode#ACT_FOCUS} or {@link UiNode#ACT_CLICK}) on the node with this
-     * source id in this window. False if the node is gone, the action is refused, or the service is off.
+     * Performs an accessibility action ({@link UiNode#ACT_FOCUS}, {@link UiNode#ACT_CLICK} or, on a focused field that
+     * advertises it, {@link UiNode#ACT_IME_ENTER}) on the node with this source id in this window. False if the node is gone, the action is refused, or the service is off.
      */
     boolean nodeAction(int windowId, String nodeId, int action);
 
@@ -91,65 +96,6 @@ public interface Device {
      * refuses, or the service is off. The text is never logged.
      */
     default boolean setText(int windowId, String nodeId, String text) {
-        return false;
-    }
-
-    /** The server IME's input-method id ("pkg/.Class"), or null when this build has none. */
-    default String imeId() {
-        return null;
-    }
-
-    /**
-     * Tells the server IME whether tv_type is using it. Unarmed, the IME switches itself away to another input
-     * method as soon as a field starts input (it has no keys: a user left on it after a crash or a failed switch
-     * back gets their keyboard back without anything else's help).
-     */
-    default void imeArm(boolean armed) {}
-
-    /** True when the server IME is attached to an input field, with input started at or after sinceMs (uptime). */
-    default boolean imeAttached(long sinceMs) {
-        return false;
-    }
-
-    /** The editor the server IME is attached to, as its EditorInfo describes it. */
-    final class ImeEditor {
-        /** android.text.InputType bits. */
-        public final int inputType;
-        /** The editor's app package, or null if it did not say. */
-        public final String packageName;
-
-        public ImeEditor(int inputType, String packageName) {
-            this.inputType = inputType;
-            this.packageName = packageName;
-        }
-
-        /** Why the IME must not type here (a password or PIN editor, another app's editor), or null. */
-        public String refusal(String expectedPackage) {
-            if (UiNode.isPasswordInputType(inputType)) return "password";
-            if (packageName == null || !packageName.equals(expectedPackage)) return "package";
-            return null;
-        }
-    }
-
-    /** The editor the server IME is attached to, or null when none. */
-    default ImeEditor imeEditor() {
-        return null;
-    }
-
-    /**
-     * Commits text through the server IME into the attached field: append = at the end, else replacing all of
-     * it. False when no field is attached, or when the attached editor is a password/PIN editor or belongs to
-     * another package than expectedPackage (the IME checks that itself too). The text is never logged.
-     */
-    default boolean imeCommit(String text, boolean append, String expectedPackage) {
-        return false;
-    }
-
-    /**
-     * The attached field's editor action (search, go, done...), or ENTER when it has none. False if none is
-     * attached, or the attached editor is refused as for {@link #imeCommit}.
-     */
-    default boolean imeSubmit(String expectedPackage) {
         return false;
     }
 }

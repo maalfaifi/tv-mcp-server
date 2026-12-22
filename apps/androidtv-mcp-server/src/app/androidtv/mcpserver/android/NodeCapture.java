@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.lang.reflect.Method;
 import java.util.List;
 
+import app.androidtv.mcpserver.core.Device;
 import app.androidtv.mcpserver.core.UiNode;
 import app.androidtv.mcpserver.core.UiScreen;
 
@@ -196,8 +197,28 @@ final class NodeCapture {
             else if (id == AccessibilityNodeInfo.ACTION_SET_TEXT) a |= UiNode.ACT_SET_TEXT;
             else if (id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) a |= UiNode.ACT_SCROLL_FORWARD;
             else if (id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) a |= UiNode.ACT_SCROLL_BACKWARD;
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    && id == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()) a |= UiNode.ACT_IME_ENTER;
         }
         return a;
+    }
+
+    /** The Android action id for one of the UiNode.ACT_* that {@link Device#nodeAction} performs. */
+    static int androidAction(int act) {
+        switch (act) {
+            case UiNode.ACT_FOCUS:
+                return AccessibilityNodeInfo.ACTION_FOCUS;
+            case UiNode.ACT_CLICK:
+                return AccessibilityNodeInfo.ACTION_CLICK;
+            case UiNode.ACT_IME_ENTER:
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    return AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId();
+                }
+                break;
+            default:
+                break;
+        }
+        throw new IllegalArgumentException("no such node action: " + act);
     }
 
     /**

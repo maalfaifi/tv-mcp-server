@@ -14,7 +14,7 @@ public final class StandardPlatform implements Platform {
     private final Media media;
     private final Volume volume;
     private final StandardScreenshots screenshots;
-    private final Keyboard keyboard = new NoKeyboard();
+    private final Keyboard keyboard;
 
     /** codec: image encoder; null: no screenshots. */
     public StandardPlatform(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
@@ -23,6 +23,7 @@ public final class StandardPlatform implements Platform {
         media = new StandardMedia(keys);
         volume = new StandardVolume(input);
         screenshots = new StandardScreenshots(tv, input, codec);
+        keyboard = new StandardKeyboard(input);
     }
 
     @Override
@@ -91,7 +92,7 @@ public final class StandardPlatform implements Platform {
             case SEEKING:
                 return "this server cannot reach the app's media session";
             default:
-                return "this server cannot switch keyboards";
+                return "typing like a keyboard needs Android 13 or newer";
         }
     }
 
@@ -119,28 +120,5 @@ public final class StandardPlatform implements Platform {
 
     public static String capitalized(String s) {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
-    /** Switching input methods needs WRITE_SECURE_SETTINGS: tv_type has set_text only. */
-    private static final class NoKeyboard implements Keyboard {
-        @Override
-        public boolean available() {
-            return false;
-        }
-
-        @Override
-        public void activate() throws IOException {
-            throw new Unsupported("Typing with the server keyboard", Gap.SERVER_KEYBOARD);
-        }
-
-        @Override
-        public boolean restore() {
-            return true;
-        }
-
-        @Override
-        public boolean recover() {
-            return true;
-        }
     }
 }

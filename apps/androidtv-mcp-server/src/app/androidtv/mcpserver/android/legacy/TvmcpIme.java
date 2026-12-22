@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.android;
+package app.androidtv.mcpserver.android.legacy;
 
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
@@ -11,17 +11,52 @@ import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 
-import app.androidtv.mcpserver.core.Device;
 import app.androidtv.mcpserver.core.Handoff;
+import app.androidtv.mcpserver.core.legacy.ServerIme;
 
 /**
  * The server keyboard, with no visible keys. tv_type makes it the active input method only while it commits
- * text into a field that refuses accessibility set-text (the core {@code Keyboard} switches back afterwards).
+ * text into a field that refuses accessibility set-text ({@code ImeSwitch} switches it on and back).
  * Committed text is never logged or kept. When a field starts input while tv_type is not typing through it
  * (unarmed), it switches itself away to the previous input method.
  */
 public final class TvmcpIme extends InputMethodService {
-    static final String ID = "app.androidtv.mcpserver/.android.TvmcpIme";
+    /** The running IME, for the server's threads. */
+    public static final ServerIme INPUT = new ServerIme() {
+        @Override
+        public String id() {
+            return "app.androidtv.mcpserver/.android.legacy.TvmcpIme";
+        }
+
+        @Override
+        public void arm(boolean on) {
+            armedAt = SystemClock.uptimeMillis();
+            armed = on;
+        }
+
+        @Override
+        public boolean attached(long sinceMs) {
+            TvmcpIme ime = instance;
+            long at = startedAt;
+            return ime != null && at >= 0 && at >= Math.max(sinceMs, armedAt) && ime.getCurrentInputConnection() != null;
+        }
+
+        @Override
+        public Editor editor() {
+            return instance == null || startedAt < 0 ? null : new Editor(editorInputType, editorPackage);
+        }
+
+        @Override
+        public boolean commit(String text, boolean append, String expectedPackage) {
+            return run(expectedPackage, ic -> type(ic, text, append));
+        }
+
+        @Override
+        public boolean submit(String expectedPackage) {
+            final int action = imeAction;
+            return run(expectedPackage, ic -> press(ic, action));
+        }
+    };
     private static final long CALL_TIMEOUT_MS = 3000;
 
     private static volatile TvmcpIme instance;
@@ -30,6 +65,7 @@ public final class TvmcpIme extends InputMethodService {
     private static final long SWITCH_AWAY_DELAY_MS = 300;
     /** True while tv_type types through this IME; when false, the IME switches itself away. */
     private static volatile boolean armed;
+    private static volatile long armedAt;
     private static volatile int imeAction;
     /** The attached editor's EditorInfo inputType and package (onStartInput), checked before every edit. */
     private static volatile int editorInputType;
@@ -82,11 +118,6 @@ public final class TvmcpIme extends InputMethodService {
         }
     }
 
-    /** tv_type sets this while it types through the IME (Device#imeArm). */
-    static void arm(boolean on) {
-        armed = on;
-    }
-
     @Override
     public void onFinishInput() {
         startedAt = -1;
@@ -105,61 +136,41 @@ public final class TvmcpIme extends InputMethodService {
         return false;
     }
 
-    /** True when a field's input started at or after sinceMs (uptime clock). */
-    static boolean attached(long sinceMs) {
-        TvmcpIme ime = instance;
-        long at = startedAt;
-        return ime != null && at >= 0 && at >= sinceMs && ime.getCurrentInputConnection() != null;
-    }
-
-    /** The attached editor, or null when none is attached. */
-    static Device.ImeEditor editor() {
-        if (instance == null || startedAt < 0) return null;
-        return new Device.ImeEditor(editorInputType, editorPackage);
-    }
-
-    /**
-     * Commits text into the attached field (replace: select everything first). Runs on the IME's thread.
-     * Refuses password/PIN editors and editors of another package than expectedPackage.
-     */
-    static boolean commit(String text, boolean append, String expectedPackage) {
-        return run(expectedPackage, ic -> {
-            ic.beginBatchEdit();
-            try {
-                ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
-                int len = et == null || et.text == null ? -1 : et.text.length();
-                if (len >= 0) {
-                    int start = et.startOffset;
-                    if (append) ic.setSelection(start + len, start + len);
-                    else ic.setSelection(start, start + len);
-                } else if (!append) {
-                    ic.performContextMenuAction(android.R.id.selectAll);
-                }
-                return ic.commitText(text, 1);
-            } finally {
-                ic.endBatchEdit();
+    /** Replace: selects everything first. */
+    private static boolean type(InputConnection ic, String text, boolean append) {
+        ic.beginBatchEdit();
+        try {
+            ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+            int len = et == null || et.text == null ? -1 : et.text.length();
+            if (len >= 0) {
+                int start = et.startOffset;
+                if (append) ic.setSelection(start + len, start + len);
+                else ic.setSelection(start, start + len);
+            } else if (!append) {
+                ic.performContextMenuAction(android.R.id.selectAll);
             }
-        });
+            return ic.commitText(text, 1);
+        } finally {
+            ic.endBatchEdit();
+        }
     }
 
-    /** The field's editor action (search, go, done...), else ENTER. Refuses editors as {@link #commit} does. */
-    static boolean submit(String expectedPackage) {
-        final int action = imeAction;
-        return run(expectedPackage, ic -> {
-            if (action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE) {
-                return ic.performEditorAction(action);
-            }
-            long now = SystemClock.uptimeMillis();
-            boolean down = ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0));
-            boolean up = ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
-            return down && up;
-        });
+    /** The field's editor action, else ENTER. */
+    private static boolean press(InputConnection ic, int action) {
+        if (action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE) {
+            return ic.performEditorAction(action);
+        }
+        long now = SystemClock.uptimeMillis();
+        boolean down = ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0));
+        boolean up = ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
+        return down && up;
     }
 
     private interface Edit {
         boolean apply(InputConnection ic);
     }
 
+    /** Runs edit on the IME's thread, unless the editor is refused. */
     private static boolean run(String expectedPackage, Edit edit) {
         final TvmcpIme ime = instance;
         if (ime == null) return false;
@@ -169,8 +180,8 @@ public final class TvmcpIme extends InputMethodService {
             EditorInfo ei = ime.getCurrentInputEditorInfo();
             // Never type into a password/PIN editor or another app's editor, whatever the server asked.
             boolean allowed = ei != null && startedAt >= 0
-                    && new Device.ImeEditor(editorInputType, editorPackage).refusal(expectedPackage) == null
-                    && new Device.ImeEditor(ei.inputType, ei.packageName).refusal(expectedPackage) == null;
+                    && new ServerIme.Editor(editorInputType, editorPackage).refusal(expectedPackage) == null
+                    && new ServerIme.Editor(ei.inputType, ei.packageName).refusal(expectedPackage) == null;
             return ic != null && allowed && edit.apply(ic);
         }, CALL_TIMEOUT_MS);
     }

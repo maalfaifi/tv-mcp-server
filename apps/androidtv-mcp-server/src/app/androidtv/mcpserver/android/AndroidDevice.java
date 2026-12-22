@@ -70,8 +70,13 @@ public final class AndroidDevice implements Device {
     }
 
     @Override
+    public String ownPackage() {
+        return context.getPackageName();
+    }
+
+    @Override
     public String ownScreen() {
-        return MainActivity.inFront() ? context.getPackageName() : null;
+        return MainActivity.inFront() ? ownPackage() : null;
     }
 
     @Override
@@ -187,8 +192,7 @@ public final class AndroidDevice implements Device {
         AccessibilityNodeInfo n = NodeCapture.find(root, nodeId);
         if (n == null) return false;
         try {
-            return n.performAction(action == UiNode.ACT_CLICK ? AccessibilityNodeInfo.ACTION_CLICK
-                    : AccessibilityNodeInfo.ACTION_FOCUS);
+            return n.performAction(NodeCapture.androidAction(action));
         } finally {
             n.recycle();
         }
@@ -210,36 +214,6 @@ public final class AndroidDevice implements Device {
         } finally {
             n.recycle();
         }
-    }
-
-    @Override
-    public String imeId() {
-        return TvmcpIme.ID;
-    }
-
-    @Override
-    public void imeArm(boolean armed) {
-        TvmcpIme.arm(armed);
-    }
-
-    @Override
-    public boolean imeAttached(long sinceMs) {
-        return TvmcpIme.attached(sinceMs);
-    }
-
-    @Override
-    public ImeEditor imeEditor() {
-        return TvmcpIme.editor();
-    }
-
-    @Override
-    public boolean imeCommit(String text, boolean append, String expectedPackage) {
-        return TvmcpIme.commit(text, append, expectedPackage);
-    }
-
-    @Override
-    public boolean imeSubmit(String expectedPackage) {
-        return TvmcpIme.submit(expectedPackage);
     }
 
     private static Intent view(String uri, String pkg) {

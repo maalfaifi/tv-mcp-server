@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+import app.androidtv.mcpserver.core.legacy.ServerIme;
 
 /**
  * A fake search screen for tv_type: a search field ("q", set_text works unless {@link #ignoreSetText}), a name
@@ -26,6 +27,10 @@ public final class FieldTv implements Device {
     final Map<String, String> values = new LinkedHashMap<>();
     /** The field with input focus. */
     String focused = "q";
+    long focusedAt;
+    /** Fields with focus advertise the enter action (Android 11+), and refuse it. */
+    boolean nodeEnter;
+    boolean nodeEnterRefused;
     /** The search field advertises set_text but silently ignores it (as some Leanback fields do). */
     boolean ignoreSetText;
     boolean accessibility = true;
@@ -97,7 +102,8 @@ public final class FieldTv implements Device {
         n.focused = id.equals(focused);
         n.hint = hint;
         n.inputType = 0x01;
-        n.actions = UiNode.ACT_FOCUS | UiNode.ACT_CLICK | (id.equals("name") ? 0 : UiNode.ACT_SET_TEXT);
+        n.actions = UiNode.ACT_FOCUS | UiNode.ACT_CLICK | (id.equals("name") ? 0 : UiNode.ACT_SET_TEXT)
+                | (nodeEnter && n.focused ? UiNode.ACT_IME_ENTER : 0);
         String v = values.get(id);
         n.showingHint = v.isEmpty();
         n.text = v.isEmpty() ? hint : v;
@@ -150,6 +156,7 @@ public final class FieldTv implements Device {
     @Override public boolean accessibility() { return accessibility; }
     @Override public long uptimeMs() { return now; }
     @Override public long lastChangeMs() { return lastChange; }
+    @Override public String ownPackage() { return OURS.substring(0, OURS.indexOf('/')); }
     @Override public String foregroundPackage() { return PKG; }
     @Override public void sleep(long ms) { now += ms; }
     @Override public List<App> launcherApps() { return new ArrayList<>(); }
@@ -162,10 +169,19 @@ public final class FieldTv implements Device {
 
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
+        if (action == UiNode.ACT_IME_ENTER) {
+            actions.add("ime_enter " + nodeId);
+            if (nodeEnterRefused) return false;
+            submitted.add(nodeId + ":node-enter");
+            return true;
+        }
         actions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
         if (action == UiNode.ACT_FOCUS && focusRefused) return false;
         if (action == UiNode.ACT_FOCUS && focusIgnored) return true;
-        if (values.containsKey(nodeId)) focused = nodeId;
+        if (values.containsKey(nodeId)) {
+            focused = nodeId;
+            focusedAt = now;
+        }
         lastChange = now;
         return true;
     }
@@ -181,51 +197,70 @@ public final class FieldTv implements Device {
         return true;
     }
 
-    @Override public String imeId() { return OURS; }
-
     /** Whether tv_type has the IME armed now, and every change of it. */
     boolean armed;
     final List<Boolean> armLog = new ArrayList<>();
+    /** What was typed or submitted through a keyboard connection, else {@link #setText}. */
+    private final TextInput fields = new Fields();
 
-    @Override
-    public void imeArm(boolean armed) {
-        this.armed = armed;
-        armLog.add(armed);
-    }
+    /** The accessibility service's connection (Android 13+): there while a field has focus, whatever the keyboard. */
+    final TextInput direct = new TextInput() {
+        @Override public boolean attached(long sinceMs) { return !imeRefuses && focused != null && focusedAt >= sinceMs; }
+        @Override public Editor editor() { return attached(0) ? fields.editor() : null; }
+        @Override public boolean commit(String text, boolean append, String pkg) { return attached(0) && fields.commit(text, append, pkg); }
+        @Override public boolean submit(String pkg) { return attached(0) && fields.submit(pkg); }
+    };
 
-    @Override
-    public boolean imeAttached(long sinceMs) {
-        // Unarmed, the real IME switches itself away instead of taking input.
-        return !imeRefuses && armed && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
-    }
+    public final ServerIme ime = new ServerIme() {
+        @Override public String id() { return OURS; }
+
+        @Override
+        public void arm(boolean on) {
+            armed = on;
+            armLog.add(on);
+        }
+
+        @Override
+        public boolean attached(long sinceMs) {
+            // Unarmed, the real IME switches itself away instead of taking input.
+            return !imeRefuses && armed && defaultIme.equals(OURS) && imeSetAt >= sinceMs && focused != null;
+        }
+
+        @Override public Editor editor() { return attached(0) ? fields.editor() : null; }
+        @Override public boolean commit(String text, boolean append, String pkg) { return attached(0) && fields.commit(text, append, pkg); }
+        @Override public boolean submit(String pkg) { return attached(0) && fields.submit(pkg); }
+    };
 
     /** The field keyboard input goes to. */
     private String imeField() {
         return imeLandsOn != null ? imeLandsOn : focused;
     }
 
-    @Override
-    public ImeEditor imeEditor() {
-        if (!imeAttached(0)) return null;
-        return new ImeEditor(imeField().equals("pw") ? 0x81 : 0x01, editorPackage);
-    }
+    private final class Fields implements TextInput {
+        @Override public boolean attached(long sinceMs) { return true; }
 
-    @Override
-    public boolean imeCommit(String text, boolean append, String expectedPackage) {
-        if (!imeAttached(0) || imeEditor().refusal(expectedPackage) != null) return false; // as TvmcpIme checks
-        typedLog.add(text);
-        String f = imeField();
-        values.put(f, append ? values.get(f) + text : text);
-        if (accessibilityOffAfterText) accessibility = false;
-        lastChange = now;
-        return true;
-    }
+        @Override
+        public Editor editor() {
+            return new Editor(imeField().equals("pw") ? 0x81 : 0x01, editorPackage);
+        }
 
-    @Override
-    public boolean imeSubmit(String expectedPackage) {
-        if (!imeAttached(0) || imeEditor().refusal(expectedPackage) != null) return false;
-        submitted.add(imeField() + ":ime-action");
-        return true;
+        @Override
+        public boolean commit(String text, boolean append, String expectedPackage) {
+            if (editor().refusal(expectedPackage) != null) return false; // as the real ones check
+            typedLog.add(text);
+            String f = imeField();
+            values.put(f, append ? values.get(f) + text : text);
+            if (accessibilityOffAfterText) accessibility = false;
+            lastChange = now;
+            return true;
+        }
+
+        @Override
+        public boolean submit(String expectedPackage) {
+            if (editor().refusal(expectedPackage) != null) return false;
+            submitted.add(imeField() + ":ime-action");
+            return true;
+        }
     }
 
     /** The id inside the single quotes ImeSwitch puts around it. */

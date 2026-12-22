@@ -25,7 +25,7 @@ public class ImeSwitchTest {
     public void testRecoverAfterACrashLeftOurKeyboard() {
         tv.defaultIme = FieldTv.OURS;
         tv.enabledImes = FieldTv.OURS + ":" + FieldTv.LATIN + ";123:" + FieldTv.BRIDGE;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        ImeSwitch s = new ImeSwitch(tv.adb, tv.ime, null);
         T.eq(true, s.recover());
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq(false, s.recover()); // nothing to do now
@@ -50,14 +50,14 @@ public class ImeSwitchTest {
         }
         tv.defaultIme = FieldTv.OURS;
         tv.enabledImes = FieldTv.OURS + ":" + nested;
-        T.eq(true, new ImeSwitch(tv.adb, FieldTv.OURS).recover());
+        T.eq(true, new ImeSwitch(tv.adb, tv.ime, null).recover());
         T.eq(nested, tv.defaultIme);
     }
 
     public void testRecoverNeverOverwritesWhatTypingWillRestore() throws Exception {
         tv.defaultIme = FieldTv.BRIDGE;
         tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        ImeSwitch s = new ImeSwitch(tv.adb, tv.ime, null);
         s.activate(); // remembers BRIDGE
         T.eq(true, s.recover()); // e.g. a stray call: falls back to the best other enabled one
         T.eq(FieldTv.LATIN, tv.defaultIme);
@@ -82,7 +82,7 @@ public class ImeSwitchTest {
         Files.write(f.toPath(), "com.gone.ime/.GoneIme".getBytes(StandardCharsets.UTF_8));
         tv.defaultIme = FieldTv.OURS;
         tv.enabledImes = FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + FieldTv.LATIN; // the saved one was uninstalled
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        ImeSwitch s = new ImeSwitch(tv.adb, tv.ime, f);
         T.eq(true, s.recover());
         T.eq(FieldTv.LATIN, tv.defaultIme); // a real keyboard, not the keyless bridge listed first
         T.eq(false, f.exists());
@@ -91,7 +91,7 @@ public class ImeSwitchTest {
     public void testRestoreWhenThePreviousKeyboardWentAwayMidTyping() throws Exception {
         tv.enabledImes = VENDOR + ":" + FieldTv.LATIN;
         tv.defaultIme = VENDOR;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS);
+        ImeSwitch s = new ImeSwitch(tv.adb, tv.ime, null);
         s.activate();
         tv.enabledImes = FieldTv.LATIN + ":" + FieldTv.OURS; // VENDOR uninstalled while ours was active
         T.eq(true, s.restore());
@@ -105,12 +105,12 @@ public class ImeSwitchTest {
     public void testThePreviousKeyboardIsKeptOnDiskUntilSwitchedBack() throws Exception {
         File f = stateFile();
         tv.enabledImes = FieldTv.BRIDGE + ":" + FieldTv.LATIN;
-        ImeSwitch s = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        ImeSwitch s = new ImeSwitch(tv.adb, tv.ime, f);
         s.activate();
         T.eq(true, s.interrupted());
         T.eq(FieldTv.LATIN, new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         // The server dies here. A new one restores the user's own keyboard, not the first enabled one.
-        ImeSwitch after = new ImeSwitch(tv.adb, FieldTv.OURS, f);
+        ImeSwitch after = new ImeSwitch(tv.adb, tv.ime, f);
         T.eq(true, after.recover());
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq(false, f.exists());

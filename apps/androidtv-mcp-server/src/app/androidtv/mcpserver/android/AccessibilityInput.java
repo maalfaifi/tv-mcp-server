@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.InputBackend;
 import app.androidtv.mcpserver.core.ScreenCapture;
+import app.androidtv.mcpserver.core.TextInput;
 
 /**
  * {@link InputBackend} on the TV without USB debugging: the AccessibilityService's global actions (the D-pad ones
@@ -54,6 +55,12 @@ final class AccessibilityInput implements InputBackend {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    @Override
+    public TextInput textInput() {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        return s == null ? null : s.textInput();
     }
 
     @Override

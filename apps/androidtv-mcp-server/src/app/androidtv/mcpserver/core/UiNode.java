@@ -19,6 +19,8 @@ public final class UiNode {
     public static final int ACT_SET_TEXT = 8;
     public static final int ACT_SCROLL_FORWARD = 16;
     public static final int ACT_SCROLL_BACKWARD = 32;
+    /** The keyboard's enter key on this field (Android 11+; only while it has input focus). */
+    public static final int ACT_IME_ENTER = 64;
 
     /**
      * Device-side identity of the node within its window: AccessibilityNodeInfo's source node id. Never derived

@@ -55,6 +55,14 @@ public final class FakeInput implements InputBackend {
         return accept;
     }
 
+    /** The connection to text fields; null as before Android 13. */
+    public TextInput text;
+
+    @Override
+    public TextInput textInput() {
+        return text;
+    }
+
     @Override
     public AudioDump.Music volume() {
         AudioDump.Music m = new AudioDump.Music();

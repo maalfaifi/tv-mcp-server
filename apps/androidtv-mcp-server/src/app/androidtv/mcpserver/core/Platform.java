@@ -22,7 +22,7 @@ public interface Platform {
         ATTACHED_SCREENSHOT,
         PLAYBACK_STATE,
         SEEKING,
-        SERVER_KEYBOARD
+        KEYBOARD
     }
 
     /** What works at this moment, for tv_info. */

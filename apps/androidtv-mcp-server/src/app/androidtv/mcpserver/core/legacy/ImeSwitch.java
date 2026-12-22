@@ -25,8 +25,9 @@ public final class ImeSwitch implements Keyboard {
     static final long TIMEOUT_MS = 5000;
 
     private final LocalAdb adb;
-    /** Our input-method id, e.g. "app.androidtv.mcpserver/.android.TvmcpIme". */
-    final String ours;
+    private final ServerIme ime;
+    /** Its id. */
+    private final String ours;
     /**
      * Private-storage file holding the user's input method while ours is active (written before switching,
      * deleted once switched back), so a restart after a crash restores the user's own keyboard; null: none.
@@ -35,13 +36,10 @@ public final class ImeSwitch implements Keyboard {
     /** The user's input method to restore, set by {@link #activate()}. */
     private String previous;
 
-    public ImeSwitch(LocalAdb adb, String ours) {
-        this(adb, ours, null);
-    }
-
-    public ImeSwitch(LocalAdb adb, String ours, File state) {
+    public ImeSwitch(LocalAdb adb, ServerIme ime, File state) {
         this.adb = adb;
-        this.ours = ours;
+        this.ime = ime;
+        ours = ime.id();
         this.state = state;
     }
 
@@ -50,9 +48,10 @@ public final class ImeSwitch implements Keyboard {
         return adb.status().connected();
     }
 
-    /** Switches to our IME. Throws if the link fails (then call {@link #restore()} anyway). */
+    /** Switches to our IME. Throws if the link fails. */
     @Override
     public void activate() throws IOException {
+        ime.arm(true); // ours on purpose: it must not switch itself away now
         String prev = get(GET_DEFAULT);
         if (prev == null || same(prev, ours)) prev = otherEnabled();
         previous = prev;
@@ -64,7 +63,31 @@ public final class ImeSwitch implements Keyboard {
     /** Puts the user's input method back and checks it took; true if the default is no longer ours. */
     @Override
     public boolean restore() {
-        return restoreTo(previous);
+        try {
+            return restoreTo(previous);
+        } finally {
+            ime.arm(false); // if ours is still the default, it switches itself away at the next field
+        }
+    }
+
+    @Override
+    public boolean attached(long sinceMs) {
+        return ime.attached(sinceMs);
+    }
+
+    @Override
+    public Editor editor() {
+        return ime.editor();
+    }
+
+    @Override
+    public boolean commit(String text, boolean append, String expectedPackage) {
+        return ime.commit(text, append, expectedPackage);
+    }
+
+    @Override
+    public boolean submit(String expectedPackage) {
+        return ime.submit(expectedPackage);
     }
 
     /**

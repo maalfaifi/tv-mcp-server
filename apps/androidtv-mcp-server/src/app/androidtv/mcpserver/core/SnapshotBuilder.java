@@ -44,8 +44,8 @@ public final class SnapshotBuilder {
         public Function<String, String> appLabel = p -> null;
         /** What works now where the tree does not help: hints only suggest that. */
         Sight sight = new Sight(false, false);
-        /** The server IME's package, or null when this build has none. */
-        public String ownImePackage;
+        /** The server's package, whose IME is the server keyboard; null if unknown. */
+        public String ownPackage;
         /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */
         public String captureStatus;
         /**
@@ -257,7 +257,7 @@ public final class SnapshotBuilder {
         if (imeVisible && focus != null && "text_field".equals(focus.role)) imeTarget = focus.ref;
         Map<String, Object> ime = Json.obj("visible", imeVisible,
                 "package", screen.imePackage == null ? null : clip(screen.imePackage, 200),
-                "tvmcp_ime", screen.imePackage != null && screen.imePackage.equals(opt.ownImePackage),
+                "tvmcp_ime", screen.imePackage != null && screen.imePackage.equals(opt.ownPackage),
                 "target", imeTarget);
         Map<String, Object> focusJson = null;
         if (focus != null) {

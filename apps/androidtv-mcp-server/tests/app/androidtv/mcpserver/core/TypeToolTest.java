@@ -16,7 +16,7 @@ public class TypeToolTest {
     private final McpServer server;
 
     public TypeToolTest() throws Exception {
-        server = RealContract.server(tv, tv.adb);
+        server = RealContract.server(tv);
     }
 
     private Map<String, Object> call(String tool, String args) {
@@ -240,14 +240,14 @@ public class TypeToolTest {
     }
 
     public void testEditorRefusals() {
-        T.eq(null, new Device.ImeEditor(0x01, "a.b").refusal("a.b"));
-        T.eq("password", new Device.ImeEditor(0x81, "a.b").refusal("a.b")); // text password
-        T.eq("password", new Device.ImeEditor(0x91, "a.b").refusal("a.b")); // visible password
-        T.eq("password", new Device.ImeEditor(0xE1, "a.b").refusal("a.b")); // web password
-        T.eq("password", new Device.ImeEditor(0x12, "a.b").refusal("a.b")); // number password (PIN)
-        T.eq(null, new Device.ImeEditor(0x02, "a.b").refusal("a.b"));
-        T.eq("package", new Device.ImeEditor(0x01, "c.d").refusal("a.b"));
-        T.eq("package", new Device.ImeEditor(0x01, null).refusal("a.b"));
+        T.eq(null, new TextInput.Editor(0x01, "a.b").refusal("a.b"));
+        T.eq("password", new TextInput.Editor(0x81, "a.b").refusal("a.b")); // text password
+        T.eq("password", new TextInput.Editor(0x91, "a.b").refusal("a.b")); // visible password
+        T.eq("password", new TextInput.Editor(0xE1, "a.b").refusal("a.b")); // web password
+        T.eq("password", new TextInput.Editor(0x12, "a.b").refusal("a.b")); // number password (PIN)
+        T.eq(null, new TextInput.Editor(0x02, "a.b").refusal("a.b"));
+        T.eq("package", new TextInput.Editor(0x01, "c.d").refusal("a.b"));
+        T.eq("package", new TextInput.Editor(0x01, null).refusal("a.b"));
     }
 
     public void testSubmitAfterSetTextUsesTheEditorAction() {
@@ -446,5 +446,86 @@ public class TypeToolTest {
         T.eq(false, map(map(sc(call("snapshot", "{}")).get("snapshot")).get("ime")).get("tvmcp_ime"));
         tv.defaultIme = FieldTv.OURS;
         T.eq(true, map(map(sc(call("snapshot", "{}")).get("snapshot")).get("ime")).get("tvmcp_ime"));
+    }
+
+    // ---------------------------------------------------------------------------------- without ADB
+
+    private final FakeInput input = new FakeInput();
+
+    /** This fake TV on the no-ADB platform alone. */
+    private McpServer standard() throws Exception {
+        return RealContract.server(tv, Platforms.standard(input));
+    }
+
+    private Map<String, Object> typeOn(McpServer s, String args) {
+        return map(s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"type\","
+                + "\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
+    }
+
+    public void testWithoutAKeyboardTheFieldsEnterActionSubmits() throws Exception {
+        tv.nodeEnter = true;
+        tv.focused = "name";
+        Map<String, Object> r = typeOn(standard(), "{\"text\":\"" + ARABIC + "\",\"ref\":1,\"submit\":true}");
+        T.eq("set_text", field(r).get("method"));
+        T.eq(ARABIC, tv.values.get("q"));
+        T.eq(Arrays.asList("set_text q", "focus q", "ime_enter q"), tv.actions); // focused first: it goes there only
+        T.eq(Arrays.asList("q:node-enter"), tv.submitted);
+        T.contains((String) map(sc(r).get("change")).get("action"), ", then submitted");
+        T.eq(0, tv.adb.ran.size());
+    }
+
+    public void testAnEnterActionThatIsMissingOrRefusedIsNeverReportedAsSubmitted() throws Exception {
+        for (boolean refused : new boolean[] {false, true}) {
+            tv.nodeEnter = refused;
+            tv.nodeEnterRefused = refused;
+            Map<String, Object> r = typeOn(standard(), "{\"text\":\"lofi\",\"submit\":true}");
+            T.eq("action-unsupported", code(r));
+            T.eq(true, map(sc(r).get("error")).get("committed")); // the text is in
+            T.eq("lofi", tv.values.get("q"));
+            T.check(tv.submitted.isEmpty(), "not submitted: " + tv.submitted);
+        }
+    }
+
+    public void testBeforeAndroid13AFieldWithoutSetTextIsRefused() throws Exception {
+        Map<String, Object> r = typeOn(standard(), "{\"text\":\"x\",\"ref\":2}");
+        T.eq("action-unsupported", code(r));
+        T.contains((String) map(sc(r).get("error")).get("message"), "needs Android 13 or newer");
+        T.check(tv.typedLog.isEmpty() && tv.actions.isEmpty(), "nothing touched");
+    }
+
+    public void testTheAccessibilityKeyboardTypesAndSubmitsWithoutSwitching() throws Exception {
+        input.text = tv.direct;
+        Map<String, Object> r = typeOn(standard(), "{\"text\":\"" + ARABIC + "\",\"ref\":2,\"submit\":true}");
+        T.eq(Json.obj("ref", 2, "value", ARABIC, "method", "ime"), field(r));
+        T.eq(Arrays.asList("name:ime-action"), tv.submitted);
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        T.check(tv.armLog.isEmpty() && tv.adb.ran.isEmpty(), "the server IME is not involved");
+        // After set_text it presses the field's own action, not the plain enter.
+        tv.nodeEnter = true;
+        T.eq("set_text", field(typeOn(standard(), "{\"text\":\"lofi\",\"ref\":1,\"submit\":true}")).get("method"));
+        T.eq(Arrays.asList("name:ime-action", "q:ime-action"), tv.submitted);
+    }
+
+    public void testTheAccessibilityKeyboardWaitsForInputInTheRightField() throws Exception {
+        input.text = tv.direct;
+        tv.focusedAt = 1; // connected to q for long
+        tv.focusIgnored = true; // only a click moves it to name
+        T.eq("Ann", field(typeOn(standard(), "{\"text\":\"Ann\",\"ref\":2}")).get("value"));
+        T.eq(Arrays.asList("focus name", "click name"), tv.actions);
+        T.eq("", tv.values.get("q")); // the old connection was never used
+    }
+
+    public void testTheAccessibilityKeyboardRefusesPasswordEditors() throws Exception {
+        input.text = tv.direct;
+        tv.imeLandsOn = "pw";
+        T.eq("policy-blocked", code(typeOn(standard(), "{\"text\":\"secret1\",\"ref\":2,\"submit\":true}")));
+        T.check(tv.typedLog.isEmpty() && tv.submitted.isEmpty(), "nothing typed or submitted");
+    }
+
+    public void testWithAdbTheAccessibilityKeyboardIsPreferred() throws Exception {
+        input.text = tv.direct;
+        McpServer both = RealContract.server(tv, Platforms.legacy(input, Platforms.parts(tv)));
+        T.eq("ime", field(typeOn(both, "{\"text\":\"Ann\",\"ref\":2}")).get("method"));
+        T.check(tv.adb.ran.isEmpty(), "no keyboard switch: " + tv.adb.ran);
     }
 }

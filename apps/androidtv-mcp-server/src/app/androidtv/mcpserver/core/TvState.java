@@ -143,8 +143,7 @@ public final class TvState {
         o.appLabel = device::appLabel;
         o.sight = Sight.of(platform);
         o.ownScreen = device.ownScreen();
-        String imeId = device.imeId();
-        o.ownImePackage = imeId == null ? null : imeId.substring(0, Math.max(0, imeId.indexOf('/')));
+        o.ownPackage = device.ownPackage();
         return o;
     }
 
