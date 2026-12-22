@@ -97,14 +97,15 @@ public final class Render {
     @SuppressWarnings("unchecked")
     static String playbackLine(Map<String, Object> p) {
         if (p == null) return "Playback: none";
-        StringBuilder sb = new StringBuilder("Playback: ").append(p.get("state")).append(" in ").append(p.get("package"));
+        StringBuilder sb = new StringBuilder("Playback: ").append(p.get("state"))
+                .append(p.get("package") == null ? " somewhere (app unknown)" : " in " + p.get("package"));
         Object pos = p.get("position_ms");
         if (pos != null) sb.append(" at ").append(clock(((Number) pos).longValue()));
         Object dur = p.get("duration_ms");
         if (dur != null) sb.append(" of ").append(clock(((Number) dur).longValue()));
         List<Object> actions = (List<Object>) p.get("actions");
         sb.append(" · actions ").append(actions.isEmpty() ? "none" : String.join(", ", (List<String>) (List<?>) actions));
-        if ("audio".equals(p.get("source"))) sb.append(" · from the app's audio player (no media session; lower confidence)");
+        if ("audio".equals(p.get("source"))) sb.append(" · from its audio only (no media session; lower confidence)");
         return sb.toString();
     }
 
@@ -315,7 +316,7 @@ public final class Render {
         sb.append("IME ").append(change.get("ime")).append(". ");
         Map<String, Object> playback = (Map<String, Object>) change.get("playback");
         boolean playbackChanged = Boolean.TRUE.equals(change.get("playback_changed"));
-        if (playbackChanged) sb.append(playback == null ? "Playback stopped (no active media session)." : "Playback changed.");
+        if (playbackChanged) sb.append(playback == null ? "Playback stopped or paused." : "Playback changed.");
         else sb.append("Playback unchanged.");
         if (playback != null) sb.append('\n').append(playbackLine(playback)).append('.');
         if (shot != null) sb.append('\n').append(captureLine(shot));

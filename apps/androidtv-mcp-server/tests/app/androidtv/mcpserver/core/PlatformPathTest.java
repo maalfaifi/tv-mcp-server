@@ -453,7 +453,7 @@ public class PlatformPathTest {
         tv.mediaDump = MediaDumpTest.dump("media_session.playing");
         try {
             LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
-            Map<String, Object> e = error(call("wait_for", "{\"condition\":\"playing\"}"));
+            Map<String, Object> e = error(call("wait_for", "{\"condition\":\"paused\"}"));
             T.eq("action-unsupported", e.get("code"));
             T.check(!((String) e.get("message")).contains("screenshot"), e.toString()); // none on this path either
             T.eq(null, map(ok(call("snapshot", "{}")).get("snapshot")).get("playback"));

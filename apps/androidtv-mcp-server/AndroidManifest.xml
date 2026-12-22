@@ -59,7 +59,7 @@
                 android:resource="@xml/accessibility_service" />
         </service>
 
-        <!-- The server IME (USB debugging only): active only while tv_type types (Unicode/Arabic into fields that refuse set-text). -->
+        <!-- The server IME (USB debugging only): active only while tv_type types into fields that refuse set-text. -->
         <service
             android:name=".android.legacy.TvmcpIme"
             android:label="@string/ime_label"

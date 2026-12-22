@@ -6,8 +6,7 @@ import java.util.Map;
 
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.Device;
-import app.androidtv.mcpserver.core.InfoTool;
-import app.androidtv.mcpserver.core.Json;
+import app.androidtv.mcpserver.core.Media;
 
 /**
  * The active MediaSession, read with {@code dumpsys media_session} over the server's local ADB link (about
@@ -50,16 +49,7 @@ public final class PlaybackSource {
         int uid = device.uidOf(fg);
         if (uid < 0) return p;
         String state = AudioDump.playerState(audio.read(maxAgeMs), uid);
-        if (state == null) return p;
-        return Json.obj(
-                "state", state,
-                "package", InfoTool.clip(fg, 200),
-                "title", null,
-                "subtitle", null,
-                "position_ms", null,
-                "duration_ms", null,
-                "actions", Json.arr(),
-                "source", "audio");
+        return state == null ? p : Media.audioOnly(state, fg);
     }
 
     /** The picked session (package, actions) from a reading at most maxAgeMs old, or null. */

@@ -34,6 +34,7 @@ server restart resets.
 | `--es nav_skip accessibility` (or `accessibility,predicted`) | Navigator skips rungs (a) / (a) and (b) | `--es nav_skip none` |
 | `--es type_skip set_text` | `tv_type` uses IME rung on fields that accept set_text | `--es type_skip none` |
 | `--es type_skip ime_submit` | `tv_type` submit presses ENTER, not editor action | `--es type_skip none` |
+| `--es type_skip node_submit` | `tv_type` submit skips the field's own enter action | `--es type_skip none` |
 | `--es input_backend accessibility` | Every call takes accessibility path ([input paths](../architecture/input-paths.md)) | `--es input_backend auto` |
 | `--es input_backend adb` | Every call takes ADB path | `--es input_backend auto` |
 | `--es relay_url https://relay.example.com` | Debug build. Sets `files/relay/url` (persists); restarts server | `--es relay_url none` |
@@ -45,7 +46,7 @@ After uninstalling server mid-typing (MiTV's original values: [device notes](../
 
 ```
 adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
-adb shell ime disable app.androidtv.mcpserver/.android.TvmcpIme
+adb shell ime disable app.androidtv.mcpserver/.android.legacy.TvmcpIme
 ```
 
 ## Manual MCP call

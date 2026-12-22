@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * tv_wait_for: settled (no accessibility events for a quiet window; on opaque or tree-less screens also a still
  * screen, see {@link ScreenStill}), app, text, text_gone, ime_shown, ime_hidden, playing, paused. Playback is read afresh on
- * every poll; on a platform that cannot read it, playing/paused are action-unsupported.
+ * every poll; a state the platform cannot tell is action-unsupported.
  * Read-only: it never takes the action gate. notifications/cancelled ends the wait with `cancelled` at the next poll.
  */
 public final class WaitTool implements Tool {
@@ -37,7 +37,7 @@ public final class WaitTool implements Tool {
             return f.result;
         }
         boolean media = condition.equals("playing") || condition.equals("paused");
-        if (media && !tv.platform.media().readable()) {
+        if (media && !tv.platform.media().tells(condition)) {
             return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, tv.platform.why(Platform.Gap.PLAYBACK_STATE)
                     + " Use tv_wait_for settled or app" + (tv.platform.screenshots().available() ? ", or a screenshot." : "."));
         }

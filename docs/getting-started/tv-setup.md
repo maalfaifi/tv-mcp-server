@@ -21,8 +21,8 @@ and action tools answer `permission-missing`.
 
 | | Can do |
 |---|---|
-| Without | read screen, screenshots (Android 11+), launch apps, open links, focus/click, type in most fields, volume, media keys |
-| With, also | screenshots on Android 8-10, playback state, seek, own keyboard, every remote key |
+| Without | read screen, screenshots (Android 11+), launch apps, open links, focus/click, type in most fields and submit (Android 11+), volume, media keys, see that something plays |
+| With, also | screenshots on Android 8-10, what plays (title, position, paused), seek, type in every field, every remote key |
 
 Per tool and Android version: [capabilities](../reference/capabilities.md).
 

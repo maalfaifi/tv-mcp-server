@@ -87,7 +87,8 @@ public interface Device {
 
     /**
      * Performs an accessibility action ({@link UiNode#ACT_FOCUS}, {@link UiNode#ACT_CLICK} or, on a focused field that
-     * advertises it, {@link UiNode#ACT_IME_ENTER}) on the node with this source id in this window. False if the node is gone, the action is refused, or the service is off.
+     * advertises it, {@link UiNode#ACT_IME_ENTER}) on the node with this source id in this window. False if the node is
+     * gone, the action is refused, or the service is off.
      */
     boolean nodeAction(int windowId, String nodeId, int action);
 

@@ -25,8 +25,8 @@ This file wins over the draft for the wire contract.
 ## 1. Roles
 
 - **Server** (MCP server): executes every `tv_*` tool on TV. AccessibilityService: tree, focus, click, `set_text`
-  typing. Screenshots from Android 11. Own local ADB connection (section 1.1): keys, screenshots before Android 11, playback
-  state (`dumpsys media_session`), volume, Unicode typing via own IME. No notification-listener permission. Enforces **safety floor** (section 9): small,
+  typing. Screenshots from Android 11. Own local ADB connection (section 1.1): keys, screenshots before Android 11, media
+  sessions (`dumpsys media_session`), volume, typing via own IME. No notification-listener permission. Enforces **safety floor** (section 9): small,
   non-negotiable minimum, since any MCP client may drive it with no policy of its own.
 - **Client / agent**: any MCP client. Currently **Claude Code itself**, connected straight to server: no host, no
   prompt of ours; model knows only server `instructions`, tool descriptions, results (section 12). Claude Code's
@@ -41,11 +41,12 @@ Per call, server picks one path for every capability that can use TV's `adbd`:
 
 - **ADB path** when link to TV's `adbd` at `127.0.0.1:5555` is connected. Needs network debugging on + owner accepts
   server's key once on TV ("Allow USB debugging?", "Always allow" ticked). Gives every key, screenshots before
-  Android 11, playback state, transport controls, server IME.
+  Android 11, media sessions (paused state, title, position, seeking), server IME.
 - **Accessibility path** otherwise (default): server's AccessibilityService + public Android APIs, no Developer
   options.
 
-`tv_info.capabilities.local_adb` true = calls take ADB path; `media_session`, `ime` true only then. `screenshot` true then,
+`tv_info.capabilities.local_adb` true = calls take ADB path; `media_session` true only then. `ime` true then, and on
+Android 13+ whenever the accessibility service is on. `screenshot` true then,
 and on Android 11+ whenever the accessibility service is on. On accessibility path:
 
 | Tool / feature | On accessibility path (no local ADB link) |
@@ -55,10 +56,10 @@ and on Android 11+ whenever the accessibility service is on. On accessibility pa
 | `tv_key` media keys, `VOLUME_UP` `VOLUME_DOWN` `MUTE`; `tv_media` play/pause/stop/next/previous/fast-forward/rewind; `tv_volume` | Work via `AudioManager`; fixed-volume output (HDMI ARC) may not follow |
 | `tv_key` long presses, `MENU`, `CHANNEL_*`, `SEARCH`, `CAPTIONS`, `INFO`, `GUIDE`, `SETTINGS`, `DEL`; `tv_media` seeking; `tv_screenshot` before Android 11 | `permission-missing`, `details.permission: "local_adb"`; message says what user must do (turn on network debugging, accept prompt) |
 | `tv_focus`, `tv_select` | Work: `ACTION_FOCUS` / `ACTION_CLICK`, or D-pad path above |
-| `tv_type` | `set_text` fields work; fields needing server IME, and `submit` (needs `ENTER` or IME editor action): `permission-missing` (`local_adb`) |
-| `tv_wait_for` | `playing` / `paused`: `action-unsupported`; other conditions work |
+| `tv_type` | `set_text` fields work; Android 13+: also fields that refuse it (accessibility input method). `submit`: Android 13+, or from Android 11 where the field offers its enter action. Otherwise `permission-missing` (`local_adb`) |
+| `tv_wait_for` | `paused`: `action-unsupported`; other conditions work (`playing`: some app plays audio) |
 | `tv_screenshot`, `screenshot: true` on `tv_snapshot` and actions | Android 11+: work. Older: `screenshot: true` is not an error, `capture.status` `unavailable`, no image |
-| `snapshot.playback` | Always `null` |
+| `snapshot.playback` | `playing` with `source: "audio"`, `package: null` while some app plays audio, else `null` (section 6.5) |
 | Settling on opaque/tree-less screens | Android 11+: as on ADB path. Older: no still-screen check (needs captures), settles on accessibility events only; result can return while app still loading |
 
 A call takes one path start to end. Server reconnects link in background (`tv_info` also triggers retry); link drop
@@ -234,9 +235,9 @@ Snapshot (`$defs/Snapshot`) = what TV shows now, built from accessibility tree o
   cursor.
 - `ime`: keyboard visible, active input method, whether it is server IME, targeted field. Server IME is active only
   while a `tv_type` call uses it: server enables it itself over local ADB link first time needed, switches to it for
-  the call, back to user's keyboard after, and back at start if a crash left it active.
-  `tv_info.capabilities.ime` true = that is possible (server has IME and link up), not that user enabled it in
-  Settings.
+  the call, back to user's keyboard after, and back at start if a crash left it active. Android 13+: accessibility
+  input method instead, user's keyboard never switched. `tv_info.capabilities.ime` true = one of the two is possible
+  now, not that user enabled a keyboard in Settings.
 
 ### 6.4 Text fields and masking
 
@@ -250,8 +251,8 @@ refuses these fields (section 9.1). Typed text never echoed in `change.action`.
 `playback` = active MediaSession (state, package, title, subtitle, position, duration, available transport actions)
 or `null`. Ground truth inside players, where tree is empty and screenshots black. Server reads `dumpsys
 media_session` over local ADB link (~40 ms; snapshots reuse reading ≤1 s old, media actions and playback waits read
-afresh), extrapolates position to read moment; no notification-listener permission. Without link `playback` always
-`null`, `tv_info.capabilities.media_session` false. `position_ms`, `duration_ms` may be `null`; `dumpsys` prints no
+afresh), extrapolates position to read moment; no notification-listener permission. Without link
+`tv_info.capabilities.media_session` is false and only audio is known (below). `position_ms`, `duration_ms` may be `null`; `dumpsys` prints no
 duration, so server always sends `duration_ms: null`. `tv_media` sends commands to session's transport controls via
 server's shell-side helper (`via: session`), else media keys (`via: key`).
 
@@ -260,7 +261,9 @@ plays and foreground app (not launcher) has started/paused media player in `dump
 (AudioPlaybackConfiguration; UI sounds excluded; ~70 ms, cached like session reading), `playback` =
 `{"state": "playing" | "paused", "package": <foreground app>, "source": "audio"}`, `title`, `subtitle`,
 `position_ms`, `duration_ms` null, `actions` empty. Lower confidence (started player may be silent or between
-items). Otherwise `source` is `media_session` (optional; absent = `media_session`). `tv_wait_for`
+items). Without the link Android tells apps only that some player is started, not whose: `playback` =
+`{"state": "playing", "package": null, "source": "audio"}`, or `null` when nothing plays, paused included.
+Otherwise `source` is `media_session` (optional; absent = `media_session`). `tv_wait_for`
 `playing`/`paused` and `tv_media` media keys work with it.
 
 ### 6.6 Perception quality

@@ -52,6 +52,7 @@ public final class FakeInput implements InputBackend {
     @Override
     public boolean mediaKey(int keycode) {
         calls.add("media " + keycode);
+        onMediaKey.run();
         return accept;
     }
 
@@ -61,6 +62,15 @@ public final class FakeInput implements InputBackend {
     @Override
     public TextInput textInput() {
         return text;
+    }
+
+    public boolean audioPlaying;
+    /** Runs on every media key (what the app does with it). */
+    public Runnable onMediaKey = () -> {};
+
+    @Override
+    public boolean audioPlaying() {
+        return audioPlaying;
     }
 
     @Override

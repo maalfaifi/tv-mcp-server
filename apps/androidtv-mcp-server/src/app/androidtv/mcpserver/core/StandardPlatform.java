@@ -20,7 +20,7 @@ public final class StandardPlatform implements Platform {
     public StandardPlatform(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
         this.input = input;
         keys = new StandardKeys(tv, input);
-        media = new StandardMedia(keys);
+        media = new StandardMedia(keys, input, tv.device);
         volume = new StandardVolume(input);
         screenshots = new StandardScreenshots(tv, input, codec);
         keyboard = new StandardKeyboard(input);
@@ -77,8 +77,9 @@ public final class StandardPlatform implements Platform {
                 : "arrows move focus along the accessibility tree and CENTER clicks the focused element (not in opaque "
                         + "apps)")
                 + ", media keys and volume via AudioManager; no long presses, MENU, channels, SEARCH, CAPTIONS, INFO, "
-                + "GUIDE, SETTINGS or DEL, no seeking, playback state" + (screenshots.supported() ? "" : ", screenshots")
-                + " or server keyboard.";
+                + "GUIDE, SETTINGS or DEL, no seeking; playback only tells that something plays audio"
+                + (screenshots.supported() ? "" : "; no screenshots")
+                + (keyboard.available() ? "" : "; no typing into fields that refuse set-text") + ".";
     }
 
     @Override
@@ -88,9 +89,9 @@ public final class StandardPlatform implements Platform {
             case ATTACHED_SCREENSHOT:
                 return "it needs Android 11 or newer";
             case PLAYBACK_STATE:
-                return "This server cannot read the playback state.";
+                return "This server can tell that something plays audio, not that it is paused.";
             case SEEKING:
-                return "this server cannot reach the app's media session";
+                return "Android does not let this server reach the app's media session";
             default:
                 return "typing like a keyboard needs Android 13 or newer";
         }

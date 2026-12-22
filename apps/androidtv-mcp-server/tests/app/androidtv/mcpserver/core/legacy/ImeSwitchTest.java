@@ -29,8 +29,8 @@ public class ImeSwitchTest {
         T.eq(true, s.recover());
         T.eq(FieldTv.LATIN, tv.defaultIme);
         T.eq(false, s.recover()); // nothing to do now
-        T.check(ImeSwitch.same("app.androidtv.mcpserver/.android.TvmcpIme",
-                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.TvmcpIme"), "short and long forms");
+        T.check(ImeSwitch.same("app.androidtv.mcpserver/.android.legacy.TvmcpIme",
+                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.legacy.TvmcpIme"), "short and long forms");
         T.check(!ImeSwitch.safe("a/b;rm -rf"), "never a shell metacharacter");
         for (String bad : new String[] {"a/b'c", "a/b c", "a/b`x`", "a/b|c", "a/b&c", "a/b\\c", "a/b\"c", "a/b(c)", "",
                 null}) {
@@ -70,7 +70,7 @@ public class ImeSwitchTest {
         T.eq(Arrays.asList(FieldTv.LATIN, VENDOR, FieldTv.BRIDGE), ImeSwitch.rank(
                 FieldTv.OURS + ":" + FieldTv.BRIDGE + ":" + VENDOR + ";1:" + FieldTv.LATIN + ";2", FieldTv.OURS));
         T.eq(Arrays.asList("com.google.android.leanback.ime/.LeanbackImeService"), ImeSwitch.rank(
-                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.TvmcpIme:com.google.android.leanback.ime/"
+                "app.androidtv.mcpserver/app.androidtv.mcpserver.android.legacy.TvmcpIme:com.google.android.leanback.ime/"
                         + ".LeanbackImeService", FieldTv.OURS));
         T.eq(Arrays.asList(), ImeSwitch.rank(FieldTv.OURS, FieldTv.OURS));
         T.eq(Arrays.asList(), ImeSwitch.rank(null, FieldTv.OURS));

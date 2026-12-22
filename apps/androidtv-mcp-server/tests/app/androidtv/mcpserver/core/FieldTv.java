@@ -20,7 +20,7 @@ import app.androidtv.mcpserver.core.legacy.ServerIme;
 public final class FieldTv implements Device {
     static final String PKG = "com.example.search";
     static final String ACTIVITY = PKG + ".SearchActivity";
-    public static final String OURS = "app.androidtv.mcpserver/.android.TvmcpIme";
+    public static final String OURS = "app.androidtv.mcpserver/.android.legacy.TvmcpIme";
     public static final String LATIN = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME";
     public static final String BRIDGE = "com.google.android.tv.remote.service/.ImeBridgeService";
 
