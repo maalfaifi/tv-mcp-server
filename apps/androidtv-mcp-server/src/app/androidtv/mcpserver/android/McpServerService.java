@@ -28,11 +28,11 @@ import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.McpHttpHandler;
 import app.androidtv.mcpserver.core.McpServer;
-import app.androidtv.mcpserver.core.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.Secrets;
-import app.androidtv.mcpserver.core.adb.AdbKeyStore;
-import app.androidtv.mcpserver.core.adb.AdbKeys;
-import app.androidtv.mcpserver.core.adb.LocalAdbLink;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeyStore;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
+import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 import app.androidtv.mcpserver.core.relay.RelayHttp;
 import app.androidtv.mcpserver.core.relay.RelayLink;
 import app.androidtv.mcpserver.core.relay.RelayStore;
@@ -99,7 +99,7 @@ public final class McpServerService extends Service {
     }
 
     /** The local ADB link, or null when the server is not running. For "Allow full access" only. */
-    static LocalAdbLink localAdb() {
+    public static LocalAdbLink localAdb() {
         return localAdb;
     }
 

@@ -2,6 +2,8 @@ package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** Screen pixels ({@link Backends} picks the implementation per call). */
 public interface Screenshots {
     /** Whether a screenshot can be taken now. */

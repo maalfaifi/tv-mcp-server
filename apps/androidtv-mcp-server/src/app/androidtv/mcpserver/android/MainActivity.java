@@ -20,9 +20,10 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.android.legacy.FullAccessRunner;
 import app.androidtv.mcpserver.core.Pairing;
-import app.androidtv.mcpserver.core.LocalAdb;
-import app.androidtv.mcpserver.core.adb.LocalAdbLink;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 import app.androidtv.mcpserver.core.Secrets;
 import app.androidtv.mcpserver.core.relay.QrCode;
 import app.androidtv.mcpserver.core.relay.RelayLink;
@@ -385,7 +386,7 @@ public final class MainActivity extends Activity {
     private void askFullAccess() {
         fullAccessNote = null;
         if (TvAccessibilityService.get() == null) {
-            fullAccessNote = app.androidtv.mcpserver.core.FullAccessSetup.BY_HAND_ACCESSIBILITY;
+            fullAccessNote = app.androidtv.mcpserver.core.legacy.FullAccessSetup.BY_HAND_ACCESSIBILITY;
         } else if (!McpServerService.status().running) {
             fullAccessNote = "Start the server first.";
         } else {

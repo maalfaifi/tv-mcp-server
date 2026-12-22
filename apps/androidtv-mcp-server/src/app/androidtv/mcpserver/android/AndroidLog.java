@@ -3,8 +3,8 @@ package app.androidtv.mcpserver.android;
 import app.androidtv.mcpserver.core.Log;
 
 /** Routes core logging to logcat under the tag "Tvmcp". */
-final class AndroidLog implements Log {
-    static final String TAG = "Tvmcp";
+public final class AndroidLog implements Log {
+    public static final String TAG = "Tvmcp";
 
     @Override
     public void info(String message) {

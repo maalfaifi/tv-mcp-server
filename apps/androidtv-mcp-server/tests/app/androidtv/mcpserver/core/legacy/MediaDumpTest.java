@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -6,9 +6,13 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.AudioDump;
+import app.androidtv.mcpserver.core.Json;
+import app.androidtv.mcpserver.core.T;
+
 /** dumpsys media_session and dumpsys audio parsing, on real dumps captured from the MiTV (tests/fixtures/dumpsys). */
 public class MediaDumpTest {
-    static String dump(String name) {
+    public static String dump(String name) {
         String dir = System.getProperty("tvmcp.fixtures");
         if (dir == null) throw new IllegalStateException("run via test.sh: -Dtvmcp.fixtures is missing");
         try {

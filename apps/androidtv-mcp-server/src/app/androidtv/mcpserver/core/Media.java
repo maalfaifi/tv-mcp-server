@@ -2,7 +2,11 @@ package app.androidtv.mcpserver.core;
 
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
+import app.androidtv.mcpserver.core.legacy.KeyServerClient;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDump;
+import app.androidtv.mcpserver.core.legacy.PlaybackSource;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /** Playback state and tv_media commands ({@link Backends} picks the implementation per call). */
 public interface Media {

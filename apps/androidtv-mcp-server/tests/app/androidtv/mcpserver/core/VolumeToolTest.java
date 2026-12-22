@@ -6,6 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Function;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /** tv_volume on the fake TV: a fake AudioService that answers volume keys and media volume --set. */
 public class VolumeToolTest {
     private final FakeTv tv = new FakeTv();

@@ -5,6 +5,10 @@ import static app.androidtv.mcpserver.core.Fixtures.map;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /** tv_media on the fake TV: session transport controls through the helper, media keys, seeking rules. */
 public class MediaToolTest {
     private final FakeTv tv = new FakeTv();

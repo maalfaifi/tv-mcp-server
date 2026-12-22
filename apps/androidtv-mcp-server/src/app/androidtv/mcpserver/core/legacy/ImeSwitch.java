@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.File;
 import java.io.IOException;

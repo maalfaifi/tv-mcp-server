@@ -3,6 +3,8 @@ package app.androidtv.mcpserver.core;
 import java.io.File;
 import java.nio.file.Files;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /** The real protocol bundle (protocol/bundle.py output), whose path test.sh passes as -Dtvmcp.bundle. */
 final class RealContract {
     private RealContract() {}

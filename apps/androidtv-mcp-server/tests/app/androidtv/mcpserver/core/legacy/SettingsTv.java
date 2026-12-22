@@ -1,8 +1,11 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+
+import app.androidtv.mcpserver.core.UiNode;
+import app.androidtv.mcpserver.core.UiScreen;
 
 /**
  * A scripted Android TV Settings for {@link FullAccessSetup}: About (Build row), Developer options (USB debugging

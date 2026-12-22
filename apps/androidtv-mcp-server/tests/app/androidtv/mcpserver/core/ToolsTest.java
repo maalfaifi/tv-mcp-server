@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** tv_guide and tv_info against the real contract bundle. Schema checks live in test_server_contract.py. */
 public class ToolsTest {
     private final McpServer server;

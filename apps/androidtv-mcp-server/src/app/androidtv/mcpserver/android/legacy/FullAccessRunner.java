@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.android;
+package app.androidtv.mcpserver.android.legacy;
 
 import android.content.Context;
 import android.os.Handler;
@@ -6,8 +6,11 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.widget.Toast;
 
-import app.androidtv.mcpserver.core.FullAccessSetup;
-import app.androidtv.mcpserver.core.adb.LocalAdbLink;
+import app.androidtv.mcpserver.android.AndroidLog;
+import app.androidtv.mcpserver.android.MainActivity;
+import app.androidtv.mcpserver.android.McpServerService;
+import app.androidtv.mcpserver.core.legacy.FullAccessSetup;
+import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 
 /**
  * Runs {@link FullAccessSetup} ("Allow full access") on its own thread in the server's process and keeps its
@@ -15,14 +18,14 @@ import app.androidtv.mcpserver.core.adb.LocalAdbLink;
  * confirms; nothing reachable from MCP or the relay calls it. While it runs a screen wake lock keeps the
  * screensaver away, since the "Allow USB debugging?" prompt would open under it.
  */
-final class FullAccessRunner {
+public final class FullAccessRunner {
     /** What the screen shows. */
-    static final class State {
-        final boolean running;
+    public static final class State {
+        public final boolean running;
         /** The latest progress line, or the result's message. */
-        final String text;
+        public final String text;
         /** Null while running or before the first run. */
-        final FullAccessSetup.Result result;
+        public final FullAccessSetup.Result result;
 
         State(boolean running, String text, FullAccessSetup.Result result) {
             this.running = running;
@@ -37,12 +40,12 @@ final class FullAccessRunner {
 
     private FullAccessRunner() {}
 
-    static State state() {
+    public static State state() {
         return state;
     }
 
     /** Starts a run unless one is running; false with a reason in {@link #state} when it cannot start. */
-    static synchronized boolean start(Context context) {
+    public static synchronized boolean start(Context context) {
         if (current != null) return false;
         final Context app = context.getApplicationContext();
         final LocalAdbLink link = McpServerService.localAdb();
@@ -61,11 +64,11 @@ final class FullAccessRunner {
     }
 
     /** Stops a running setup at its next look or wait. */
-    static synchronized void cancel() {
+    public static synchronized void cancel() {
         if (current != null) current.cancel();
     }
 
-    static synchronized boolean running() {
+    public static synchronized boolean running() {
         return current != null;
     }
 

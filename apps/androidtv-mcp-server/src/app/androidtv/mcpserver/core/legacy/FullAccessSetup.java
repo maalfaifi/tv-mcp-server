@@ -1,8 +1,11 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+
+import app.androidtv.mcpserver.core.UiNode;
+import app.androidtv.mcpserver.core.UiScreen;
 
 /**
  * "Allow full access": turns on Developer options and USB debugging through Settings, then accepts the TV's
@@ -12,7 +15,7 @@ import java.util.List;
  * in the server's own process with its AccessibilityService. It is not an MCP tool and no MCP or relay request
  * can start it. The SafetyFloor guards agent actions (tool calls) and is not involved here: this code clicks
  * Settings rows the owner asked for. Its own rule, mandatory: the prompt is accepted only when the fingerprint it
- * shows equals the server's key fingerprint ({@link app.androidtv.mcpserver.core.adb.AdbKeys#fingerprint});
+ * shows equals the server's key fingerprint ({@link app.androidtv.mcpserver.core.legacy.adb.AdbKeys#fingerprint});
  * otherwise, or when it cannot be read, the prompt is left untouched for the user.
  *
  * <p>Steps, each skipped when already done: (1) Developer options (About, press Build 7 times); (2) USB debugging

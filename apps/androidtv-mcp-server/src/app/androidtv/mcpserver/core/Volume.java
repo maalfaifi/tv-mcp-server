@@ -3,6 +3,8 @@ package app.androidtv.mcpserver.core;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** The music stream for tv_volume ({@link Backends} picks the implementation per call). */
 public interface Volume {
     /** The music stream now; an empty one (level unknown) when it cannot be read. */

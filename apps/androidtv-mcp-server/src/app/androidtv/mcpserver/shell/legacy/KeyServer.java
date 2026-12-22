@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.shell;
+package app.androidtv.mcpserver.shell.legacy;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * A long-lived key injector that the server starts in the shell user's context over its local ADB link
- * ({@code CLASSPATH=<apk> app_process / app.androidtv.mcpserver.shell.KeyServer}), like {@code input keyevent} does
+ * ({@code CLASSPATH=<apk> app_process / app.androidtv.mcpserver.shell.legacy.KeyServer}), like {@code input keyevent} does
  * internally, but started once: each key then costs milliseconds instead of a ~0.7 s app_process start.
  *
  * <p>Protocol on stdin/stdout, one line each: {@code key <keycode> <times> <long 0|1> [<input source>]} (the

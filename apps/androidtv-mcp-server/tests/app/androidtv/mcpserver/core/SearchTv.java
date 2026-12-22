@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /**
  * A fake in-app search screen that moves focus geometrically, like Android's FocusFinder: a left tab bar (Home,
  * Search, Library), a wide search field at the top, and a column of suggestions under the field. CENTER on the

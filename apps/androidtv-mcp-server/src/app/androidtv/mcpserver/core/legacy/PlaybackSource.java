@@ -1,9 +1,14 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.LongSupplier;
+
+import app.androidtv.mcpserver.core.AudioDump;
+import app.androidtv.mcpserver.core.Device;
+import app.androidtv.mcpserver.core.InfoTool;
+import app.androidtv.mcpserver.core.Json;
 
 /**
  * The active MediaSession, read with {@code dumpsys media_session} over the server's local ADB link (about

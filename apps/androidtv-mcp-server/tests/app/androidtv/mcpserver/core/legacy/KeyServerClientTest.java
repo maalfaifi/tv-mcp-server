@@ -1,6 +1,8 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
+import app.androidtv.mcpserver.core.KeyTool;
+import app.androidtv.mcpserver.core.T;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /** The long-lived key injector client: start, reuse, restart, fallback. */
 public class KeyServerClientTest {
@@ -15,7 +17,7 @@ public class KeyServerClientTest {
         client.send(22, 1, true);
         T.eq("server", client.lastPath);
         T.eq(1, adb.ran.size()); // one exec of the helper, nothing else
-        T.eq("exec:CLASSPATH=/data/app/x/base.apk app_process / app.androidtv.mcpserver.shell.KeyServer", adb.ran.get(0));
+        T.eq("exec:CLASSPATH=/data/app/x/base.apk app_process / app.androidtv.mcpserver.shell.legacy.KeyServer", adb.ran.get(0));
         T.eq("[key 20 2 0 513, key 22 1 1 513]", pipe[0].written.toString());
     }
 

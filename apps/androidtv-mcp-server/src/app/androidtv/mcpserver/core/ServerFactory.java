@@ -2,6 +2,9 @@ package app.androidtv.mcpserver.core;
 
 import java.util.function.Supplier;
 
+import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** Wires the tools this build implements. Android and the tests both build the server through here. */
 public final class ServerFactory {
     private ServerFactory() {}

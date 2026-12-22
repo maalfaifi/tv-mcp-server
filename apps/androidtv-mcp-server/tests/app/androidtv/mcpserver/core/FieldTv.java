@@ -8,18 +8,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /**
  * A fake search screen for tv_type: a search field ("q", set_text works unless {@link #ignoreSetText}), a name
  * field that refuses set_text ("name", IME only), a password field ("pw"), and a "Sign in" button. It models
  * the secure settings the IME switch reads and writes over the local ADB link, and the server IME's input
  * connection (attached to the input-focused field while it is the default input method).
  */
-final class FieldTv implements Device {
+public final class FieldTv implements Device {
     static final String PKG = "com.example.search";
     static final String ACTIVITY = PKG + ".SearchActivity";
-    static final String OURS = "app.androidtv.mcpserver/.android.TvmcpIme";
-    static final String LATIN = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME";
-    static final String BRIDGE = "com.google.android.tv.remote.service/.ImeBridgeService";
+    public static final String OURS = "app.androidtv.mcpserver/.android.TvmcpIme";
+    public static final String LATIN = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME";
+    public static final String BRIDGE = "com.google.android.tv.remote.service/.ImeBridgeService";
 
     final Map<String, String> values = new LinkedHashMap<>();
     /** The field with input focus. */
@@ -39,8 +41,8 @@ final class FieldTv implements Device {
     String focusJumpsTo;
     /** The package the attached editor reports. */
     String editorPackage = PKG;
-    String defaultIme = LATIN;
-    String enabledImes = LATIN + ":" + BRIDGE;
+    public String defaultIme = LATIN;
+    public String enabledImes = LATIN + ":" + BRIDGE;
     long imeSetAt = -1;
     /** "ime set" to anything but ours has no effect (the switch back fails). */
     boolean restoreBroken;
@@ -48,11 +50,11 @@ final class FieldTv implements Device {
     final List<String> typedLog = new ArrayList<>();
     final List<String> submitted = new ArrayList<>();
     final List<String> actions = Collections.synchronizedList(new ArrayList<>());
-    final FakeLocalAdb adb = new FakeLocalAdb();
+    public final FakeLocalAdb adb = new FakeLocalAdb();
     long now = 7_000_000;
     long lastChange = now;
 
-    FieldTv() {
+    public FieldTv() {
         values.put("q", "");
         values.put("name", "Old");
         values.put("pw", "");

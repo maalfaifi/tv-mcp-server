@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /**
  * State shared by the tools: the device, the ref registry, the one-action-at-a-time gate (section 10.4), and
  * the common action flow (before snapshot, act, settle, after snapshot, change summary).

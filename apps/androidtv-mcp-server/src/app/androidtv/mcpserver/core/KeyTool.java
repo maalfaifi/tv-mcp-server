@@ -7,7 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
  * tv_key: remote keys through {@link Keys} (local ADB or accessibility, {@link Backends}). POWER and SLEEP are

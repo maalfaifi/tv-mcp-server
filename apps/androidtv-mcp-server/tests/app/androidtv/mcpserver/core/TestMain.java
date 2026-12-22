@@ -6,6 +6,13 @@ import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Comparator;
 
+import app.androidtv.mcpserver.core.legacy.AdbWireTest;
+import app.androidtv.mcpserver.core.legacy.FullAccessTest;
+import app.androidtv.mcpserver.core.legacy.ImeSwitchTest;
+import app.androidtv.mcpserver.core.legacy.KeyServerClientTest;
+import app.androidtv.mcpserver.core.legacy.LocalAdbTest;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /**
  * Runs every public no-arg {@code test*} method of the listed test classes, prints one line per test and exits
  * non-zero if any failed. Each test gets a fresh instance of its class.
@@ -37,6 +44,7 @@ public final class TestMain {
             VolumeToolTest.class,
             BackendsTest.class,
             TypeToolTest.class,
+            ImeSwitchTest.class,
             HandoffTest.class,
             ScreenStillTest.class,
             ManifestTest.class,

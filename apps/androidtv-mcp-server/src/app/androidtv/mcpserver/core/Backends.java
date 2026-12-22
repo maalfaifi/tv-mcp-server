@@ -3,7 +3,11 @@ package app.androidtv.mcpserver.core;
 import java.io.IOException;
 import java.util.Map;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
+import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.KeyServerClient;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.PlaybackSource;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
  * The one place that picks the path (owner's decision: the server also works without Developer options).

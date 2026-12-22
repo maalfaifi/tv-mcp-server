@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -13,8 +13,9 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
 import java.util.Base64;
 
-import app.androidtv.mcpserver.core.adb.AdbKeys;
-import app.androidtv.mcpserver.core.adb.AdbMessage;
+import app.androidtv.mcpserver.core.T;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
+import app.androidtv.mcpserver.core.legacy.adb.AdbMessage;
 
 /** ADB message framing, checksums, the mincrypt public-key encoding and the AUTH signature. */
 public class AdbWireTest {

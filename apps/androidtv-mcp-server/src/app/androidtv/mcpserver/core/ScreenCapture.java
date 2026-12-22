@@ -2,6 +2,8 @@ package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /**
  * Screenshots over the local ADB link (protocol/README.md section 7.3). Raw {@code screencap} (about 0.3 s on
  * the MiTV) instead of {@code screencap -p} (about 2 s: the TV encodes a 1080p PNG), with the PNG path as a

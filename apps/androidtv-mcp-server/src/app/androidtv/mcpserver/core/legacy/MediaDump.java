@@ -1,10 +1,13 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import app.androidtv.mcpserver.core.InfoTool;
+import app.androidtv.mcpserver.core.Json;
 
 /**
  * Parses {@code dumpsys media_session} (Android 10's MediaSessionService dump) into the contract's
@@ -36,7 +39,7 @@ public final class MediaDump {
     static final long ACTION_SKIP_TO_PREVIOUS = 16;
     static final long ACTION_SKIP_TO_NEXT = 32;
     static final long ACTION_FAST_FORWARD = 64;
-    static final long ACTION_SEEK_TO = 256;
+    public static final long ACTION_SEEK_TO = 256;
     static final long ACTION_PLAY_PAUSE = 512;
 
     /** One session record of the dump. Title and subtitle are UNTRUSTED. */

@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.FakeLocalAdb;
+
 /**
  * A fake TV backed by the real node dumps in tests/fixtures (path in -Dtvmcp.fixtures): launching an app or
  * opening a link shows that app's recorded screen, BACK pops, HOME shows the launcher. Time is simulated, so

@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import app.androidtv.mcpserver.core.SafetyFloor;
+import app.androidtv.mcpserver.core.UiNode;
 
 /**
  * What "Allow full access" ({@link FullAccessSetup}) looks for on screen: view ids first, then whole labels in

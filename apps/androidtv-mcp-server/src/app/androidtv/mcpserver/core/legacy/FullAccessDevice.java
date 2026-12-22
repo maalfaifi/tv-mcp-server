@@ -1,4 +1,6 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
+
+import app.androidtv.mcpserver.core.UiScreen;
 
 /**
  * What {@link FullAccessSetup} needs from the TV: read the screen, click and scroll nodes, open Settings pages,

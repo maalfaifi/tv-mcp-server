@@ -2,6 +2,9 @@ package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
 
+import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** The server keyboard (IME) for tv_type ({@link Backends} picks the implementation per call). */
 public interface Keyboard {
     /** Whether the server keyboard can be switched to now. */

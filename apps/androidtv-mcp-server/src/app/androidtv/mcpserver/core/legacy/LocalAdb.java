@@ -1,10 +1,10 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 
 /**
  * The server's own ADB link to the TV's adbd (decision A6): key injection and screen capture. Implemented by
- * {@link app.androidtv.mcpserver.core.adb.LocalAdbLink}; tests use fakes.
+ * {@link app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink}; tests use fakes.
  */
 public interface LocalAdb {
     /** Wire names of the link states, as tv_info's text and error messages report them. */
@@ -70,7 +70,7 @@ public interface LocalAdb {
     /**
      * Runs a device service ("shell:cmd" or "exec:cmd") and returns its output. Connects first if needed,
      * waiting briefly. Throws {@link NotConnected} if the link is not up (nothing sent), or an
-     * {@link app.androidtv.mcpserver.core.adb.AdbException} saying whether the command may have started.
+     * {@link app.androidtv.mcpserver.core.legacy.adb.AdbException} saying whether the command may have started.
      */
     byte[] run(String service, long timeoutMs, int maxBytes) throws IOException;
 

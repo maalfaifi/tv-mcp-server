@@ -1,12 +1,13 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import app.androidtv.mcpserver.core.adb.AdbException;
+import app.androidtv.mcpserver.core.KeyTool;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
- * Sends keys through the server's long-lived injector ({@code app.androidtv.mcpserver.shell.KeyServer}, started in
+ * Sends keys through the server's long-lived injector ({@code app.androidtv.mcpserver.shell.legacy.KeyServer}, started in
  * the shell user's context over the local ADB link), falling back to one {@code input keyevent} command per
  * call when the injector cannot start. Starting costs one app_process launch (about 0.7 s on the MiTV), once;
  * after that a key takes milliseconds. Calls are serialized (tv_key runs one action at a time anyway).
@@ -47,7 +48,7 @@ public final class KeyServerClient implements KeyTool.Sender {
     }
 
     static String service(String apkPath) {
-        return "exec:CLASSPATH=" + apkPath + " app_process / app.androidtv.mcpserver.shell.KeyServer";
+        return "exec:CLASSPATH=" + apkPath + " app_process / app.androidtv.mcpserver.shell.legacy.KeyServer";
     }
 
     @Override

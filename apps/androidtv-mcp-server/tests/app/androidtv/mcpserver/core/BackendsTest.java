@@ -8,6 +8,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.ImeSwitch;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /**
  * The path resolver ({@link Backends}): ADB when the link is connected, else the accessibility path (global
  * actions, focus moves, AudioManager); debug overrides; tools reach each capability only through its interface.

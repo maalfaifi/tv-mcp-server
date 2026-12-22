@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core.adb;
+package app.androidtv.mcpserver.core.legacy.adb;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -6,7 +6,7 @@ import java.net.SocketTimeoutException;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 
-import app.androidtv.mcpserver.core.LocalAdb;
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.Log;
 
 /**

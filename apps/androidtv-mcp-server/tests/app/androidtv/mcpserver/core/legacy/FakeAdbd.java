@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import app.androidtv.mcpserver.core.adb.AdbKeys;
-import app.androidtv.mcpserver.core.adb.AdbMessage;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
+import app.androidtv.mcpserver.core.legacy.adb.AdbMessage;
 
 /**
  * A small adbd for tests: CNXN/AUTH (signature against the "authorized" public keys, else RSAPUBLICKEY and a

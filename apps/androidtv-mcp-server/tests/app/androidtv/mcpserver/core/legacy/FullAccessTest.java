@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -11,9 +11,11 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
-import app.androidtv.mcpserver.core.FullAccessSetup.Outcome;
-import app.androidtv.mcpserver.core.FullAccessSetup.Step;
-import app.androidtv.mcpserver.core.adb.AdbKeys;
+import app.androidtv.mcpserver.core.T;
+import app.androidtv.mcpserver.core.UiNode;
+import app.androidtv.mcpserver.core.legacy.FullAccessSetup.Outcome;
+import app.androidtv.mcpserver.core.legacy.FullAccessSetup.Step;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
 
 /** "Allow full access": label matching, the key fingerprint, and the step machine on {@link SettingsTv}. */
 public class FullAccessTest {

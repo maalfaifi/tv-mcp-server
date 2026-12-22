@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.android;
+package app.androidtv.mcpserver.android.legacy;
 
 import android.content.Context;
 import android.content.Intent;
@@ -8,9 +8,13 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
 
-import app.androidtv.mcpserver.core.FullAccessDevice;
+import app.androidtv.mcpserver.android.AndroidDevice;
+import app.androidtv.mcpserver.android.AndroidLog;
+import app.androidtv.mcpserver.android.MainActivity;
+import app.androidtv.mcpserver.android.TvAccessibilityService;
 import app.androidtv.mcpserver.core.UiNode;
 import app.androidtv.mcpserver.core.UiScreen;
+import app.androidtv.mcpserver.core.legacy.FullAccessDevice;
 
 /**
  * {@link FullAccessDevice} on the TV: the tree, clicks and scrolls through {@link AndroidDevice} (the server's

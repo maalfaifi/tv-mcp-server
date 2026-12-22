@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /** Visual settling: luma signatures and the still-screen wait, on scripted frames and the fake TV's clock. */
 public class ScreenStillTest {
     private final FakeTv tv = new FakeTv();

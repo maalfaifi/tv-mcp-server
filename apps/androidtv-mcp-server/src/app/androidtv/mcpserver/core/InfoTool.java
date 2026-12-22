@@ -3,6 +3,8 @@ package app.androidtv.mcpserver.core;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /**
  * tv_info: device, contract version, capabilities and limits. Capabilities report honestly what works right
  * now; without the accessibility service the epoch and app are only what events last said (or 1 and "").
@@ -157,7 +159,7 @@ public final class InfoTool implements Tool {
     }
 
     /** Cuts to at most max Unicode code points (the contract counts code points). */
-    static String clip(String s, int max) {
+    public static String clip(String s, int max) {
         if (s == null) return "";
         if (s.codePointCount(0, s.length()) <= max) return s;
         return s.substring(0, s.offsetByCodePoints(0, max));

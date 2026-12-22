@@ -1,4 +1,4 @@
-package app.androidtv.mcpserver.core;
+package app.androidtv.mcpserver.core.legacy;
 
 import java.io.File;
 import java.io.IOException;
@@ -12,11 +12,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-import app.androidtv.mcpserver.core.adb.AdbConnection;
-import app.androidtv.mcpserver.core.adb.AdbException;
-import app.androidtv.mcpserver.core.adb.AdbKeyStore;
-import app.androidtv.mcpserver.core.adb.AdbKeys;
-import app.androidtv.mcpserver.core.adb.LocalAdbLink;
+import app.androidtv.mcpserver.core.Log;
+import app.androidtv.mcpserver.core.T;
+import app.androidtv.mcpserver.core.legacy.adb.AdbConnection;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeyStore;
+import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
+import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 
 /** The ADB client and the lazy local link against a fake adbd on a real socket. */
 public class LocalAdbTest {

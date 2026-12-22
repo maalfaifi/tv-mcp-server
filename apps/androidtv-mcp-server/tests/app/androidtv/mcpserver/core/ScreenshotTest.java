@@ -9,6 +9,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.LocalAdb;
+
 /** Raw screencap parsing, black detection, scaling, and tv_screenshot / screenshot: true on the fake TV. */
 public class ScreenshotTest {
     private final FakeTv tv = new FakeTv();
