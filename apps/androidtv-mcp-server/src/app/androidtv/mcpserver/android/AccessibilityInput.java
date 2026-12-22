@@ -7,7 +7,9 @@ import android.graphics.Paint;
 import android.graphics.Picture;
 import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.Display;
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.InputBackend;
 import app.androidtv.mcpserver.core.ScreenCapture;
+import app.androidtv.mcpserver.core.TextInput;
 
 /**
  * {@link InputBackend} on the TV without USB debugging: the AccessibilityService's global actions (the D-pad ones
@@ -54,6 +57,23 @@ final class AccessibilityInput implements InputBackend {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    @Override
+    public TextInput textInput() {
+        TvAccessibilityService s = TvAccessibilityService.get();
+        return s == null ? null : s.textInput();
+    }
+
+    @Override
+    public boolean audioPlaying() {
+        if (audio == null) return false;
+        for (AudioPlaybackConfiguration player : audio.getActivePlaybackConfigurations()) { // only started ones
+            AudioAttributes what = player.getAudioAttributes();
+            boolean media = what.getUsage() == AudioAttributes.USAGE_MEDIA || what.getUsage() == AudioAttributes.USAGE_UNKNOWN;
+            if (media && what.getContentType() != AudioAttributes.CONTENT_TYPE_SONIFICATION) return true;
+        }
+        return false;
     }
 
     @Override

@@ -1,9 +1,12 @@
 package app.androidtv.mcpserver.android;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.accessibilityservice.InputMethod;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -11,6 +14,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.androidtv.mcpserver.core.TextInput;
 import app.androidtv.mcpserver.core.UiEvents;
 
 /**
@@ -60,10 +64,26 @@ public final class TvAccessibilityService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Set here, not in the service's XML, which older versions read too.
+            AccessibilityServiceInfo info = getServiceInfo();
+            info.flags |= AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR;
+            setServiceInfo(info);
+        }
         instance = this;
         syncGlow();
         EVENTS.changed(SystemClock.uptimeMillis());
         android.util.Log.i(AndroidLog.TAG, "accessibility service connected");
+    }
+
+    @Override
+    public InputMethod onCreateInputMethod() {
+        return new AccessibilityEditor(this);
+    }
+
+    /** Typing into the focused field; null before Android 13. */
+    TextInput textInput() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? (AccessibilityEditor) getInputMethod() : null;
     }
 
     @Override

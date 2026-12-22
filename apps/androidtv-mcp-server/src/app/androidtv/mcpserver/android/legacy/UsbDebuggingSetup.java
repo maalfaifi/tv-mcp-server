@@ -37,18 +37,18 @@ public final class UsbDebuggingSetup implements PlatformSetup {
     }
 
     @Override
-    public boolean needed() {
-        return setup.needed();
+    public boolean offered() {
+        return setup.offered;
     }
 
     @Override
-    public String action() {
-        return "Set up USB debugging";
+    public String title() {
+        return "USB debugging";
     }
 
     @Override
     public String explanation(Context context) {
-        return AdbSetup.explanation(developerOptions(context), on(context, Settings.Global.ADB_ENABLED));
+        return setup.explanation(developerOptions(context), on(context, Settings.Global.ADB_ENABLED));
     }
 
     @Override

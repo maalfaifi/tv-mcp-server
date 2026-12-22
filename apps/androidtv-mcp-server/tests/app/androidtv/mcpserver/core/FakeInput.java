@@ -52,7 +52,25 @@ public final class FakeInput implements InputBackend {
     @Override
     public boolean mediaKey(int keycode) {
         calls.add("media " + keycode);
+        onMediaKey.run();
         return accept;
+    }
+
+    /** The connection to text fields; null as before Android 13. */
+    public TextInput text;
+
+    @Override
+    public TextInput textInput() {
+        return text;
+    }
+
+    public boolean audioPlaying;
+    /** Runs on every media key (what the app does with it). */
+    public Runnable onMediaKey = () -> {};
+
+    @Override
+    public boolean audioPlaying() {
+        return audioPlaying;
     }
 
     @Override

@@ -6,8 +6,8 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The platform calls behind the accessibility path ({@link StandardKeys}, {@link StandardVolume},
  * {@link StandardScreenshots}): what a normal app with the server's AccessibilityService can do without Developer
- * options: global actions, media keys and the music stream through AudioManager, screenshots. Android:
- * {@code android/AccessibilityInput}; tests use a fake.
+ * options: global actions, typing, screenshots; through AudioManager media keys, the music stream and whether media
+ * plays. Android: {@code android/AccessibilityInput}; tests use a fake.
  */
 public interface InputBackend {
     /** AccessibilityService.GLOBAL_ACTION_* ids (the D-pad ones exist from API 33). */
@@ -55,6 +55,12 @@ public interface InputBackend {
 
     /** AudioManager.dispatchMediaKeyEvent, down then up; false if it could not be dispatched. */
     boolean mediaKey(int keycode);
+
+    /** The accessibility service's own connection to text fields, or null (before Android 13, or service off). */
+    TextInput textInput();
+
+    /** Whether some app plays media audio now. Android does not say which. */
+    boolean audioPlaying();
 
     /** STREAM_MUSIC now (index -1 when unknown). */
     AudioDump.Music volume();

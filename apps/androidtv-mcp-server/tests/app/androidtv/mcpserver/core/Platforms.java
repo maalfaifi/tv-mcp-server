@@ -23,4 +23,10 @@ public final class Platforms {
         p.codec = codec;
         return p;
     }
+
+    public static LegacyPlatform.Parts parts(FieldTv tv) {
+        LegacyPlatform.Parts p = parts(tv.adb, null);
+        p.ime = tv.ime;
+        return p;
+    }
 }

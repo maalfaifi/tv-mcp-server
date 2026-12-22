@@ -12,7 +12,7 @@ Measured timings: [device notes](device-notes.md).
 - **Snapshot pipeline**: in core (Mac-tested). Elements, labels, roles, rows (collection/scrollable parent, else y-band; Leanback row titles), texts, focus, masked text fields, perception, priority order and caps, refs/epochs (`RefRegistry`), nonce-wrapped text, `ChangeSummary`. Unlabeled elements under quarter of screen get `label_hint` (view id in words); counts as label in perception and for floor; rendering adds position hint.
 - **Simple tools**:
   - `tv_guide`.
-  - `tv_info`: accessibility reported live, current epoch and app; `ime`, `media_session` true when build has them and local ADB link up.
+  - `tv_info`: accessibility reported live, current epoch and app; `media_session` true with the local ADB link up, `ime` then or on API 33+ with the service on.
   - `tv_list_apps`: LEANBACK_LAUNCHER + LAUNCHER, system apps included; works without accessibility.
   - `tv_launch`: package or exact label.
   - `tv_open_link`: VIEW intent. Only `https`, `http`, `vnd.youtube`, `youtube`, `nflx`, `market`, `settings` links; others (`intent:`, `content:`, `file:`) → `bad-args`. Settings/purchase/subscription/sign-in/account-switch links → `needs-confirmation`, bound to handling app.
@@ -43,20 +43,21 @@ Measured timings: [device notes](device-notes.md).
 - **Own screen**: protocol/README.md section 9.1. `MainActivity` is `FLAG_SECURE`, flags itself in front from `onResume` to `onPause` (same process); `Device.ownScreen()` reads it. `TvState.action` refuses every action whose `Run` isn't marked `allowOnOwnScreen()` (back, home, launch, open_link, volume, media, `tv_key` with only `OwnScreen.KEYS`) before its before-snapshot. Snapshot lists no windows; `TvState.shoot` and `tv_screenshot` capture nothing (`core/OwnScreen`).
 - **`tv_type`**: `core/TypeTool` ladder.
   - (a) `set_text` = accessibility `ACTION_SET_TEXT` when field advertises it (append = current value + text); kept when value changed.
-  - (b) `ime` = server IME (`android/TvmcpIme`, no visible keys) commits text (replace selects all first), for fields refusing set_text.
+  - (b) `ime` = the `Keyboard` commits text (replace selects all first), for fields refusing set_text: accessibility input method (`android/AccessibilityEditor`, API 33+), else server IME (`android/legacy/TvmcpIme`, no visible keys).
   - No `input text` rung: contract's `field.method` has no value for it; can't type Arabic.
   - Password/PIN fields (also found by hint/view id in English and Arabic, and 4-6 digit number fields): `policy-blocked` before anything happens.
-  - `submit`: safety floor first (`classifySubmit`, confirmation bound to exact text), then field's editor action through IME (both rungs), else ENTER on focused target.
+  - `submit`: safety floor first (`classifySubmit`, confirmation bound to exact text), then editor action through the `Keyboard`, else field's own enter action (`ACTION_IME_ENTER`, API 30+, only while it offers it), else ENTER on focused target.
   - Typed text never goes over ADB, into logs or `change.action`.
-- **Playback**:
+- **Playback** without ADB: `core/StandardMedia`, from `AudioManager`'s active players (started ones only, owner hidden): `playing`, `package: null`, or nothing. After play/pause/stop/toggle waits ≤1.5 s for audio to start or stop.
+- **Playback** with ADB:
   - `core/legacy/MediaDump` parses `dumpsys media_session` (owner declined notification listener) over local ADB link: picked session, state, title/subtitle (MediaDescription split from right), position extrapolated with `elapsedRealtime`, actions. `duration_ms` always null (dump has none).
   - `core/legacy/PlaybackSource` caches reading 1 s for snapshots; media actions and playback waits read afresh; navigator's intermediate looks skip it.
   - `ChangeSummary.playback_changed` compares state/package/title/subtitle. Titles render only inside wrapper.
   - No session playing: foreground app's (never launcher's) media players from `dumpsys audio` player list (`AudioDump.playerState`, by uid from PackageManager; started = playing, paused = paused; SoundPool and UI-sound usages ignored); `source: "audio"`, no title/position/actions.
 - **`tv_media`**: with session: transport controls via KeyServer helper (`media <pkg> <cmd> <ms>`: `MediaController` built in shell user's context, like `media` command), `via: session`, seeking included. Without session or helper: media keys, `via: key`. Seek without seeking session → `action-unsupported`. Polls playback ≤1.5 s until play/pause/stop shows.
 - **`tv_volume`**: `core/AudioDump` parses music stream from `dumpsys audio` (level scaled 0-100, muted, fixed-volume outputs). up/down/mute/unmute = volume keys via helper (TV shows its bar; mute/unmute press only when state needs it); set = `media volume --stream 3 --set`.
-- **`tv_wait_for`**: all conditions; `playing`/`paused` from fresh playback readings. `settled`: no accessibility events for 500 ms; when tree opaque/none, screenshots available and no session with transport actions playing, also still screen (below), else `timeout`.
-- **Still screen**: `core/ScreenStill` over `Screenshots.signature()` (pixels reduced to 64x36 mean-luma grid minus its border, no encoding). Settled when two grabs match over 1 s (2.5 s on sparse screen: loading pages = spinner/splash on blank), or small region (≤20% of cells) loops 3 s on page with content (live preview on focused card). Used by `tv_wait_for settled` and, ≤6 s after tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). Frames timed when they arrive, so waiting for a turn never counts as stillness. Tree screens (launcher, Settings) take no screenshot.
+- **`tv_wait_for`**: all conditions; `playing`/`paused` from fresh playback readings (`Media.tells`: which of them this path can tell; else refused at once). `settled`: no accessibility events for 500 ms; when tree opaque/none, screenshots available, also still screen (below), else `timeout`.
+- **Still screen**: `core/ScreenStill` over `Screenshots.signature()` (pixels reduced to 64x36 mean-luma grid minus its border, no encoding). Settled when two grabs match over 1 s (2.5 s on sparse screen: loading pages = spinner/splash on blank), or small region (≤20% of cells) loops 3 s on page with content (live preview on focused card). Used by `tv_wait_for settled` and, ≤6 s after tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). What plays never skips the watch: a session can still be the last page's, and without ADB audio may be anyone's. While something plays `tv_wait_for` watches ≤6 s too; if the screen still moves then, a video known to be playing (session with transport actions, or the app's own audio player) counts as settled. Frames timed when they arrive, so waiting for a turn never counts as stillness. Tree screens (launcher, Settings) take no screenshot.
 - **Activity glow**: `core/ActivityGlow`, called by `McpServer` around every tool call; `android/EdgeGlow` draws it (accessibility overlay: no focus, no touch, nothing with the service off). Shows in screenshots; the still-screen grid leaves out its outermost cells, so the pulse never delays settling.
 - **mDNS**: `android/Discovery`: NsdManager registers `_tvmcp._tcp` on 8765, instance = device name, TXT `cv`, `name`, `model`, `id`, `path=/mcp`, `auth=bearer`. Retries failed registrations with backoff, re-registers on network change (`core/MdnsKeeper`).
 - **Not built**: events (protocol/README.md section 11).
@@ -73,10 +74,10 @@ Measured timings: [device notes](device-notes.md).
 
 ## Setup on the server's screen
 
-One button on `MainActivity`, shown while something is left. The owner does every step in Settings; the server presses nothing. Not an MCP tool; MCP and relay can't reach it.
+On `MainActivity`. The owner does every step in Settings; the server presses nothing. Not an MCP tool; MCP and relay can't reach it.
 
-1. **Turn on accessibility**, any Android version, while the service is not running: opens `ACTION_ACCESSIBILITY_SETTINGS`. Back on the screen with it still off: a note covers "already on" (off, then on: TCL after an update) and "not listed" (Accessibility shortcut: Skyworth).
-2. **Set up USB debugging**, below Android 13, while the local ADB link is not connected (`core/legacy/AdbSetup`, `android/legacy/UsbDebuggingSetup`): a page with the steps left and a button to the next one's Settings page: About (`ACTION_DEVICE_INFO_SETTINGS`) until Developer options are unlocked, then `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`.
+- **Turn on accessibility**, any Android version, on the home page while the service is not running: opens `ACTION_ACCESSIBILITY_SETTINGS`. Back on the screen with it still off: a note covers "already on" (off, then on: TCL after an update) and "not listed" (Accessibility shortcut: Skyworth).
+- **USB debugging**, below Android 13, always under **More options** (`core/legacy/AdbSetup`, `android/legacy/UsbDebuggingSetup`): a page with the steps left, or that it is connected, and a button to the next one's Settings page: About (`ACTION_DEVICE_INFO_SETTINGS`) until Developer options are unlocked, then `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`.
 
 With USB debugging on, the screen in front connects the link, so "Allow USB debugging?" shows when the owner comes back; after a visit to Settings from here also right after a refusal. It tries until the link has an answer, then not again on that visit. USB debugging off, or Android 13+: the screen never connects.
 
@@ -84,9 +85,9 @@ With USB debugging on, the screen in front connects the link, so "Allow USB debu
 
 ## Server keyboard (IME)
 
-`app.androidtv.mcpserver/.android.TvmcpIme`. Server enables it first time `tv_type` needs it (`ime enable`), makes it default only while typing (`ime set`, ids single-quoted), always switches back in a `finally` (checked; failed switch-back → `tv_type` returns error saying so). While default, previous id kept in `files/ime_previous`; server starting with that file present (crash mid-typing) reconnects local ADB link and switches back; `tv_info` does same when no action running. Saved keyboard gone: recovery picks best enabled one (system keyboards first, then others, keyless helpers last; never ours).
+ADB path below API 33 only: `app.androidtv.mcpserver/.android.legacy.TvmcpIme`. Server enables it first time `tv_type` needs it (`ime enable`), makes it default only while typing (`ime set`, ids single-quoted), always switches back in a `finally` (checked; failed switch-back → `tv_type` returns error saying so). While default, previous id kept in `files/ime_previous`; server starting with that file present (crash mid-typing) reconnects local ADB link and switches back; `tv_info` does same when no action running. Saved keyboard gone: recovery picks best enabled one (system keyboards first, then others, keyless helpers last; never ours).
 
-Before committing, IME checks editor it's attached to: never password/PIN input type, never another package than target field's window, field with input focus must be target (else nothing typed). Edits missing deadline dropped (`core/Handoff`): no text arrives after timeout. API 28+: IME also switches itself away when a field starts input and no `tv_type` is typing through it; works without ADB link.
+Before committing, either keyboard checks (`core/TextInput.Editor`) editor it's attached to: never password/PIN input type, never another package than target field's window, field with input focus must be target (else nothing typed). Edits missing deadline dropped (`core/Handoff`): no text arrives after timeout. API 28+: IME also switches itself away when a field starts input and no `tv_type` is typing through it; works without ADB link.
 
 ## Token
 

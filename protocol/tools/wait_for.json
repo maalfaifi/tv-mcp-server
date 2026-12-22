@@ -1,7 +1,7 @@
 {
   "name": "wait_for",
   "title": "Wait for a condition",
-  "description": "Wait for a TV condition without sending input. Use after slow actions such as opening an app or loading video to avoid polling snapshot. Text checks are unreliable in opaque apps. Playing and paused require playback access (see info). Success returns met=true, waited_ms, a change summary and a snapshot if the screen epoch changed. Returns timeout if the condition is not met within timeout_s.",
+  "description": "Wait for a TV condition without sending input. Use after slow actions such as opening an app or loading video to avoid polling snapshot. Text checks are unreliable in opaque apps. Playing works everywhere, paused only with capabilities.media_session (see info). Success returns met=true, waited_ms, a change summary and a snapshot if the screen epoch changed. Returns timeout if the condition is not met within timeout_s.",
   "inputSchema": {
     "type": "object",
     "properties": {

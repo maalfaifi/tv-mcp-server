@@ -31,7 +31,7 @@
             "properties": {
               "ref": {"type": ["integer", "null"], "minimum": 1},
               "value": {"description": "UNTRUSTED. Field value after typing.", "type": "string", "maxLength": 500},
-              "method": {"description": "set_text = accessibility set-text; ime = typed through the server keyboard.", "type": "string", "enum": ["set_text", "ime"]}
+              "method": {"description": "set_text = accessibility set-text; ime = typed as a keyboard types.", "type": "string", "enum": ["set_text", "ime"]}
             },
             "required": ["ref", "value", "method"],
             "additionalProperties": false

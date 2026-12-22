@@ -42,6 +42,11 @@ public final class RealContract {
         return server(device, Platforms.legacy(null, Platforms.parts(adb, null)));
     }
 
+    /** The real contract over the fake text fields, with the server IME. */
+    static McpServer server(FieldTv tv) throws Exception {
+        return server(tv, Platforms.legacy(null, Platforms.parts(tv)));
+    }
+
     public static McpServer server(Device device, Platform.Factory platform) throws Exception {
         return ServerFactory.mcpServer(bundle(), "0.3.0", RealContract::mitv, device, platform, Log.NONE);
     }

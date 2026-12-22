@@ -33,7 +33,8 @@ final class AdbWording {
             case ATTACHED_SCREENSHOT:
                 return "the server's local ADB link is not connected; call tv_info";
             case PLAYBACK_STATE:
-                return "Playback state is read over the server's local ADB link, which is not in use (call tv_info).";
+                return "Without the local ADB link (call tv_info) this server can tell that something plays audio, not "
+                        + "that it is paused.";
             case SEEKING:
                 return "it needs the app's media session, read over the local ADB link";
             default:

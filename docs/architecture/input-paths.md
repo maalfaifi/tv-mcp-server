@@ -11,19 +11,21 @@ screen before Android 11.
   "Always allow"). Needs Developer options + network debugging.
 - **Accessibility**: must also work with Developer options off (owner's decision). Left then: global actions (BACK, HOME;
   D-pad from API 33), node actions (`ACTION_FOCUS`, `ACTION_CLICK`, `ACTION_SET_TEXT`), AudioManager (media keys, music
-  volume), screenshots (API 30+).
+  volume, whether audio plays), a field's enter action and screenshots (API 30+), an accessibility input method (API 33+).
 
 ## The pattern
 
 1. **One interface**, `core/Platform`: capabilities (`Keys`, `Media` = playback state + `tv_media`, `Volume`,
-   `Screenshots`, `Keyboard` = server IME), what works now, and the wording of errors.
+   `Screenshots`, `Keyboard` = typing into fields that refuse set_text), what works now, and the wording of errors.
 2. **`StandardPlatform`** (`core/`): accessibility + AudioManager, through `core/InputBackend` (implemented by
-   `android/AccessibilityInput`). No playback state, seeking or IME yet, nor screenshots below API 30: they refuse (5).
+   `android/AccessibilityInput`). Playback is only "something plays audio"; no seeking, no `Keyboard` below API 33, no
+   screenshots below API 30: they refuse (5).
 3. **`LegacyPlatform`** (`core/legacy/`): wraps the standard one, overrides what ADB does better (KeyServer or `input`,
    `dumpsys`, `media volume`, `screencap`, `ime set`). Picks per capability request; a tool takes a capability once per
    call, so a call never mixes. Link connected → ADB, else the standard platform. Dropped link reconnects in background,
    never waited for. Exception: screenshots use the standard way wherever it works (API 30+), link or not: faster and
    one path to maintain; ADB only steps in when Android fails to take one ([timings](../reference/device-notes.md#measured-server-timings)).
+   Same for the standard keyboard (API 33+): it never switches the user's keyboard.
 4. **One chooser**, `android/PlatformFactory`. Today: legacy around standard on **every** Android version. The Android 13+
    switch (standard alone, no ADB) is decided (A28) but **not on yet**.
 5. **Tools never know the path.** Impossible = one error from the platform: what, why, whether anything was sent, what the

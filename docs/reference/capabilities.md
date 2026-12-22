@@ -16,7 +16,7 @@ Run on real TVs: Android 10 (MiTV) with ADB; Android 12 (TCL) with and without. 
 |---|---|---|---|
 | `tv_info`, `tv_guide` | yes | yes | yes |
 | `tv_snapshot` (tree) | yes | yes | yes |
-| `tv_snapshot` `playback` | `dumpsys media_session`, else `dumpsys audio` players | always `null` | always `null` |
+| `tv_snapshot` `playback` | `dumpsys media_session`, else `dumpsys audio` players | `playing` while some app plays audio (app unknown), else `null` | same |
 | `screenshot: true` on snapshot and actions | image | image | API 30+: image. Below: no image, `capture.status: unavailable` |
 | `tv_screenshot` | API 30+: accessibility `takeScreenshot`. Below, or service off: raw `screencap` | `takeScreenshot` | API 30+: `takeScreenshot`. Below: `permission-missing` |
 | `tv_list_apps`, `tv_launch`, `tv_open_link` | yes | yes | yes |
@@ -25,12 +25,13 @@ Run on real TVs: Android 10 (MiTV) with ADB; Android 12 (TCL) with and without. 
 | `tv_key` | every key, `times`, long press | see Keys below | see Keys below |
 | `tv_focus` | `ACTION_FOCUS`, then D-pad navigation | `ACTION_FOCUS`, then D-pad global actions | `ACTION_FOCUS` only |
 | `tv_select` | focus, then CENTER (`ACTION_CLICK` if element can't take focus) | focus, then `GLOBAL_ACTION_DPAD_CENTER` | `ACTION_CLICK` on element; `permission-missing` if no click |
-| `tv_type` | set_text, else server IME | set_text only | set_text only |
-| `tv_type` `submit` | editor action via server IME, else ENTER | `permission-missing` (ENTER) | same |
+| `tv_type` | set_text, else accessibility input method (API 33+) or server IME | set_text, else accessibility input method | set_text only |
+| `tv_type` `submit` | editor action via that keyboard, else field's enter action (API 30+), else ENTER | editor action, else field's enter action | API 30+: field's enter action where it offers one. Else `permission-missing` |
 | `tv_media` play/pause/stop/next/previous | session transport controls via KeyServer, else media keys | `AudioManager.dispatchMediaKeyEvent` | same |
 | `tv_media` seek | session transport controls | `permission-missing` | same |
 | `tv_volume` | `dumpsys audio`, volume keys, `media volume --set` | AudioManager, `STREAM_MUSIC` | same |
-| `tv_wait_for` `playing` / `paused` | yes | `action-unsupported` | same |
+| `tv_wait_for` `playing` | yes | yes, any app's audio | same |
+| `tv_wait_for` `paused` | yes | `action-unsupported` | same |
 | `tv_wait_for` other conditions | yes | yes | yes |
 
 ## Keys
@@ -53,6 +54,6 @@ refused on every path (safety floor).
 |---|---|
 | 8.x (API 26-27) | minSdk 26. Pane titles, headings missing (API 28 calls guarded) |
 | 9+ (API 28) | Server IME switches itself away when a field starts input and no `tv_type` is typing through it (works without ADB) |
-| 11+ (API 30) | Screenshots without ADB (`takeScreenshot`; at most one per 1 s on 11, per 333 ms from 12: server waits its turn). Secure windows come out `black`. `QUERY_ALL_PACKAGES` keeps app lists, launches, snapshot labels working (sideloaded: no Play policy) |
-| 13+ (API 33) | D-pad global actions: real D-pad navigation without ADB |
+| 11+ (API 30) | Submit without ADB (`ACTION_IME_ENTER` on the focused field). Screenshots without ADB (`takeScreenshot`; at most one per 1 s on 11, per 333 ms from 12: server waits its turn). Secure windows come out `black`. `QUERY_ALL_PACKAGES` keeps app lists, launches, snapshot labels working (sideloaded: no Play policy) |
+| 13+ (API 33) | D-pad global actions: real D-pad navigation without ADB. Accessibility input method: typing and submit in any field, user's keyboard untouched. Unit tested only |
 | 14+ (API 34) | `foregroundServiceType="connectedDevice"` with `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `CHANGE_NETWORK_STATE`. targetSdk 34 |

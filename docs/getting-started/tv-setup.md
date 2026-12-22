@@ -21,12 +21,12 @@ and action tools answer `permission-missing`.
 
 | | Can do |
 |---|---|
-| Without | read screen, screenshots (Android 11+), launch apps, open links, focus/click, type in most fields, volume, media keys |
-| With, also | screenshots on Android 8-10, playback state, seek, own keyboard, every remote key |
+| Without | read screen, screenshots (Android 11+), launch apps, open links, focus/click, type in most fields and submit (Android 11+), volume, media keys, see that something plays |
+| With, also | screenshots on Android 8-10, what plays (title, position, paused), seek, type in every field, every remote key |
 
 Per tool and Android version: [capabilities](../reference/capabilities.md).
 
-Below Android 13: app → **Set up USB debugging** says what is left and opens the matching Settings page
+Below Android 13: app → **More options** → **USB debugging** says what is left and opens the matching Settings page
 ([how](../reference/server-internals.md#setup-on-the-servers-screen)). From Android 13 the app does not offer it; a link
 made earlier keeps working. Steps:
 
@@ -44,7 +44,6 @@ Top: pairing code + QR, or **Ready** with example prompt once paired. Buttons:
 - **New code** (not paired): a fresh code, replacing the one shown. Opening the screen shows one by itself; an
   expired code stays expired until you press this.
 - **Turn on/off remote control** (paired)
-- **Turn on accessibility** (while it is off), then **Set up USB debugging** (below Android 13, while the local ADB link is
-  not connected)
-- **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**, **Unpair**
-  (last two: press twice)
+- **Turn on accessibility** (while it is off)
+- **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**,
+  **USB debugging** (below Android 13), **Unpair** (New token and Unpair: press twice)

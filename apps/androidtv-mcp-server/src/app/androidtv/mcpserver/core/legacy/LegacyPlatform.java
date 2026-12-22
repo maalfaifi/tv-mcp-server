@@ -30,6 +30,8 @@ public final class LegacyPlatform implements Platform {
         public ScreenCapture.Codec codec;
         /** The server's own APK, which holds the key injector run in the shell user's context; null: no injector. */
         public String keyServerApk;
+        /** The server's own keyboard; null: none. */
+        public ServerIme ime;
         /** Private-storage file for the user's input method while the server keyboard is active, or null. */
         public File imeState;
     }
@@ -62,7 +64,7 @@ public final class LegacyPlatform implements Platform {
     /** Null without a codec. */
     private final Screenshots screenshots;
     private final Screenshots standardThenAdb;
-    /** Null when the device has no server IME. */
+    /** Null without a server IME. */
     private final ImeSwitch keyboard;
 
     public LegacyPlatform(TvState tv, StandardPlatform standard, Parts parts) {
@@ -77,8 +79,7 @@ public final class LegacyPlatform implements Platform {
         volume = new LegacyVolume(adb, keys);
         screenshots = parts.codec == null ? null : new Screencap(adb, parts.codec);
         standardThenAdb = new ScreenshotFallback(standard.screenshots(), screenshots);
-        String imeId = tv.device.imeId();
-        keyboard = imeId == null ? null : new ImeSwitch(adb, imeId, parts.imeState);
+        keyboard = parts.ime == null ? null : new ImeSwitch(adb, parts.ime, parts.imeState);
     }
 
     /** Whether this call takes the ADB path. Never blocks. */
@@ -122,7 +123,9 @@ public final class LegacyPlatform implements Platform {
     }
 
     private Keyboard keyboard(boolean useAdb) {
-        return useAdb && keyboard != null ? keyboard : standard.keyboard();
+        // The standard one, where Android has it, needs no switching of keyboards.
+        boolean own = useAdb && keyboard != null && (ADB.equals(override) || !standard.keyboard().available());
+        return own ? keyboard : standard.keyboard();
     }
 
     @Override

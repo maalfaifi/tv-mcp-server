@@ -5,6 +5,7 @@ import android.os.Build;
 
 import java.io.File;
 
+import app.androidtv.mcpserver.android.legacy.TvmcpIme;
 import app.androidtv.mcpserver.android.legacy.UsbDebuggingSetup;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.Platform;
@@ -39,6 +40,7 @@ final class PlatformFactory implements Platform.Factory {
         parts.adb = link;
         parts.codec = new AndroidCodec();
         parts.keyServerApk = context.getPackageCodePath();
+        parts.ime = TvmcpIme.INPUT;
         parts.imeState = new File(context.getFilesDir(), "ime_previous");
         return new LegacyPlatform(tv, new StandardPlatform(tv, new AccessibilityInput(context), parts.codec),
                 parts);

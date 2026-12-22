@@ -10,6 +10,7 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
 import app.androidtv.mcpserver.core.Json;
+import app.androidtv.mcpserver.core.TypeTool;
 import app.androidtv.mcpserver.core.UiJson;
 import app.androidtv.mcpserver.core.UiScreen;
 import app.androidtv.mcpserver.core.relay.RelayLink;
@@ -26,9 +27,8 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  *
  * Also a navigation knob for measurements: {@code --es nav_skip accessibility[,predicted]} makes tv_focus and
  * tv_select skip those rungs of the navigator until set back with {@code --es nav_skip none}. Nothing is dumped.
- * Likewise {@code --es type_skip set_text} makes tv_type go straight to the server IME, and {@code ime_submit}
- * makes a set_text submit press ENTER instead of the IME's editor action (both: comma-separated; {@code none}
- * resets). {@code --es input_backend accessibility} makes every call take the accessibility path (as on a TV
+ * Likewise {@code --es type_skip} takes {@link TypeTool#debugSkip} values, comma-separated ({@code none} resets).
+ * {@code --es input_backend accessibility} makes every call take the accessibility path (as on a TV
  * without USB debugging), {@code adb} always the ADB path, {@code auto} (default) ADB when connected
  * ({@link PlatformFactory}).
  *
@@ -56,7 +56,7 @@ public final class DumpReceiver extends BroadcastReceiver {
         }
         String typeSkip = intent.getStringExtra("type_skip");
         if (typeSkip != null) {
-            app.androidtv.mcpserver.core.TypeTool.debugSkip = "none".equals(typeSkip) ? "" : typeSkip;
+            TypeTool.debugSkip = "none".equals(typeSkip) ? "" : typeSkip;
             setResultData("tv_type skips: " + (typeSkip.isEmpty() || "none".equals(typeSkip) ? "nothing" : typeSkip));
             return;
         }

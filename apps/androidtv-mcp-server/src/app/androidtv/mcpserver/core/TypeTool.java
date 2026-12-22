@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * tv_type: Unicode text (Arabic included) into a text field, without the on-screen keyboard. The ladder:
@@ -11,15 +12,14 @@ import java.util.Map;
  * <li>{@code set_text}: accessibility ACTION_SET_TEXT on the field, when it advertises it (append = its current
  * value plus the text). Kept when the field's value changed (to what was asked, or to the app's own reformatting
  * of it).</li>
- * <li>{@code ime}: the server IME commits the text into the field (replace selects everything first), for
- * fields that refuse set_text. It is the active input method only for this call ({@link Keyboard}).
- *</li>
+ * <li>{@code ime}: the platform's {@link Keyboard} commits the text into the field (replace selects everything
+ * first), for fields that refuse set_text.</li>
  * </ol>
  * There is no {@code input text} rung: the contract's {@code field.method} has no value for it, and it cannot
  * type Unicode anyway. Password and PIN fields are refused before anything happens (policy-blocked). submit is
- * a commit action: the safety floor classifies the field first; then the field's editor action through the
- * server IME (after set_text too, when it is available), else ENTER. Typed text is never logged, never put in
- * change.action, never part of a command.
+ * a commit action: the safety floor classifies the field first; then the field's own editor action through the
+ * keyboard (after set_text too, when there is one), else its accessibility enter action, else the ENTER key. Typed
+ * text is never logged, never put in change.action, never part of a command.
  */
 public final class TypeTool implements Tool {
     static final long ATTACH_WAIT_MS = 2500;
@@ -28,7 +28,8 @@ public final class TypeTool implements Tool {
 
     /**
      * Debug only (set through DumpReceiver's type_skip extra, guarded by android.permission.DUMP):
-     * "set_text" skips that rung, to verify the IME rung on fields that accept set_text.
+     * "set_text" skips that rung, to verify the IME rung on fields that accept set_text; "ime_submit" and
+     * "node_submit" skip those ways to submit after set_text.
      */
     public static volatile String debugSkip = "";
 
@@ -112,7 +113,7 @@ public final class TypeTool implements Tool {
             field[0] = t;
             if (ladder(t, kb.available()).isEmpty()) {
                 return tv.platform.unsupported("Typing into [" + t.ref + "]", "it does not accept text from "
-                        + "accessibility, and " + tv.platform.why(Platform.Gap.SERVER_KEYBOARD), false);
+                        + "accessibility, and " + tv.platform.why(Platform.Gap.KEYBOARD), false);
             }
             if (!submit) return null;
             String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
@@ -191,129 +192,113 @@ public final class TypeTool implements Tool {
     }
 
     /**
-     * Submits a field that took the text through set_text: the field's own editor action (search, go...)
-     * through the server IME, as the on-screen keyboard's action key does, else ENTER. Search overlays such as
-     * the launcher's (com.google.android.katniss) handle the editor action, while an injected ENTER can be taken
-     * by the user's keyboard or close the overlay. Debug: type_skip "ime_submit" forces ENTER.
+     * Submits a field that took the text through set_text: its own editor action (search, go...) as the on-screen
+     * keyboard's action key does, else its accessibility enter action, else the ENTER key. Search overlays such as the
+     * launcher's (com.google.android.katniss) handle the editor action, while an ENTER key can be taken by the user's
+     * keyboard or close the overlay.
      */
     private void submitAfterSetText(Keyboard kb, Keys keys, Snapshot.Item t, String pkg) throws Exception {
         if (kb.available() && !debugSkip.contains("ime_submit")) {
             focusForSubmit(t);
-            if (submitViaIme(kb, t, pkg)) return;
-            // The keyboard never attached to the field, nothing was sent: fall back to ENTER.
+            boolean submitted = with(kb, () -> imeSubmitSteps(kb, t, pkg), done -> done ? " and submitted"
+                    : ", but not submitted");
+            if (submitted) return;
+            // The keyboard never attached to the field, nothing was sent.
         }
-        enter(keys, t);
-    }
-
-    /**
-     * The editor action through the server IME (always switched back). False, with nothing sent, when the IME
-     * did not attach to the target field.
-     */
-    private boolean submitViaIme(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
-        boolean submitted;
-        boolean restored;
-        tv.device.imeArm(true);
-        try {
-            try {
-                submitted = imeSubmitSteps(kb, t, pkg);
-            } catch (TvState.Failure f) {
-                if (!kb.restore()) throw notRestored(f);
-                throw f;
-            } catch (Exception | Error e) {
-                kb.restore();
-                throw e;
-            }
-            restored = kb.restore();
-        } finally {
-            tv.device.imeArm(false);
-        }
-        if (!restored) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submitted
-                    ? " and submitted" : ", but not submitted") + "." + RESTORE_FAILED, false, true), true);
-        }
-        return submitted;
-    }
-
-    /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
-    private boolean imeSubmitSteps(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
-        long since = tv.device.uptimeMs();
-        try {
-            kb.activate();
-        } catch (IOException e) {
-            return false;
-        }
-        if (!await(since)) return false;
-        Device.ImeEditor ed = tv.device.imeEditor();
-        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), t)) return false;
-        if (!tv.device.imeSubmit(pkg)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
-                    + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
-        }
-        return true;
-    }
-
-    /** ENTER on the field (focused first, and checked): submits single-line fields through their editor action. */
-    private void enter(Keys keys, Snapshot.Item t) throws Exception {
-        focusForSubmit(t);
+        Snapshot.Item now = focusForSubmit(t);
+        if (now.has(UiNode.ACT_IME_ENTER) && !debugSkip.contains("node_submit")
+                && tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_IME_ENTER)) return;
         try {
             keys.send(KEYCODE_ENTER, 1, false);
         } catch (Refusal e) {
-            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "there is no ENTER key; use "
-                    + "the on-screen keyboard's search key, or select a suggestion", true), true);
+            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "the field has no enter "
+                    + "action, and there is no ENTER key; use the on-screen keyboard's search key, or select a "
+                    + "suggestion", true), true);
         } catch (IOException e) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
                     + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
         }
     }
 
-    /** Gives the field input focus (and checks it took) before submitting: never submit something else. */
-    private void focusForSubmit(Snapshot.Item t) throws Exception {
-        if (!hasFocus(tv.look(true), t)) {
+    /** What to do with the keyboard while it is active. */
+    private interface Steps<R> {
+        R run() throws Exception;
+    }
+
+    /**
+     * Runs steps, then gives the user's keyboard back whatever happened. When that fails, the error says so along with
+     * what was done ("The text was typed" + said).
+     */
+    private static <R> R with(Keyboard kb, Steps<R> steps, Function<R, String> said) throws Exception {
+        R done;
+        try {
+            done = steps.run();
+        } catch (TvState.Failure f) {
+            if (!kb.restore()) throw notRestored(f);
+            throw f;
+        } catch (Exception | Error e) {
+            kb.restore();
+            throw e;
+        }
+        if (!kb.restore()) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + said.apply(done) + "."
+                    + RESTORE_FAILED, false, true), true);
+        }
+        return done;
+    }
+
+    /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
+    private boolean imeSubmitSteps(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
+        try {
+            kb.activate();
+        } catch (IOException e) {
+            return false;
+        }
+        if (!await(kb, 0)) return false;
+        TextInput.Editor ed = kb.editor();
+        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), t)) return false;
+        submit(kb, pkg);
+        return true;
+    }
+
+    private static void submit(Keyboard kb, String pkg) throws TvState.Failure {
+        if (kb.submit(pkg)) return;
+        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
+                + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
+    }
+
+    /**
+     * Gives the field input focus (and checks it took) before submitting: never submit something else. Returns the
+     * field as it is now.
+     */
+    private Snapshot.Item focusForSubmit(Snapshot.Item t) throws Exception {
+        Snapshot s = tv.look(true);
+        if (!hasFocus(s, t)) {
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
             tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
-            if (!hasFocus(tv.look(true), t)) {
-                // ENTER goes to whatever has focus: never press it on something else.
+            s = tv.look(true);
+            if (!hasFocus(s, t)) {
+                // The enter key goes to whatever has focus: never press it on something else.
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
                         + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
                         + "then select the field and press CENTER or use the on-screen keyboard's search key.",
                         false, true), true);
             }
         }
+        return s.focused();
     }
 
-    /**
-     * The IME rung: switch to the server IME, attach it to the field, commit, (submit), and always switch back.
-     * Returns the field's value read afterwards, or null if it could not be read.
-     */
+    /** The IME rung. Returns the field's value read afterwards, or null if it could not be read. */
     private String viaIme(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
             throws Exception {
+        // Focus that has to move first: input started before that is another field's.
+        long since = t.focused ? 0 : tv.device.uptimeMs();
         if (!t.focused && !tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
                     + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
                     false, false));
         }
-        String now;
-        boolean restored;
-        tv.device.imeArm(true); // ours on purpose: the IME must not switch itself away now
-        try {
-            try {
-                now = imeSteps(kb, t, pkg, text, append, submit);
-            } catch (TvState.Failure f) {
-                if (!kb.restore()) throw notRestored(f);
-                throw f;
-            } catch (Exception | Error e) {
-                kb.restore(); // the user's keyboard comes back, whatever happened
-                throw e;
-            }
-            restored = kb.restore();
-        } finally {
-            tv.device.imeArm(false); // if ours is still the default, it switches itself away at the next field
-        }
-        if (!restored) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + (submit
-                    ? " and submitted" : "") + "." + RESTORE_FAILED, false, true), true);
-        }
-        return now;
+        return with(kb, () -> imeSteps(kb, t, pkg, text, append, submit, since), done -> submit ? " and submitted" : "");
     }
 
     static final String RESTORE_FAILED = " But the TV's own keyboard could not be switched back from the server "
@@ -328,37 +313,33 @@ public final class TypeTool implements Tool {
         return new TvState.Failure(f.result.withText(message), f.observe);
     }
 
-    /** Activate, attach, check the editor, commit, (submit): viaIme switches back afterwards. */
-    private String imeSteps(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
-            throws Exception {
-        long since = tv.device.uptimeMs();
+    /** Activate, attach (to input started at or after since), check the editor, commit, (submit). */
+    private String imeSteps(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit,
+            long since) throws Exception {
         try {
             kb.activate();
         } catch (IOException e) {
             throw tv.platform.failure(e, "switching to the server keyboard", false);
         }
-        if (!await(since)) {
+        if (!await(kb, since)) {
             // A field that is focused but not yet an input target starts input when clicked.
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK);
-            if (!await(since)) {
+            if (!await(kb, since)) {
                 throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                         + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
                         + "or use a deep link.", false, false));
             }
         }
-        refuseEditor(t, pkg);
+        refuseEditor(kb.editor(), t, pkg);
         refuseOtherField(t);
-        if (!tv.device.imeCommit(text, append, pkg)) {
+        if (!kb.commit(text, append, pkg)) {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                     + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
                     false, false));
         }
         tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
         String now = valueOf(tv.look(true), t);
-        if (submit && !tv.device.imeSubmit(pkg)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
-                    + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
-        }
+        if (submit) submit(kb, pkg);
         return now;
     }
 
@@ -366,8 +347,7 @@ public final class TypeTool implements Tool {
      * Fails (nothing typed) unless the editor the IME attached to is the target's kind of field: never a
      * password or PIN editor (the tree can miss what EditorInfo says), never another app's editor.
      */
-    private void refuseEditor(Snapshot.Item t, String pkg) throws TvState.Failure {
-        Device.ImeEditor ed = tv.device.imeEditor();
+    private static void refuseEditor(TextInput.Editor ed, Snapshot.Item t, String pkg) throws TvState.Failure {
         String why = ed == null ? "package" : ed.refusal(pkg);
         if (why == null) return;
         if (why.equals("password")) {
@@ -392,10 +372,10 @@ public final class TypeTool implements Tool {
                 + "tv_select, and retry.", false, false));
     }
 
-    private boolean await(long since) throws InterruptedException {
+    private boolean await(Keyboard kb, long since) throws InterruptedException {
         long deadline = tv.device.uptimeMs() + ATTACH_WAIT_MS;
         while (true) {
-            if (tv.device.imeAttached(since)) return true;
+            if (kb.attached(since)) return true;
             if (tv.device.uptimeMs() >= deadline) return false;
             tv.device.sleep(POLL_MS);
         }

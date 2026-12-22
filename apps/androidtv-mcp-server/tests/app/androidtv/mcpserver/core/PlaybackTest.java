@@ -3,6 +3,7 @@ package app.androidtv.mcpserver.core;
 import static app.androidtv.mcpserver.core.Fixtures.map;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -125,8 +126,9 @@ public class PlaybackTest {
         T.eq(null, pb.get("title"));
         T.eq(null, pb.get("position_ms"));
         T.eq(0, ((List<?>) pb.get("actions")).size());
-        T.contains(text(r), "Playback: playing in " + PRIME + " · actions none · from the app's audio player");
-        T.check(TvState.videoPlaying(pb), "counts as video playing");
+        T.contains(text(r), "Playback: playing in " + PRIME + " · actions none · from its audio only");
+        T.check(TvState.videoPlaying(pb), "the app in front: counts as video playing");
+        T.check(!TvState.videoPlaying(Media.audioOnly("playing", null)), "an unknown app does not");
     }
 
     public void testSessionPlaybackSaysItsSource() {
@@ -165,5 +167,58 @@ public class PlaybackTest {
         Map<String, Object> pb = map(map(sc(call("snapshot", "{}")).get("snapshot")).get("playback"));
         T.eq("media_session", pb.get("source"));
         T.check(!tv.adb.reads.contains("exec:dumpsys audio"), "the session was enough");
+    }
+
+    // ---------------------------------------------------------------------------------- without ADB
+
+    private final FakeInput input = new FakeInput();
+
+    private Map<String, Object> standard(String tool, String args) throws Exception {
+        McpServer s = RealContract.server(tv, Platforms.standard(input));
+        return map(s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool
+                + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
+    }
+
+    private static Map<String, Object> error(Map<String, Object> r) {
+        T.eq(true, r.get("isError"));
+        return map(sc(r).get("error"));
+    }
+
+    public void testWithoutAdbOnlyPlayingAudioIsTold() throws Exception {
+        tv.show("youtube");
+        T.eq(null, map(sc(standard("snapshot", "{}")).get("snapshot")).get("playback"));
+        input.audioPlaying = true;
+        Map<String, Object> r = standard("snapshot", "{}");
+        Map<String, Object> pb = map(map(sc(r).get("snapshot")).get("playback"));
+        T.eq(Media.audioOnly("playing", null), pb); // the app is never guessed from the one in front
+        T.contains(text(r), "Playback: playing somewhere (app unknown)");
+        T.eq(true, sc(standard("wait_for", "{\"condition\":\"playing\",\"timeout_s\":2}")).get("met"));
+        Map<String, Object> e = error(standard("wait_for", "{\"condition\":\"paused\"}"));
+        T.eq("action-unsupported", e.get("code"));
+        T.contains((String) e.get("message"), "not that it is paused");
+        T.eq(false, map(sc(standard("info", "{}")).get("capabilities")).get("media_session"));
+    }
+
+    public void testWithoutAdbAPauseShowsAsSilence() throws Exception {
+        tv.show("youtube");
+        input.audioPlaying = true;
+        input.onMediaKey = () -> input.audioPlaying = false;
+        long before = tv.now;
+        Map<String, Object> r = standard("media", "{\"action\":\"pause\"}");
+        T.eq("key", sc(r).get("via"));
+        T.eq(null, sc(r).get("playback"));
+        T.check(tv.now - before < StandardMedia.AUDIO_WAIT_MS, "done as soon as it is silent");
+        T.contains(text(r), "Playback stopped or paused.");
+        T.contains((String) error(standard("media", "{\"action\":\"seek_relative\",\"seconds\":10}")).get("message"),
+                "media session");
+        T.eq(Arrays.asList("media 127"), input.calls);
+    }
+
+    public void testWithoutAdbAnIgnoredPauseStillShowsPlaying() throws Exception {
+        input.audioPlaying = true;
+        long before = tv.now;
+        Map<String, Object> r = standard("media", "{\"action\":\"pause\"}");
+        T.eq("playing", map(sc(r).get("playback")).get("state"));
+        T.check(tv.now - before >= StandardMedia.AUDIO_WAIT_MS, "gave the app its time");
     }
 }

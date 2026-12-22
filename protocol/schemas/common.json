@@ -140,17 +140,17 @@
       "additionalProperties": false
     },
     "Playback": {
-      "description": "Active MediaSession state, read with dumpsys media_session over the server's local ADB link, else the foreground app's audio player (source). null when nothing is playing or paused or the link is down (see tv_info capabilities). duration_ms is null when unknown (always, on servers reading dumpsys).",
+      "description": "What is playing: the active MediaSession while the local ADB link is up (tv_info capabilities.media_session), else what the TV's audio tells (source). null when nothing is known to play; without the link a paused player is null too. duration_ms is null when unknown (always, on servers reading dumpsys).",
       "type": "object",
       "properties": {
         "state": {"type": "string", "enum": ["playing", "paused", "buffering", "stopped", "error", "connecting"]},
-        "package": {"type": "string", "maxLength": 200},
+        "package": {"description": "null when it is not known which app plays (source audio without the local ADB link).", "type": ["string", "null"], "maxLength": 200},
         "title": {"description": "UNTRUSTED.", "type": ["string", "null"], "maxLength": 200},
         "subtitle": {"description": "UNTRUSTED. Artist, show or channel.", "type": ["string", "null"], "maxLength": 200},
         "position_ms": {"type": ["integer", "null"], "minimum": 0},
         "duration_ms": {"type": ["integer", "null"], "minimum": 0},
         "actions": {"type": "array", "items": {"type": "string", "enum": ["play", "pause", "stop", "next", "previous", "seek", "fast_forward", "rewind"]}, "maxItems": 8},
-        "source": {"description": "Where the state comes from: media_session (the active MediaSession), or audio (no session: the foreground app's media player in the audio service's playback list; only playing or paused, title, subtitle, position and actions unknown, lower confidence). Absent means media_session.", "type": "string", "enum": ["media_session", "audio"]}
+        "source": {"description": "Where the state comes from: media_session (the active MediaSession), or audio (audio players only: with the local ADB link the foreground app's, playing or paused; without it any app's, playing only; title, subtitle, position and actions unknown, lower confidence). Absent means media_session.", "type": "string", "enum": ["media_session", "audio"]}
       },
       "required": ["state", "package", "title", "subtitle", "position_ms", "duration_ms", "actions"],
       "additionalProperties": false

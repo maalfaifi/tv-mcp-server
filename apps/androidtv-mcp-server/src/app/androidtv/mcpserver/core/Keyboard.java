@@ -2,17 +2,20 @@ package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
 
-/** The server keyboard (IME) for tv_type. */
-public interface Keyboard {
-    /** Whether the server keyboard can be switched to now. */
+/** Typing as a keyboard does, for fields that refuse accessibility set-text, and submitting them (tv_type). */
+public interface Keyboard extends TextInput {
+    /** Whether {@link #activate} can work now. */
     boolean available();
 
-    /** Makes the server keyboard the active input method; throws {@link Refusal} when the platform has none. */
+    /**
+     * Gets ready to connect to the field with input focus; throws {@link Refusal} when the platform has no keyboard.
+     * {@link #restore} always follows, also after a failure.
+     */
     void activate() throws IOException;
 
-    /** Switches the user's keyboard back; false if that failed. */
+    /** Gives the user's own keyboard back; false if that failed. */
     boolean restore();
 
-    /** Restores the user's keyboard if a crash left the server's active; false if that failed. */
+    /** Gives it back if a crash kept that from happening; false if there was nothing to do or it failed. */
     boolean recover();
 }

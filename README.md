@@ -57,7 +57,7 @@ Tested on one Android 10 TV (Xiaomi). Other Android TV / Google TV devices shoul
 ```
 
 The TV app is an [MCP](https://modelcontextprotocol.io) server. It reads the screen through Android's accessibility
-service and, if you allow it, uses the TV's own debugging connection for playback, every remote key and, before Android 11, screenshots.
+service and, if you allow it, uses the TV's own debugging connection for playback details, seeking, every remote key and, before Android 11, screenshots.
 [Architecture](docs/architecture/overview.md).
 
 ## Repository

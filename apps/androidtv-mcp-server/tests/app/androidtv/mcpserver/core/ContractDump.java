@@ -208,7 +208,7 @@ public final class ContractDump {
         // refusal, and a risky submit.
         FieldTv ft = new FieldTv();
         ft.nameHint = "Promo code to subscribe";
-        McpHttpHandler th = new McpHttpHandler(RealContract.server(ft, ft.adb), new BearerAuth(() -> Fixtures.TOKEN));
+        McpHttpHandler th = new McpHttpHandler(RealContract.server(ft), new BearerAuth(() -> Fixtures.TOKEN));
         String[][] typing = {
             {"snapshot.fields", "snapshot", "{}"},
             {"type.set-text", "type", "{\"text\":\"lofi\",\"ref\":1,\"epoch\":1}"},

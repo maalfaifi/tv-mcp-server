@@ -114,6 +114,60 @@ public class StandardScreenshotsTest {
         }
     }
 
+    /** The screen changes as a whole for movingMs from now, then stays; 100 ms per screenshot. */
+    private void movesFor(long movingMs) {
+        long until = tv.now + movingMs;
+        input.screen = () -> {
+            tv.now += 100;
+            if (tv.now >= until) return FakeInput.shows(false);
+            byte[] raw = FakeCodec.raw(192, 108, true);
+            ScreenCapture.Frame f = FakeCodec.frame(raw);
+            Arrays.fill(raw, f.offset, raw.length, (byte) (tv.now / 10 % 200));
+            return CompletableFuture.completedFuture(f);
+        };
+    }
+
+    private static final String RESULTS = "{\"uri\":\"https://www.youtube.com/results?search_query=lofi\"}";
+
+    public void testAudioOfAnUnknownAppDoesNotHideAPageThatIsStillLoading() {
+        input.audioPlaying = true;
+        movesFor(3000);
+        long start = tv.now;
+        T.eq(true, map(sc(call("open_link", RESULTS)).get("change")).get("settled"));
+        T.check(tv.now - start >= 3000, "waited for the page: " + (tv.now - start));
+        movesFor(3000);
+        start = tv.now;
+        T.eq(true, sc(call("wait_for", "{\"condition\":\"settled\"}")).get("met"));
+        T.check(tv.now - start >= 3000, "waited for the page: " + (tv.now - start));
+    }
+
+    public void testAudioOfAnUnknownAppOverAStillScreenCostsNothingExtra() {
+        tv.show("youtube");
+        long[] took = new long[2];
+        for (int i = 0; i < 2; i++) {
+            input.audioPlaying = i == 1;
+            movesFor(0);
+            long start = tv.now;
+            T.eq(true, sc(call("wait_for", "{\"condition\":\"settled\"}")).get("met"));
+            took[i] = tv.now - start;
+        }
+        T.eq(took[0], took[1]);
+    }
+
+    public void testAVideoOfAnUnknownAppIsWatchedOnlyBriefly() {
+        input.audioPlaying = true;
+        movesFor(Long.MAX_VALUE / 2);
+        long start = tv.now;
+        T.eq(false, map(sc(call("open_link", RESULTS)).get("change")).get("settled"));
+        long most = TvState.STILL_MAX_MS + 1500;
+        T.check(tv.now - start < most, "took " + (tv.now - start));
+        start = tv.now;
+        Map<String, Object> e = map(sc(call("wait_for", "{\"condition\":\"settled\",\"timeout_s\":30}")).get("error"));
+        T.eq("timeout", e.get("code"));
+        T.contains((String) e.get("message"), "still changing after 6 s");
+        T.check(tv.now - start < most, "took " + (tv.now - start));
+    }
+
     public void testNoAnswerIsATimeoutAndNeverAHang() {
         input.screen = CompletableFuture::new;
         long start = tv.now;
