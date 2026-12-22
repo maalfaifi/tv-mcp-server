@@ -47,6 +47,8 @@ public final class TestMain {
             VolumeToolTest.class,
             PlatformPathTest.class,
             LegacyPlatformTest.class,
+            ToolBehaviorTest.class,
+            ArchitectureTest.class,
             TypeToolTest.class,
             ImeSwitchTest.class,
             HandoffTest.class,
