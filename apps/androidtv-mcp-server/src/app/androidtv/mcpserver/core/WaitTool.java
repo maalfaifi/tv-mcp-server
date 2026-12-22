@@ -39,7 +39,7 @@ public final class WaitTool implements Tool {
         boolean media = condition.equals("playing") || condition.equals("paused");
         if (media && !tv.platform.media().readable()) {
             return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, tv.platform.why(Platform.Gap.PLAYBACK_STATE)
-                    + " Use tv_wait_for settled or app, or a screenshot.");
+                    + " Use tv_wait_for settled or app" + (tv.platform.screenshots().available() ? ", or a screenshot." : "."));
         }
         long maxAge = media ? 0 : TvState.PLAYBACK_TTL_MS;
         Snapshot before;

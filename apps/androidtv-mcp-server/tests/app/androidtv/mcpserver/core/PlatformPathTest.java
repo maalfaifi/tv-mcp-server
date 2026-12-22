@@ -449,6 +449,7 @@ public class PlatformPathTest {
             LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY);
             Map<String, Object> e = error(call("wait_for", "{\"condition\":\"playing\"}"));
             T.eq("action-unsupported", e.get("code"));
+            T.check(!((String) e.get("message")).contains("screenshot"), e.toString()); // none on this path either
             T.eq(null, map(ok(call("snapshot", "{}")).get("snapshot")).get("playback"));
             T.eq(0, tv.adb.reads.size()); // the link is up, but this path never reads dumpsys
         } finally {

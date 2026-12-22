@@ -27,7 +27,7 @@ Measured timings: [device notes](device-notes.md).
 - **Screenshots**: `tv_screenshot`, and `screenshot: true` on `tv_snapshot` and action tools. Raw `exec:screencap` (debug-line prefix skipped; `screencap -p` fallback). `blocked` = no image data; `black` = 98% of 64x36 grid near-black (no image sent); else box-scaled to `max_side` (default 960), JPEG 70 (or PNG), sent as MCP image block. Status becomes epoch's `perception.capture`.
 - **`tv_focus`**: `core/Navigator` ladder.
   - First, with keys: BACK when on-screen keyboard open (`change.action` says so; `focus-failed` if it stays open); already focused.
-  - (a) `ACTION_FOCUS` (input focus; server never uses accessibility focus). Settle 40/150 ms, one look. Counts only when node has input focus in window that has input focus. DOWN to wake focus if none.
+  - (a) `ACTION_FOCUS` (input focus; server never uses accessibility focus). Settle 40/150 ms, one look. Counts only when node has input focus in window that has input focus. DOWN to wake focus if none. Without D-pad keys: focus that landed on another element → one more `ACTION_FOCUS`, then an error with `committed: true` (no (b), (c)).
   - (b) predicted path, ≤2 legs from row/column positions; leg that changes nothing drops to (c).
   - (c) stepped, one key at a time, row first (target straight below/above or beside approached only vertically/horizontally, so wide search field never goes LEFT into side bar toward a suggestion), relocating target by label, loop guard, ≤25 presses.
   - Failures: `focus-failed` naming refs only, `details.presses`. Rung used is in `change.action`.

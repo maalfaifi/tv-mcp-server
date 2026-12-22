@@ -8,7 +8,7 @@ Server picks path per call (`core/legacy/LegacyPlatform`, on every Android versi
 `permission-missing`, `details.permission: "local_adb"`, with reason. Safety floor runs before either path: same on
 both. `tv_info` capabilities + "Keys now: ..." line show current path (link still connecting: accessibility).
 
-Only Android 10 (MiTV) run.
+Run on real TVs: Android 10 (MiTV) with ADB; Android 12 (TCL) with and without. No 13+ TV yet.
 
 ## Tools
 
