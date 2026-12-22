@@ -3,6 +3,7 @@ package app.androidtv.mcpserver.core.legacy;
 import static app.androidtv.mcpserver.core.Fixtures.map;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
@@ -17,6 +18,7 @@ import app.androidtv.mcpserver.core.StandardPlatform;
 import app.androidtv.mcpserver.core.T;
 import app.androidtv.mcpserver.core.ToolResult;
 import app.androidtv.mcpserver.core.TvState;
+import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
  * {@link LegacyPlatform} picks ADB for every capability when the link is connected and falls through to the standard
@@ -129,6 +131,18 @@ public class LegacyPlatformTest {
         ToolResult r = AdbErrors.needsAdb("CENTER", null, true, new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off"));
         T.eq(true, map(r.structured.get("error")).get("committed"));
         T.contains(r.text, "Earlier steps of this call went through");
+    }
+
+    public void testOnlyFailuresOfTheLinkAreBlamedOnIt() {
+        IOException other = new IOException("interrupted");
+        T.eq(standard.failure(other, "the key", true).result.text, platform.failure(other, "the key", true).result.text);
+        T.eq("The key failed; it may have reached the TV. Call tv_snapshot before anything else.",
+                platform.failure(other, "the key", false).result.text);
+        T.eq("The screen capture failed. Retry once; if it fails again, call tv_info.",
+                platform.readFailure(other, "the screen capture").text);
+        AdbException link = new AdbException("lost", false, false);
+        T.contains(platform.failure(link, "the key", false).result.text, "the TV's ADB refused the command");
+        T.contains(platform.readFailure(link, "the screen capture").text, "over the local ADB link failed");
     }
 
     public void testKeyboardRecoveryWaitsForTheLinkThenSwitchesBack() throws Exception {

@@ -31,8 +31,8 @@ final class StandardKeys implements Keys {
     @Override
     public void send(int keycode, int times, boolean longPress) throws IOException {
         String key = name(keycode);
-        if (input == null) throw refused(key, "this server build has no accessibility input", false);
-        if (longPress) throw refused("A long press of " + key, "the accessibility service cannot hold keys", false);
+        if (input == null) throw new Unsupported(key, "this server build has no accessibility input", false);
+        if (longPress) throw new Unsupported("A long press of " + key, "the accessibility service cannot hold keys", false);
         for (int i = 0; i < times; i++) {
             if (i > 0 && keycode >= 19 && keycode <= 22) pause();
             press(keycode, key, i > 0);
@@ -47,14 +47,13 @@ final class StandardKeys implements Keys {
         return "key " + keycode;
     }
 
-    private Refusal refused(String key, String why, boolean committed) {
-        return new Unsupported(key, why, committed);
+    private static Refusal failed(String msg, boolean committed) {
+        return new Refusal(msg, committed, (platform, any) -> ToolResult.error(ErrorCode.INTERNAL, msg + (any
+                ? " Earlier presses went through; call tv_snapshot." : " Nothing was pressed."), false, any));
     }
 
-    private static Refusal failed(String msg, boolean committed) {
-        return new Refusal(ToolResult.error(ErrorCode.INTERNAL, msg + (committed
-                ? " Earlier presses went through; call tv_snapshot." : " Nothing was pressed."), false, committed),
-                committed);
+    private static Refusal accessibilityOff(boolean committed) {
+        return new Refusal("accessibility is off", committed, (platform, any) -> TvState.permissionMissing(any));
     }
 
     private void press(int keycode, String key, boolean committed) throws IOException {
@@ -97,13 +96,13 @@ final class StandardKeys implements Keys {
                 if (!input.adjustVolume(dir)) throw failed("The TV refused the volume change (" + key + ").", committed);
                 return;
             default:
-                throw refused(key, "the accessibility service has no action for it", committed);
+                throw new Unsupported(key, "the accessibility service has no action for it", committed);
         }
     }
 
     private void global(int action, String key, boolean committed) throws Refusal {
         if (input.globalAction(action)) return;
-        if (!tv.device.accessibility()) throw new Refusal(TvState.permissionMissing(), committed);
+        if (!tv.device.accessibility()) throw accessibilityOff(committed);
         throw failed("The accessibility service refused " + key + ".", committed);
     }
 
@@ -112,12 +111,12 @@ final class StandardKeys implements Keys {
         Snapshot s;
         try {
             s = tv.look();
-        } catch (TvState.Failure f) {
-            throw new Refusal(f.result, committed);
+        } catch (TvState.Failure e) {
+            throw accessibilityOff(committed);
         }
-        if (FocusTools.opaque(s)) throw refused(key, "this app exposes no usable accessibility tree", committed);
+        if (FocusTools.opaque(s)) throw new Unsupported(key, "this app exposes no usable accessibility tree", committed);
         Snapshot.Item f = s.focused();
-        if (f == null) throw refused(key, "nothing readable has input focus", committed);
+        if (f == null) throw new Unsupported(key, "nothing readable has input focus", committed);
         out[0] = s;
         return f;
     }
@@ -125,7 +124,7 @@ final class StandardKeys implements Keys {
     private void clickFocused(String key, boolean committed) throws Refusal {
         Snapshot.Item f = focused(key, committed, new Snapshot[1]);
         if (!tv.device.nodeAction(f.windowId, f.nodeId, UiNode.ACT_CLICK)) {
-            throw refused(key, "the app refused a click on the focused element [" + f.ref + "]", committed);
+            throw new Unsupported(key, "the app refused a click on the focused element [" + f.ref + "]", committed);
         }
     }
 
@@ -133,9 +132,9 @@ final class StandardKeys implements Keys {
         Snapshot[] s = new Snapshot[1];
         Snapshot.Item f = focused(key, committed, s);
         Snapshot.Item t = neighbor(s[0], f, keycode);
-        if (t == null) throw refused(key, "no focusable element that way in the accessibility tree", committed);
+        if (t == null) throw new Unsupported(key, "no focusable element that way in the accessibility tree", committed);
         if (!tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
-            throw refused(key, "the app refused to move focus to [" + t.ref + "]", committed);
+            throw new Unsupported(key, "the app refused to move focus to [" + t.ref + "]", committed);
         }
     }
 

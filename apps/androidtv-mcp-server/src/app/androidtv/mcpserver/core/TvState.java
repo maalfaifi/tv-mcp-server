@@ -122,7 +122,13 @@ public final class TvState {
     }
 
     public static ToolResult permissionMissing() {
-        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF);
+        return permissionMissing(false);
+    }
+
+    /** committed: earlier steps of the call went through. */
+    static ToolResult permissionMissing(boolean committed) {
+        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + (committed
+                ? " Earlier steps of this call went through; look before retrying." : ""), false, committed);
         @SuppressWarnings("unchecked")
         Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
         error.put("details", Json.obj("permission", "accessibility"));
@@ -170,6 +176,15 @@ public final class TvState {
     /** A snapshot without playback: intermediate looks that never reach a result. */
     public Snapshot look() throws Failure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
+    }
+
+    /** {@link #look()} in the middle of an action; committed: earlier steps of the call went through. */
+    Snapshot look(boolean committed) throws Failure {
+        try {
+            return look();
+        } catch (Failure f) {
+            throw new Failure(permissionMissing(committed), committed);
+        }
     }
 
     public Snapshot snapshot() throws Failure {

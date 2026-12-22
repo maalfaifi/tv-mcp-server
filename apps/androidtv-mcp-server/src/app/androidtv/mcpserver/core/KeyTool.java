@@ -127,7 +127,6 @@ public final class KeyTool implements Tool {
         }
         Keys keys = tv.platform.keys();
         if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
-        final int code = KEYCODES.get(key);
         String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
         TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
             Snapshot.Item focused = run.before.focused();
@@ -140,10 +139,11 @@ public final class KeyTool implements Tool {
                             + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
                             + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
         };
-        TvState.Run run0 = new TvState.Run(action);
+        TvState.Run run0 = new TvState.Run("Tried to press " + key + (times > 1 ? " x" + times : ""));
         if (OwnScreen.allows(Collections.singletonList(key))) run0.allowOnOwnScreen();
         return tv.action(run0, floor, run -> {
-            send(keys, code, times, longPress, false);
+            send(tv, keys, key, times, longPress, "the key", false);
+            run.action = action;
             return true;
         }, settle(key, tv.device.launcherPackage()), screenshot, null, null);
     }
@@ -185,9 +185,11 @@ public final class KeyTool implements Tool {
             List<String> done = new ArrayList<>();
             for (int i = 0; i < keys.size(); i++) {
                 String k = keys.get(i);
+                run.action = done.isEmpty() ? "Tried to press " + k // until k went through
+                        : "Pressed " + Navigator.runs(done) + ", then stopped at " + k;
                 if (i > 0) tv.settle(new TvState.Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null), tv.device.uptimeMs());
                 if ("CENTER".equals(k)) {
-                    Snapshot now = tv.look();
+                    Snapshot now = tv.look(true); // CENTER is never the first key
                     Snapshot.Item focused = now.focused();
                     ToolResult refused = focused == null ? null : tv.confirmations.gate("key", "focus short", now,
                             focused, confirmed, "Press CENTER on [" + focused.ref + "]", "repeat this call with "
@@ -199,20 +201,21 @@ public final class KeyTool implements Tool {
                         throw new TvState.Failure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
                     }
                 }
-                send(sender, KEYCODES.get(k), 1, false, !done.isEmpty());
+                send(tv, sender, k, 1, false, "the key", !done.isEmpty());
                 done.add(k);
             }
+            run.action = "Pressed " + Navigator.runs(keys);
             return true;
         }, settle(last, tv.device.launcherPackage()), screenshot, null, null);
     }
 
-    /** Sends one key command, mapping path failures; committedBefore: earlier keys of this call were sent. */
-    private void send(Keys keys, int code, int times, boolean longPress, boolean committedBefore)
-            throws TvState.Failure {
+    /** Sends one key command, mapping failures while doing what; committedBefore: earlier keys of this call were sent. */
+    static void send(TvState tv, Keys keys, String key, int times, boolean longPress, String what,
+            boolean committedBefore) throws TvState.Failure {
         try {
-            keys.send(code, times, longPress);
+            keys.send(KEYCODES.get(key), times, longPress);
         } catch (IOException e) {
-            throw tv.platform.failure(e, "the key", committedBefore);
+            throw tv.platform.failure(e, what, committedBefore);
         }
     }
 }

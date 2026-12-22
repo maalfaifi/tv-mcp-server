@@ -7,6 +7,10 @@ import java.util.List;
 public final class FakeInput implements InputBackend {
     public int sdk = 29;
     public boolean accept = true;
+    /** Refuses every action after this many calls. */
+    public int refuseAfter = Integer.MAX_VALUE;
+    /** Runs once, right after the next global action. */
+    public Runnable onAction;
     public final List<String> calls = new ArrayList<>();
     public int index = 5;
     public boolean muted;
@@ -16,7 +20,11 @@ public final class FakeInput implements InputBackend {
     @Override
     public boolean globalAction(int action) {
         calls.add("global " + action);
-        return accept;
+        boolean done = accept && calls.size() <= refuseAfter;
+        Runnable then = onAction;
+        onAction = null;
+        if (then != null) then.run();
+        return done;
     }
 
     @Override

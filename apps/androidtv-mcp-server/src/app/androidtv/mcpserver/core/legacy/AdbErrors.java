@@ -7,7 +7,6 @@ import app.androidtv.mcpserver.core.ErrorCode;
 import app.androidtv.mcpserver.core.InfoTool;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Platform;
-import app.androidtv.mcpserver.core.Refusal;
 import app.androidtv.mcpserver.core.StandardPlatform;
 import app.androidtv.mcpserver.core.ToolResult;
 import app.androidtv.mcpserver.core.TvState;
@@ -53,32 +52,33 @@ final class AdbErrors {
         return r;
     }
 
-    /** {@link Platform#failure} with the link's own failures. */
-    static TvState.Failure failure(Platform platform, IOException e, String what, boolean committedBefore) {
-        if (e instanceof Refusal) return ((Refusal) e).failure(platform, committedBefore);
-        if (e instanceof LocalAdb.NotConnected) {
-            return new TvState.Failure(needsAdb(StandardPlatform.capitalized(what), "the local ADB link is not connected",
-                    committedBefore, ((LocalAdb.NotConnected) e).status), committedBefore);
-        }
-        String after = " Call tv_snapshot before anything else.";
-        if (e instanceof AdbException) {
-            AdbException a = (AdbException) e;
-            boolean committed = a.started || committedBefore;
-            String msg = a.timedOut ? StandardPlatform.capitalized(what) + " did not finish in time; it may have reached the TV." + after
-                    : a.started ? StandardPlatform.capitalized(what) + " failed midway; it may have reached the TV." + after
-                    : StandardPlatform.capitalized(what) + " failed: the TV's ADB refused the command." + (committedBefore
-                            ? " Earlier steps of this call went through." + after
-                            : " Nothing was sent. Call tv_info to check local_adb.");
-            return new TvState.Failure(ToolResult.error(a.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL, msg,
-                    false, committed || a.timedOut), committed);
-        }
-        return new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The local ADB link failed during " + what
-                + "; it may have reached the TV." + after, false, true), true);
+    /** Whether e is a failure of the link. */
+    static boolean fromLink(IOException e) {
+        return e instanceof LocalAdb.NotConnected || e instanceof AdbException;
     }
 
-    /** {@link Platform#readFailure} with the link's own failures. */
-    static ToolResult readFailure(Platform platform, IOException e, String what) {
-        if (e instanceof Refusal || e instanceof LocalAdb.NotConnected) return failure(platform, e, what, false).result;
+    /** {@link Platform#failure} for a failure {@link #fromLink}. */
+    static TvState.Failure failure(IOException e, String what, boolean committedBefore) {
+        String subject = StandardPlatform.capitalized(what);
+        if (e instanceof LocalAdb.NotConnected) {
+            return new TvState.Failure(needsAdb(subject, "the local ADB link is not connected", committedBefore,
+                    ((LocalAdb.NotConnected) e).status), committedBefore);
+        }
+        AdbException a = (AdbException) e;
+        String after = " Call tv_snapshot before anything else.";
+        boolean committed = a.started || committedBefore;
+        String msg = a.timedOut ? subject + " did not finish in time; it may have reached the TV." + after
+                : a.started ? subject + " failed midway; it may have reached the TV." + after
+                : subject + " failed: the TV's ADB refused the command." + (committedBefore
+                        ? " Earlier steps of this call went through." + after
+                        : " Nothing was sent. Call tv_info to check local_adb.");
+        return new TvState.Failure(ToolResult.error(a.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL, msg,
+                false, committed || a.timedOut), committed);
+    }
+
+    /** {@link Platform#readFailure} for a failure {@link #fromLink}. */
+    static ToolResult readFailure(IOException e, String what) {
+        if (e instanceof LocalAdb.NotConnected) return failure(e, what, false).result;
         return ToolResult.error(ErrorCode.INTERNAL, StandardPlatform.capitalized(what) + " over the local ADB link "
                 + "failed. Retry once; if it fails again, call tv_info.");
     }

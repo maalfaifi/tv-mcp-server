@@ -157,6 +157,92 @@ public class PlatformPathTest {
         T.eq(0, input.calls.size());
     }
 
+    /** An error after earlier keys went through: committed, and the text and the change summary say so. */
+    private static void stoppedAfterEarlierKeys(String action, Map<String, Object> r) {
+        Map<String, Object> e = error(r);
+        T.eq(true, e.get("committed"));
+        String message = (String) e.get("message");
+        T.contains(message, "Earlier ");
+        T.contains(message, "went through");
+        T.check(!message.contains("Nothing was"), message);
+        T.eq(action, map(map(r.get("structuredContent")).get("change")).get("action"));
+    }
+
+    public void testASequenceThatStopsPartwaySaysTheEarlierKeysWentThrough() {
+        adbOff();
+        Map<String, Object> r = call("key", "{\"keys\":[\"BACK\",\"MENU\",\"HOME\"]}");
+        needsUsbDebugging(error(r));
+        stoppedAfterEarlierKeys("Pressed BACK, then stopped at MENU", r);
+        T.eq(Arrays.asList("global 1"), input.calls);
+
+        input.accept = false; // the media key and every later global action are refused
+        r = call("key", "{\"keys\":[\"PLAY\",\"BACK\"]}");
+        T.eq(false, error(r).get("committed"));
+        T.contains((String) error(r).get("message"), "Nothing was pressed.");
+
+        input.accept = true;
+        input.refuseAfter = input.calls.size() + 1;
+        stoppedAfterEarlierKeys("Pressed BACK, then stopped at HOME", call("key", "{\"keys\":[\"BACK\",\"HOME\"]}"));
+    }
+
+    public void testRepeatedPressesThatStopPartwaySaySo() {
+        adbOff();
+        input.sdk = 33;
+        input.refuseAfter = 1;
+        stoppedAfterEarlierKeys("Tried to press DOWN x3", call("key", "{\"key\":\"DOWN\",\"times\":3}"));
+    }
+
+    public void testAccessibilityTurnedOffPartwaySaysTheEarlierKeysWentThrough() {
+        adbOff();
+        for (String second : new String[] {"HOME", "CENTER", "DOWN"}) { // an action, the safety floor, a focus move
+            tv.accessibility = true;
+            input.accept = true;
+            input.calls.clear();
+            input.onAction = () -> {
+                tv.accessibility = false;
+                input.accept = false;
+            };
+            // BACK itself goes through; the service is off right after it.
+            Map<String, Object> e = error(call("key", "{\"keys\":[\"BACK\",\"" + second + "\"]}"));
+            T.eq("permission-missing", e.get("code"));
+            T.eq("accessibility", map(e.get("details")).get("permission"));
+            T.eq(true, e.get("committed"));
+            T.contains((String) e.get("message"), "Earlier steps of this call went through");
+        }
+    }
+
+    public void testNavigationThatStopsPartwaySaysTheEarlierKeysWentThrough() {
+        adbOff();
+        input.sdk = 33;
+        showRow(); // the fake never moves focus: the navigator presses more than once
+        int right = 0;
+        Map<String, Object> elements = map(ok(call("snapshot", "{}")).get("snapshot"));
+        for (Object o : (List<?>) elements.get("elements")) {
+            if ("Right".equals(map(o).get("label"))) right = ((Number) map(o).get("ref")).intValue();
+        }
+        input.refuseAfter = 1;
+        Map<String, Object> e = error(call("focus", "{\"ref\":" + right + "}"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "Earlier presses went through");
+    }
+
+    /** The no-ADB platform on its own, as a TV without the legacy platform runs it. */
+    public void testTheStandardPlatformAloneNeverMentionsAdb() throws Exception {
+        McpServer standard = RealContract.server(tv, Platforms.standard(input));
+        for (String[] c : new String[][] {{"key", "{\"key\":\"MENU\"}"}, {"media", "{\"cmd\":\"seek_to\",\"seconds\":5}"}}) {
+            Map<String, Object> r = map(standard.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"" + c[0] + "\",\"arguments\":" + c[1] + "}}")
+                    .getBytes(StandardCharsets.UTF_8)).body.get("result"));
+            Map<String, Object> e = error(r);
+            T.eq("action-unsupported", e.get("code"));
+            T.eq(false, e.get("committed"));
+            String message = (String) e.get("message");
+            T.contains(message, "is not supported on this TV");
+            T.contains(message, "Nothing was sent.");
+            T.check(!message.contains("ADB") && !message.contains("USB"), message);
+        }
+    }
+
     public void testDebugOverrideForcesEitherPath() {
         try {
             T.eq(true, LegacyPlatform.override(LegacyPlatform.ACCESSIBILITY));

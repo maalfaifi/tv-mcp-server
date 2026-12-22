@@ -1,6 +1,5 @@
 package app.androidtv.mcpserver.core;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -55,8 +54,8 @@ public final class Navigator {
         /** Whether D-pad keys can be injected. */
         boolean keys();
 
-        /** Sends these keys (UP/DOWN/LEFT/RIGHT) in order, as fast as the TV takes them. */
-        void press(List<String> keys) throws IOException;
+        /** Sends these keys (UP/DOWN/LEFT/RIGHT, BACK) in order, as fast as the TV takes them. */
+        void press(List<String> keys) throws TvState.Failure;
 
         /** Waits until the screen is quiet for quietMs (at most maxMs). */
         void settle(long quietMs, long maxMs) throws InterruptedException;
@@ -99,7 +98,7 @@ public final class Navigator {
     }
 
     /** Moves focus to target, found in start (the screen the ref came from). */
-    public Result focus(Snapshot start, Snapshot.Item target) throws IOException, InterruptedException, TvState.Failure {
+    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, TvState.Failure {
         res = new Result();
         started = tv.now();
         res.last = start;
@@ -203,11 +202,11 @@ public final class Navigator {
 
     // ------------------------------------------------------------------------------------- keys and looks
 
-    private void send(String key) throws IOException {
+    private void send(String key) throws TvState.Failure {
         sendAll(Collections.singletonList(key));
     }
 
-    private void sendAll(List<String> keys) throws IOException {
+    private void sendAll(List<String> keys) throws TvState.Failure {
         res.committed = true; // from here a key may have been sent, whatever happens
         tv.press(keys);
         res.presses += keys.size();
