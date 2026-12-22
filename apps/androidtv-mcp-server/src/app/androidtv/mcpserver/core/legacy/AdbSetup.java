@@ -5,11 +5,13 @@ package app.androidtv.mcpserver.core.legacy;
  * and then brings up the link. Used from the main thread, except {@link #use}.
  */
 public final class AdbSetup {
+    private static final String ADDS =
+            "every remote key, seeking, playback details and, before Android 11, screenshots";
+
     /** The running server's link, or null while it is stopped. */
     private volatile LocalAdb link;
     /** Whether this TV is offered the setup; an existing link works either way. */
-    private final boolean offered;
-    private boolean needed;
+    public final boolean offered;
     /** The link has its answer for this visit to the screen: no more tries, which could repeat the prompt. */
     private boolean done;
     /** The owner went to Settings from here, so asking the TV again is their wish. */
@@ -46,28 +48,21 @@ public final class AdbSetup {
      */
     public void refresh(boolean usbDebugging) {
         LocalAdb l = link;
-        if (l == null || !offered) {
-            needed = false;
-            return;
-        }
-        if (usbDebugging && !done) {
-            if (asked) l.retryNow(); // skips the wait after an earlier refusal
-            else l.connectInBackground();
-            asked = false;
-            String state = l.status().state;
-            done = LocalAdb.CONNECTED.equals(state) || LocalAdb.UNAUTHORIZED.equals(state);
-        }
-        LocalAdb.Status s = l.status();
-        if (!LocalAdb.CONNECTING.equals(s.state)) needed = !s.connected(); // while connecting: as before
+        if (l == null || !offered || !usbDebugging || done) return;
+        if (asked) l.retryNow(); // skips the wait after an earlier refusal
+        else l.connectInBackground();
+        asked = false;
+        String state = l.status().state;
+        done = LocalAdb.CONNECTED.equals(state) || LocalAdb.UNAUTHORIZED.equals(state);
     }
 
-    /** Whether there is something left to set up. */
-    public boolean needed() {
-        return needed;
-    }
-
-    /** What it is for and what to do by hand. */
-    public static String explanation(boolean developerOptions, boolean usbDebugging) {
+    /** What it is for and what is left to do by hand, or that it is connected. */
+    public String explanation(boolean developerOptions, boolean usbDebugging) {
+        LocalAdb l = link;
+        if (l != null && l.status().connected()) {
+            return "Connected. Your AI has " + ADDS + ".\nTo stop, turn USB debugging off in Developer options.";
+        }
+        if (usbDebugging && l == null) return "USB debugging is on. Start the server to connect.";
         String allow = "At “Allow USB debugging?” tick “Always allow”, then press Allow.";
         if (usbDebugging) {
             return "USB debugging is on. " + allow + "\nNo question? Turn on network debugging too, if Developer "
@@ -76,7 +71,7 @@ public final class AdbSetup {
         String build = "In About, press Build 7 times to unlock Developer options.";
         String usb = "In Developer options, turn on USB debugging.";
         String back = "Come back here. " + allow;
-        return "Optional: adds every remote key, seeking, playback state and, before Android 11, screenshots.\n"
+        return "Optional: adds " + ADDS + ".\n"
                 + (developerOptions ? "1. " + usb + "\n2. " + back : "1. " + build + "\n2. " + usb + "\n3. " + back);
     }
 }

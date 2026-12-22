@@ -26,7 +26,7 @@ and action tools answer `permission-missing`.
 
 Per tool and Android version: [capabilities](../reference/capabilities.md).
 
-Below Android 13: app → **Set up USB debugging** says what is left and opens the matching Settings page
+Below Android 13: app → **More options** → **USB debugging** says what is left and opens the matching Settings page
 ([how](../reference/server-internals.md#setup-on-the-servers-screen)). From Android 13 the app does not offer it; a link
 made earlier keeps working. Steps:
 
@@ -44,7 +44,6 @@ Top: pairing code + QR, or **Ready** with example prompt once paired. Buttons:
 - **New code** (not paired): a fresh code, replacing the one shown. Opening the screen shows one by itself; an
   expired code stays expired until you press this.
 - **Turn on/off remote control** (paired)
-- **Turn on accessibility** (while it is off), then **Set up USB debugging** (below Android 13, while the local ADB link is
-  not connected)
-- **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**, **Unpair**
-  (last two: press twice)
+- **Turn on accessibility** (while it is off)
+- **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**,
+  **USB debugging** (below Android 13), **Unpair** (New token and Unpair: press twice)

@@ -31,7 +31,6 @@ public class AdbSetupTest {
         s.asked();
         for (int i = 0; i < 5; i++) s.refresh(false);
         T.eq(0, link.connects + link.retries);
-        T.eq(true, s.needed());
     }
 
     public void testComingBackWithUsbDebuggingOnBringsUpThePrompt() {
@@ -65,46 +64,44 @@ public class AdbSetupTest {
         T.eq(answered + 1, link.connects);
     }
 
-    public void testNeededUntilConnectedWithoutFlicker() {
+    public void testAConnectedLinkIsLeftAlone() {
         AdbSetup s = setup(true);
-        link.state = LocalAdb.CONNECTING;
-        s.refresh(true);
-        T.eq(false, s.needed()); // an earlier setup is likely about to work
-        link.state = LocalAdb.UNAVAILABLE;
-        s.refresh(true);
-        T.eq(true, s.needed());
-        link.state = LocalAdb.CONNECTING;
-        s.refresh(true);
-        T.eq(true, s.needed());
         link.state = LocalAdb.CONNECTED;
-        s.refresh(true);
-        T.eq(false, s.needed());
+        for (int i = 0; i < 5; i++) s.refresh(true);
+        T.eq(1, link.connects);
         T.eq("Local ADB: connected", s.status());
         s.use(null);
+        s.visit();
         s.refresh(true);
-        T.eq(false, s.needed());
+        T.eq(1, link.connects);
         T.eq(null, s.status());
     }
 
-    public void testNotOfferedMeansNoButtonAndNoPrompt() {
+    public void testNotOfferedMeansNoPrompt() {
         AdbSetup s = setup(false);
         s.refresh(true);
-        T.eq(false, s.needed());
         T.eq(0, link.connects + link.retries);
         link.state = LocalAdb.CONNECTED;
         T.eq("Local ADB: connected", s.status()); // an existing link still shows
     }
 
     public void testSaysOnlyWhatIsLeft() {
-        String all = AdbSetup.explanation(false, false);
+        AdbSetup s = setup(true);
+        String all = s.explanation(false, false);
         T.contains(all, "1. In About, press Build 7 times");
         T.contains(all, "3. Come back here.");
-        String usb = AdbSetup.explanation(true, false);
+        String usb = s.explanation(true, false);
         T.contains(usb, "1. In Developer options, turn on USB debugging");
         T.check(!usb.contains("Build"), usb);
-        String allow = AdbSetup.explanation(true, true);
+        String allow = s.explanation(true, true);
         T.contains(allow, "Always allow");
         T.contains(allow, "network debugging");
         T.check(!allow.contains("Build"), allow);
+        link.state = LocalAdb.CONNECTED;
+        String done = s.explanation(true, true);
+        T.contains(done, "Connected.");
+        T.check(!done.contains("Always allow") && !done.contains("1."), done);
+        s.use(null);
+        T.contains(s.explanation(true, true), "Start the server");
     }
 }

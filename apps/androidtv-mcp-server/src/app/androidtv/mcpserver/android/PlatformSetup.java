@@ -16,13 +16,13 @@ public interface PlatformSetup {
     /** Once a second while it is in front: picks up what the owner did, or an earlier setup. */
     void refresh(Context context);
 
-    /** Whether there is something left to set up. */
-    boolean needed();
+    /** Whether this TV has it at all. */
+    boolean offered();
 
-    /** The button that offers the setup, also its title. */
-    String action();
+    /** Its name: the button that opens its page, and the page's title. */
+    String title();
 
-    /** What it is for and what to do by hand. */
+    /** What it is for and what is left to do by hand, or that it is done. */
     String explanation(Context context);
 
     /** The button that opens the Settings page for the next step. */

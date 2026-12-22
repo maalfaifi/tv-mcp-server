@@ -34,14 +34,13 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
  * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
  * open. Paired: the link's state and an example prompt. Then the buttons: "New code" (pairs, or a fresh code while
- * pairing; turns remote control on/off once paired), the setup and "More options". More options reveals the
- * local section: server status, LAN URL, the pairing token, the exact {@code claude mcp add} line, Refresh /
- * Start-Stop / New token, and Unpair. No relay URL: the local section starts open. "New token" replaces the pairing
- * token (protocol/README.md section 5) after a second press, then restarts a running server so the old token stops
- * working at once and every client must register again. Unpair (second press within 5 s) deletes the pairing.
- *
- * <p>The setup button, shown while something is left to set up: with the accessibility service off it opens the TV's
- * Accessibility settings; then the platform's own setup ({@link PlatformSetup}) explains itself on a page of its own.
+ * pairing; turns remote control on/off once paired), "Turn on accessibility" while the service is off (everything needs
+ * it; opens the TV's Accessibility settings) and "More options". That reveals the options: server status, LAN URL, the
+ * pairing token, the exact {@code claude mcp add} line, Refresh / Start-Stop / New token, the platform's own setup where
+ * it has one ({@link PlatformSetup}, on a page of its own), and Unpair. No relay URL: the options start open. "New
+ * token" replaces the pairing token (protocol/README.md section 5) after a second press, then restarts a running
+ * server so the old token stops working at once and every client must register again. Unpair (second press within 5
+ * s) deletes the pairing.
  *
  * <p>Agents never see or act on this screen: its window is secure (FLAG_SECURE: no screenshots), and while it is
  * resumed {@link #inFront()} makes the server refuse actions on it (core OwnScreen).
@@ -86,8 +85,13 @@ public final class MainActivity extends Activity {
     private View home;
     private View buttons;
     private Button remoteButton;
-    private Button setupButton;
+    private Button accessibilityButton;
     private Button moreButton;
+    /** What to do in Settings, after the accessibility button opened it. */
+    private TextView accessibilityNoteView;
+    private String accessibilityNote;
+    /** The note on screen, to scroll to a new one. */
+    private String shownNote;
 
     /** The relay base URL; null hides remote control. */
     private String relayUrl;
@@ -109,7 +113,7 @@ public final class MainActivity extends Activity {
     /** Whether the TV was paired at the last refresh, to move the focus when that changes; null until known. */
     private Boolean shownPaired;
 
-    private View localSection;
+    private View options;
     private TextView statusView;
     private TextView urlView;
     private TextView tokenView;
@@ -124,14 +128,13 @@ public final class MainActivity extends Activity {
     private Button unpairButton;
     private long unpairArmedUntil;
 
-    private View setupCard;
+    /** Opens the platform setup's page. */
+    private Button setupButton;
+    private View setupPage;
     private TextView setupTextView;
     private Button setupOpenButton;
-    /** What to do in Settings, after the setup button opened it. */
-    private TextView setupNoteView;
+    /** Why its Settings page did not open, or null. */
     private String setupNote;
-    /** The note on screen, to scroll to a new one. */
-    private String shownNote;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -146,7 +149,7 @@ public final class MainActivity extends Activity {
         ui = new TvUi(this);
         getWindow().setBackgroundDrawable(Glass.backdrop(getResources())); // the window's: content scrolls over it
         setContentView(buildLayout());
-        showLocal(relayUrl == null);
+        showOptions(relayUrl == null);
         // With remote control, until the link's state is known: see refreshRemote.
         (relayUrl == null ? refreshButton : moreButton).requestFocus();
     }
@@ -174,9 +177,9 @@ public final class MainActivity extends Activity {
         screen.addView(buildHeader());
         home = buildHome();
         screen.addView(home, ui.below(20));
-        setupCard = buildSetupCard();
-        setupCard.setVisibility(View.GONE);
-        screen.addView(setupCard, ui.below(32));
+        setupPage = buildSetupPage();
+        setupPage.setVisibility(View.GONE);
+        screen.addView(setupPage, ui.below(32));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -212,17 +215,17 @@ public final class MainActivity extends Activity {
         LinearLayout row = ui.row();
         remoteButton = ui.button("New code", TvUi.Role.MAIN, v -> remoteAction());
         remoteButton.setVisibility(View.GONE);
-        setupButton = ui.button("", TvUi.Role.PLAIN, v -> startSetup());
+        accessibilityButton = ui.button("Turn on accessibility", TvUi.Role.PLAIN, v -> openAccessibility());
         moreButton = ui.button("", TvUi.Role.PLAIN, v -> toggleMore());
-        for (Button b : new Button[] {remoteButton, setupButton, moreButton}) row.addView(b, buttonGap());
+        for (Button b : new Button[] {remoteButton, accessibilityButton, moreButton}) row.addView(b, buttonGap());
         buttons = row;
         col.addView(buttons, ui.below(20));
 
-        setupNoteView = ui.note();
-        col.addView(setupNoteView, ui.below(16));
+        accessibilityNoteView = ui.note();
+        col.addView(accessibilityNoteView, ui.below(16));
 
-        localSection = buildLocalSection();
-        col.addView(localSection, ui.below(16));
+        options = buildOptions();
+        col.addView(options, ui.below(16));
         return col;
     }
 
@@ -289,7 +292,28 @@ public final class MainActivity extends Activity {
         return card;
     }
 
-    private View buildLocalSection() {
+    private View buildOptions() {
+        LinearLayout section = ui.column();
+        section.addView(buildLocalNetwork(), ui.below(0));
+        if (setup.offered()) {
+            setupButton = ui.button(setup.title(), TvUi.Role.PLAIN, v -> showSetup(true));
+            section.addView(optionCard("Optional: more control over this TV.", setupButton), ui.below(16));
+        }
+        unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
+        unpairCard = optionCard("Unpair: your AI can no longer reach this TV.", unpairButton);
+        section.addView(unpairCard, ui.below(16));
+        return section;
+    }
+
+    /** One option: what it does, and its button. */
+    private View optionCard(String text, Button button) {
+        LinearLayout card = ui.card(ui.row(), 20);
+        card.addView(ui.text(text, 20, TvUi.REGULAR, Tokens.TEXT), ui.rest(4));
+        card.addView(button, ui.after(16));
+        return card;
+    }
+
+    private View buildLocalNetwork() {
         LinearLayout card = ui.card(ui.column(), 24);
         card.addView(ui.text("Local network", 24, TvUi.MEDIUM, Tokens.TEXT));
         card.addView(ui.text("For Claude Code on a computer on this Wi-Fi: run the command there once.", 20,
@@ -310,18 +334,7 @@ public final class MainActivity extends Activity {
         tokenButton = ui.button("", TvUi.Role.RISKY, v -> newToken());
         for (Button b : new Button[] {refreshButton, toggleButton, tokenButton}) row.addView(b, buttonGap());
         card.addView(row, ui.below(16));
-
-        LinearLayout unpair = ui.card(ui.row(), 20);
-        unpair.addView(ui.text("Unpair: your AI can no longer reach this TV.", 20, TvUi.REGULAR, Tokens.TEXT),
-                ui.rest(4));
-        unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
-        unpair.addView(unpairButton, ui.after(16));
-        unpairCard = unpair;
-
-        LinearLayout section = ui.column();
-        section.addView(card, ui.below(0));
-        section.addView(unpairCard, ui.below(16));
-        return section;
+        return card;
     }
 
     /** Adds a "label  value" line and returns the value's view. */
@@ -337,9 +350,9 @@ public final class MainActivity extends Activity {
         return value;
     }
 
-    private View buildSetupCard() {
+    private View buildSetupPage() {
         LinearLayout card = ui.card(ui.column(), 32);
-        card.addView(ui.text(setup.action(), 34, TvUi.MEDIUM, Tokens.TEXT));
+        card.addView(ui.text(setup.title(), 34, TvUi.MEDIUM, Tokens.TEXT));
         setupTextView = ui.text("", 24, TvUi.REGULAR, Tokens.MUTED);
         card.addView(setupTextView, ui.below(12));
 
@@ -357,33 +370,50 @@ public final class MainActivity extends Activity {
     // More options.
 
     private void toggleMore() {
-        boolean show = localSection.getVisibility() != View.VISIBLE;
-        showLocal(show);
+        boolean show = options.getVisibility() != View.VISIBLE;
+        showOptions(show);
         // The buttons stay in view at the top, with the focus on "Fewer options".
         scroll.post(() -> scroll.smoothScrollTo(0, show ? home.getTop() + buttons.getTop() - ui.dp(TvUi.SAFE_Y) : 0));
     }
 
-    private void showLocal(boolean show) {
-        localSection.setVisibility(show ? View.VISIBLE : View.GONE);
+    private void showOptions(boolean show) {
+        options.setVisibility(show ? View.VISIBLE : View.GONE);
         moreButton.setText(show ? "Fewer options" : "More options");
     }
 
-    // Setup.
+    // Accessibility.
 
     private static boolean accessibilityOn() {
         return TvAccessibilityService.get() != null;
     }
 
-    /** The button: accessibility first, everything needs it; then what the platform has to offer. */
-    private void startSetup() {
-        if (accessibilityOn()) {
-            showSetup(true);
-            return;
-        }
+    private void openAccessibility() {
         String problem = SettingsPage.open(this, Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility");
-        setupNote = problem == null ? TURN_ON_ACCESSIBILITY : problem + "\n" + TURN_ON_ACCESSIBILITY;
+        accessibilityNote = problem == null ? TURN_ON_ACCESSIBILITY : problem + "\n" + TURN_ON_ACCESSIBILITY;
         refresh();
     }
+
+    private void refreshAccessibility() {
+        boolean on = accessibilityOn();
+        if (on) accessibilityNote = null;
+        if (on && accessibilityButton.hasFocus()) moreButton.requestFocus();
+        accessibilityButton.setVisibility(on ? View.GONE : View.VISIBLE);
+
+        accessibilityNoteView.setText(accessibilityNote);
+        accessibilityNoteView.setVisibility(accessibilityNote == null ? View.GONE : View.VISIBLE);
+        if (accessibilityNote != null && !accessibilityNote.equals(shownNote)) {
+            scroll.post(() -> accessibilityNoteView.requestRectangleOnScreen(
+                    new Rect(0, 0, accessibilityNoteView.getWidth(), accessibilityNoteView.getHeight())));
+        }
+        shownNote = accessibilityNote;
+    }
+
+    /** What is left to do once remote control works: accessibility, else nothing that changes anything. */
+    private Button optionalAction() {
+        return accessibilityButton.getVisibility() == View.VISIBLE ? accessibilityButton : moreButton;
+    }
+
+    // The platform's setup.
 
     @Override
     public void onBackPressed() {
@@ -391,43 +421,21 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
-    private void refreshSetup() {
-        setup.refresh(this);
-        boolean accessibility = accessibilityOn();
-        boolean needed = !accessibility || setup.needed();
-        if (needed) setupButton.setText(accessibility ? setup.action() : "Turn on accessibility");
-        else if (setupButton.hasFocus()) moreButton.requestFocus();
-        setupButton.setVisibility(needed ? View.VISIBLE : View.GONE);
-
-        if (setupOpen && (!accessibility || !needed)) showSetup(false); // done, or something else comes first
-        if (accessibility && !setupOpen) setupNote = null;
-        if (setupOpen) {
-            setupTextView.setText(setup.explanation(this) + (setupNote == null ? "" : "\n" + setupNote));
-            setupOpenButton.setText(setup.openAction(this));
-        }
-
-        setupNoteView.setText(setupNote);
-        setupNoteView.setVisibility(setupNote == null ? View.GONE : View.VISIBLE);
-        if (setupNote != null && !setupNote.equals(shownNote)) {
-            scroll.post(() -> setupNoteView.requestRectangleOnScreen(
-                    new Rect(0, 0, setupNoteView.getWidth(), setupNoteView.getHeight())));
-        }
-        shownNote = setupNote;
-    }
-
-    /** Opens or closes the platform setup's page. */
+    /** Opens or closes its page. */
     private void showSetup(boolean open) {
         setupOpen = open;
         setupNote = null;
         home.setVisibility(open ? View.GONE : View.VISIBLE);
-        setupCard.setVisibility(open ? View.VISIBLE : View.GONE);
+        setupPage.setVisibility(open ? View.VISIBLE : View.GONE);
         refresh();
-        (open ? setupOpenButton : optionalAction()).requestFocus();
+        (open ? setupOpenButton : setupButton).requestFocus();
     }
 
-    /** What is left to do once remote control works: the setup, else nothing that changes anything. */
-    private Button optionalAction() {
-        return setupButton.getVisibility() == View.VISIBLE ? setupButton : moreButton;
+    private void refreshSetup() {
+        setup.refresh(this);
+        if (!setupOpen) return;
+        setupTextView.setText(setup.explanation(this) + (setupNote == null ? "" : "\n" + setupNote));
+        setupOpenButton.setText(setup.openAction(this));
     }
 
     // Remote control.
@@ -659,6 +667,7 @@ public final class MainActivity extends Activity {
         boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
         tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
         ui.setRole(tokenButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
+        refreshAccessibility();
         refreshSetup();
         refreshRemote();
     }
