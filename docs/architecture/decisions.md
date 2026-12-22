@@ -53,6 +53,12 @@ docs use plain words. Never reuse an id.
   TV only. Rejected: pairing as a step of "remote control on" (0.3.4 and before): it inherited that state's restart and
   retry rules, so TVs renewed codes forever. The relay refuses old TVs' codes after 9 min until none are left. (A27)
 
+**TV server**
+- No ADB is the default. Tools depend on one interface, `core/Platform`; all ADB code sits in `legacy/` packages and
+  wraps the standard platform, so it can be deleted without touching a tool. Android 13+ will never use or ask for ADB;
+  older TVs keep it. **Not on yet**: every TV still gets the legacy platform, until screenshots, typing and playback state
+  work without ADB and a real 13+ TV passes. [Input paths](input-paths.md). (A28, 2026-12-22)
+
 ## Waiting for own host
 
 - Host = the brain: on Mac, later iPhone app through Swift port. So contracts stay language-neutral JSON Schema. iOS

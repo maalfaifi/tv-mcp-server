@@ -19,7 +19,7 @@ Measured timings: [device notes](device-notes.md).
   - `tv_back`/`tv_home`: accessibility global actions.
 - **`tv_key`**:
   - Contract keys → Android keycodes (no POWER/SLEEP).
-  - ADB path: keys go to `KeyServer` (`shell/`), helper started once from own APK via `app_process` in shell user's context, one line per key (arrows and CENTER: input source D-pad like a remote; other keys: keyboard). Helper can't start → `input keyevent` (one command per call, `times` batched, `--longpress`).
+  - ADB path: keys go to `KeyServer` (`shell/legacy/`), helper started once from own APK via `app_process` in shell user's context, one line per key (arrows and CENTER: input source D-pad like a remote; other keys: keyboard). Helper can't start → `input keyevent` (one command per call, `times` batched, `--longpress`).
   - Settle: arrows 120 ms quiet (max 0.8 s), HOME until launcher, others 300 ms (max 3 s).
   - `committed` = key may have been sent.
   - CENTER: one press per call (`times` 1); focused element passes safety floor check (`needs-confirmation`, nothing pressed).
@@ -49,20 +49,20 @@ Measured timings: [device notes](device-notes.md).
   - `submit`: safety floor first (`classifySubmit`, confirmation bound to exact text), then field's editor action through IME (both rungs), else ENTER on focused target.
   - Typed text never goes over ADB, into logs or `change.action`.
 - **Playback**:
-  - `core/MediaDump` parses `dumpsys media_session` (owner declined notification listener) over local ADB link: picked session, state, title/subtitle (MediaDescription split from right), position extrapolated with `elapsedRealtime`, actions. `duration_ms` always null (dump has none).
-  - `core/PlaybackSource` caches reading 1 s for snapshots; media actions and playback waits read afresh; navigator's intermediate looks skip it.
+  - `core/legacy/MediaDump` parses `dumpsys media_session` (owner declined notification listener) over local ADB link: picked session, state, title/subtitle (MediaDescription split from right), position extrapolated with `elapsedRealtime`, actions. `duration_ms` always null (dump has none).
+  - `core/legacy/PlaybackSource` caches reading 1 s for snapshots; media actions and playback waits read afresh; navigator's intermediate looks skip it.
   - `ChangeSummary.playback_changed` compares state/package/title/subtitle. Titles render only inside wrapper.
   - No session playing: foreground app's (never launcher's) media players from `dumpsys audio` player list (`AudioDump.playerState`, by uid from PackageManager; started = playing, paused = paused; SoundPool and UI-sound usages ignored); `source: "audio"`, no title/position/actions.
 - **`tv_media`**: with session: transport controls via KeyServer helper (`media <pkg> <cmd> <ms>`: `MediaController` built in shell user's context, like `media` command), `via: session`, seeking included. Without session or helper: media keys, `via: key`. Seek without seeking session → `action-unsupported`. Polls playback ≤1.5 s until play/pause/stop shows.
 - **`tv_volume`**: `core/AudioDump` parses music stream from `dumpsys audio` (level scaled 0-100, muted, fixed-volume outputs). up/down/mute/unmute = volume keys via helper (TV shows its bar; mute/unmute press only when state needs it); set = `media volume --stream 3 --set`.
 - **`tv_wait_for`**: all conditions; `playing`/`paused` from fresh playback readings. `settled`: no accessibility events for 500 ms; when tree opaque/none, local ADB link up and no session with transport actions playing, also still screen (below), else `timeout`.
-- **Still screen**: `core/ScreenStill` over `ScreenCapture.signature()` (raw screencap reduced to 64x36 mean-luma grid, no encoding). Settled when two grabs match over 600 ms (2.5 s on sparse screen: loading pages = spinner/splash on blank), or small region (≤20% of cells) loops 3 s on page with content (live preview on focused card). Used by `tv_wait_for settled` and, ≤6 s after tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). Tree screens (launcher, Settings) take no screenshot. Needs link connected (`tv_info` connects it).
+- **Still screen**: `core/ScreenStill` over `Screenshots.signature()` (raw screencap reduced to 64x36 mean-luma grid, no encoding). Settled when two grabs match over 600 ms (2.5 s on sparse screen: loading pages = spinner/splash on blank), or small region (≤20% of cells) loops 3 s on page with content (live preview on focused card). Used by `tv_wait_for settled` and, ≤6 s after tree settled, by `tv_launch`/`tv_open_link` (`settled: false` if it never stops). Tree screens (launcher, Settings) take no screenshot. Needs link connected (`tv_info` connects it).
 - **mDNS**: `android/Discovery`: NsdManager registers `_tvmcp._tcp` on 8765, instance = device name, TXT `cv`, `name`, `model`, `id`, `path=/mcp`, `auth=bearer`. Retries failed registrations with backoff, re-registers on network change (`core/MdnsKeeper`).
 - **Not built**: events (protocol/README.md section 11).
 
 ## Local ADB link
 
-`core/adb/`: ADB wire protocol (CNXN/AUTH/OPEN/OKAY/WRTE/CLSE, checksums, max payload); AUTH with server's own 2048-bit RSA key (mincrypt public-key format, SHA-1 DigestInfo signature); many concurrent streams on one connection, flow control, timeouts. Key pair generated on first connect, kept in private storage (`files/adb/`, never logged); deleting app data makes new key (and new prompt).
+`core/legacy/adb/`: ADB wire protocol (CNXN/AUTH/OPEN/OKAY/WRTE/CLSE, checksums, max payload); AUTH with server's own 2048-bit RSA key (mincrypt public-key format, SHA-1 DigestInfo signature); many concurrent streams on one connection, flow control, timeouts. Key pair generated on first connect, kept in private storage (`files/adb/`, never logged); deleting app data makes new key (and new prompt).
 
 `LocalAdbLink` connects lazily to `127.0.0.1:5555` (started by `tv_info`, `tv_key`, screenshots). States: `connected` / `connecting` / `waiting-for-user` / `unauthorized` / `unavailable`.
 - First connect: TV shows "Allow USB debugging?" with key's fingerprint; until accepted `tv_info` reports `local_adb: waiting-for-user`.
@@ -72,7 +72,7 @@ Measured timings: [device notes](device-notes.md).
 
 ## Allow full access
 
-**Allow full access**: button on server's screen, shown while local ADB link not connected. After confirmation (Continue / Cancel, own page) server sets up link itself with its AccessibilityService. Classes: `core/FullAccessSetup` (step machine), `core/FullAccessLabels` (matching), `core/FullAccessDevice` (find/click/scroll/open; implemented by `android/AndroidFullAccessDevice`), run by `android/FullAccessRunner` on own thread with screen wake lock (prompt opens under screensaver). Only that button starts it: not an MCP tool; MCP and relay can't reach it. Safety floor guards agent actions, not involved.
+**Allow full access**: button on server's screen, shown while local ADB link not connected. After confirmation (Continue / Cancel, own page) server sets up link itself with its AccessibilityService. Classes: `core/legacy/FullAccessSetup` (step machine), `core/legacy/FullAccessLabels` (matching), `core/legacy/FullAccessDevice` (find/click/scroll/open; implemented by `android/legacy/AndroidFullAccessDevice`), run by `android/legacy/FullAccess` on own thread with screen wake lock (prompt opens under screensaver). Only that button starts it: not an MCP tool; MCP and relay can't reach it. Safety floor guards agent actions, not involved.
 
 1. **Developer options**, skipped when `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` is 1: opens `ACTION_DEVICE_INFO_SETTINGS` (else Settings → Device Preferences → About), finds **Build** row, presses it (`ACTION_CLICK` on row) ≤7 times, 300 ms apart, stops as soon as setting flips. Arabic TvSettings labels Version and Build both "الإصدار": row showing `Build.DISPLAY` wins, else last match.
 2. **USB debugging**, skipped when `Settings.Global.ADB_ENABLED` is 1: opens `ACTION_APPLICATION_DEVELOPMENT_SETTINGS` (else Settings → Device Preferences → Developer options), presses **USB debugging** (never when its switch shows on), then **OK** in Settings window titled "Allow USB debugging?" (TvSettings' leanback `AdbDialog`).

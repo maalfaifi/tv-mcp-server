@@ -14,10 +14,10 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
 - `design/`: brand tokens, only source of colours. `python3 design/generate.py` writes each app's copy. Rules:
   docs/reference/design-language.md.
 - `apps/androidtv-mcp-server/`: TV server, `app.androidtv.mcpserver`, Java no-Gradle. `core/` pure Java, JVM tests
-  (`core/adb/` ADB client, `core/relay/` relay client); `android/`; `shell/` (KeyServer). README there.
+  (`core/relay/` relay client); `android/`; ADB only in `*/legacy/` packages (`ArchitectureTest`). README there.
   - How it works: docs/reference/server-internals.md.
-  - ADB vs accessibility (`core/Backends`): docs/architecture/input-paths.md, docs/reference/capabilities.md.
-  - "Allow full access" (`core/FullAccessSetup`): own screen only, never MCP/relay. Turns on Dev options + USB
+  - ADB vs accessibility (`core/Platform`): docs/architecture/input-paths.md, docs/reference/capabilities.md.
+  - "Allow full access" (`core/legacy/FullAccessSetup`): own screen only, never MCP/relay. Turns on Dev options + USB
     debugging, accepts prompt only if fingerprint = server key.
 - `apps/relay/`: Cloudflare Worker, TypeScript. `npm test`, `npm run deploy` there.
 - TV timings, quirks: docs/reference/device-notes.md.

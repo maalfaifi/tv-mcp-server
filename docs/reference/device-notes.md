@@ -50,7 +50,7 @@ Volume: owner's music-stream level was 5 (6 on 2026-12-07, changed outside the s
 
 ## ADB and shell
 
-- `screencap` prints debug lines before output, PNG and raw alike (`core/ScreenCapture` skips them).
+- `screencap` prints debug lines before output, PNG and raw alike (`core/legacy/Screencap` skips them).
 - `screencap -p` ~2.1 s (PNG encoding); raw `screencap` ~0.3 s (8.3 MB RGBA, 16-byte header
   width/height/format/dataspace): server uses raw.
 - `input keyevent` ~0.76 s per call whatever number of keys (app_process start); `adb shell true` ~0.12 s.

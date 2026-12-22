@@ -3,7 +3,7 @@
 Per tool: what works with/without USB debugging, by Android version. Wire contract:
 [protocol/README.md](../../protocol/README.md). Why two paths: [input paths](../architecture/input-paths.md).
 
-Server picks path per call (`core/Backends`): **ADB** when local ADB link to `127.0.0.1:5555` connected, else
+Server picks path per call (`core/legacy/LegacyPlatform`, on every Android version for now): **ADB** when local ADB link to `127.0.0.1:5555` connected, else
 **accessibility** (AccessibilityService global + node actions, AudioManager). Unsupported on a path:
 `permission-missing`, `details.permission: "local_adb"`, with reason. Safety floor runs before either path: same on
 both. `tv_info` capabilities + "Keys now: ..." line show current path (link still connecting: accessibility).
