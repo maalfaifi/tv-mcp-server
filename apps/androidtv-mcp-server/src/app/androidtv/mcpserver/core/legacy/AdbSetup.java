@@ -76,7 +76,7 @@ public final class AdbSetup {
         String build = "In About, press Build 7 times to unlock Developer options.";
         String usb = "In Developer options, turn on USB debugging.";
         String back = "Come back here. " + allow;
-        return "Optional: adds every remote key, seeking and playback state.\n"
+        return "Optional: adds every remote key, seeking, playback state and, before Android 11, screenshots.\n"
                 + (developerOptions ? "1. " + usb + "\n2. " + back : "1. " + build + "\n2. " + usb + "\n3. " + back);
     }
 }
