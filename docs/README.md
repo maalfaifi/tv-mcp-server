@@ -22,7 +22,7 @@ Docs say how things work.
 - [Model's guide](../protocol/guide.md): served to models as MCP instructions
 - [Capabilities](reference/capabilities.md): per tool, with/without USB debugging, per Android version
 - [Server internals](reference/server-internals.md): how server implements each area
-- [Device notes: Xiaomi MiTV](reference/device-notes.md): timings, quirks, values to restore
+- [Device notes: Xiaomi MiTV, TCL](reference/device-notes.md): timings, quirks, values to restore
 - [Design language](reference/design-language.md): frosted glass, colour tokens
 
 ## Architecture
