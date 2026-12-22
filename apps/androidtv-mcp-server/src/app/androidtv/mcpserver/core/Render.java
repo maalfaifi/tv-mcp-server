@@ -39,7 +39,7 @@ public final class Render {
         if (safe.length() > MAX_INNER) {
             int cut = safe.lastIndexOf('\n', MAX_INNER);
             safe = safe.substring(0, cut > 0 ? cut : MAX_INNER)
-                    + "\n… (rendering cut for size; structuredContent has everything, or use region=\"focus\")";
+                    + "\n… (cut for size: move focus to the row you need and use region=\"focus\")";
         }
         String n = nonce();
         return UNTRUSTED_LINE + "\n<screen_content nonce=\"" + n + "\">\n" + safe + "\n</screen_content nonce=\"" + n + "\">";
@@ -49,29 +49,39 @@ public final class Render {
 
     @SuppressWarnings("unchecked")
     public static String snapshot(Map<String, Object> s, ScreenCapture.Shot shot) {
-        StringBuilder head = new StringBuilder();
         Map<String, Object> epoch = (Map<String, Object>) s.get("epoch");
+        String note = Boolean.TRUE.equals(epoch.get("is_new")) ? " (new screen: refs start at 1)"
+                : Boolean.TRUE.equals(epoch.get("reindexed")) ? " (reindexed: most old refs are gone)" : "";
+        String region = "all".equals(s.get("region")) ? "" : " · region " + s.get("region");
+        return "Epoch " + epoch.get("id") + note + region + '\n' + screen(s, shot);
+    }
+
+    /** A snapshot without its epoch line. What is usual (one app window, no keyboard, a good tree) is not spelled out. */
+    @SuppressWarnings("unchecked")
+    private static String screen(Map<String, Object> s, ScreenCapture.Shot shot) {
+        StringBuilder head = new StringBuilder();
         Map<String, Object> app = (Map<String, Object>) s.get("app");
         Map<String, Object> perception = (Map<String, Object>) s.get("perception");
         Map<String, Object> truncation = (Map<String, Object>) s.get("truncation");
         Map<String, Object> ime = (Map<String, Object>) s.get("ime");
-        head.append("tv-mcp-server snapshot #").append(s.get("snapshot_id")).append(" · epoch ").append(epoch.get("id"));
-        if (Boolean.TRUE.equals(epoch.get("is_new"))) head.append(" (new screen: refs start at 1)");
-        else if (Boolean.TRUE.equals(epoch.get("reindexed"))) head.append(" (reindexed: most old refs are gone)");
-        head.append(" · region ").append(s.get("region")).append('\n');
         head.append("App: ").append(appLine(app)).append('\n');
-        head.append("Windows: ");
         List<String> ws = new ArrayList<>();
         for (Object o : (List<Object>) s.get("windows")) {
             Map<String, Object> w = (Map<String, Object>) o;
             ws.add(w.get("type") + " " + w.get("id"));
         }
-        head.append(ws.isEmpty() ? "none" : String.join(", ", ws));
-        head.append(" · IME ").append(Boolean.TRUE.equals(ime.get("visible")) ? "shown" : "hidden").append('\n');
-        head.append(playbackLine((Map<String, Object>) s.get("playback"))).append('\n');
-        head.append("Perception: tree=").append(perception.get("tree")).append(" capture=").append(perception.get("capture"))
-                .append(" (").append(perception.get("labeled_focusables")).append(" labeled, ")
-                .append(perception.get("unlabeled_focusables")).append(" unlabeled)\n");
+        if (ws.size() != 1 || !ws.get(0).startsWith("app ")) {
+            head.append("Windows: ").append(ws.isEmpty() ? "none" : String.join(", ", ws)).append('\n');
+        }
+        if (Boolean.TRUE.equals(ime.get("visible"))) head.append("On-screen keyboard (IME) shown\n");
+        head.append(playbackLine((Map<String, Object>) s.get("playback"), true)).append('\n');
+        head.append("Perception: tree=").append(perception.get("tree"));
+        if (!"good".equals(perception.get("tree"))) {
+            head.append(" (").append(perception.get("labeled_focusables")).append(" labeled, ")
+                    .append(perception.get("unlabeled_focusables")).append(" unlabeled)");
+        }
+        if (!"unknown".equals(perception.get("capture"))) head.append(" capture=").append(perception.get("capture"));
+        head.append('\n');
         if (perception.get("hint") != null) head.append("Hint: ").append(perception.get("hint")).append('\n');
         if (truncation.get("note") != null) head.append("Truncated: ").append(truncation.get("note")).append('\n');
         if (shot != null) head.append(captureLine(shot)).append('\n');
@@ -95,7 +105,7 @@ public final class Render {
 
     /** Server-authored playback facts (state, package, position, actions); the title goes inside the wrapper. */
     @SuppressWarnings("unchecked")
-    static String playbackLine(Map<String, Object> p) {
+    static String playbackLine(Map<String, Object> p, boolean withActions) {
         if (p == null) return "Playback: none";
         StringBuilder sb = new StringBuilder("Playback: ").append(p.get("state"))
                 .append(p.get("package") == null ? " somewhere (app unknown)" : " in " + p.get("package"));
@@ -103,8 +113,10 @@ public final class Render {
         if (pos != null) sb.append(" at ").append(clock(((Number) pos).longValue()));
         Object dur = p.get("duration_ms");
         if (dur != null) sb.append(" of ").append(clock(((Number) dur).longValue()));
-        List<Object> actions = (List<Object>) p.get("actions");
-        sb.append(" · actions ").append(actions.isEmpty() ? "none" : String.join(", ", (List<String>) (List<?>) actions));
+        if (withActions) {
+            List<Object> actions = (List<Object>) p.get("actions");
+            sb.append(" · actions ").append(actions.isEmpty() ? "none" : String.join(", ", (List<String>) (List<?>) actions));
+        }
         if ("audio".equals(p.get("source"))) sb.append(" · from its audio only (no media session; lower confidence)");
         return sb.toString();
     }
@@ -287,10 +299,12 @@ public final class Render {
 
     /**
      * An action's (or wait's) result text: the server-authored change lines, then either the full new snapshot
-     * (epoch changed) or the new focus and added elements inside the wrapper.
+     * (epoch changed) or the new focus and added elements inside the wrapper. Says only what changed, and always
+     * whether focus did. result: the contract's success shape, or an error's {@code change} alone.
      */
     @SuppressWarnings("unchecked")
-    public static String change(Map<String, Object> change, Snapshot after, ScreenCapture.Shot shot) {
+    public static String change(Map<String, Object> result, Snapshot after, ScreenCapture.Shot shot) {
+        Map<String, Object> change = (Map<String, Object>) result.get("change");
         StringBuilder sb = new StringBuilder();
         sb.append(change.get("action")).append(". ");
         sb.append(Boolean.TRUE.equals(change.get("settled")) ? "Settled" : "Still changing")
@@ -298,31 +312,29 @@ public final class Render {
         boolean epochChanged = Boolean.TRUE.equals(change.get("epoch_changed"));
         if (epochChanged) {
             sb.append("New screen: epoch ").append(change.get("epoch_before")).append(" → ").append(change.get("epoch_after"))
-                    .append(", refs restart at 1").append(Boolean.TRUE.equals(change.get("app_changed"))
-                            ? "; app is now " + change.get("package_after") : "").append(".\n");
+                    .append(", refs restart at 1").append(Boolean.TRUE.equals(change.get("app_changed")) ? "; app changed" : "")
+                    .append('.');
         } else {
-            sb.append("Same screen (epoch ").append(change.get("epoch_after")).append(").\n");
+            sb.append("Same screen (epoch ").append(change.get("epoch_after")).append("). ").append(focusChange(change));
+            if (!Integer.valueOf(0).equals(change.get("added")) || !Integer.valueOf(0).equals(change.get("removed"))) {
+                sb.append(" Elements +").append(change.get("added")).append(" −").append(change.get("removed")).append('.');
+            }
         }
-        Map<String, Object> fb = (Map<String, Object>) change.get("focus_before");
-        Map<String, Object> fa = (Map<String, Object>) change.get("focus_after");
-        sb.append("Focus: ").append(refOf(fb)).append(" → ").append(refOf(fa))
-                .append(Boolean.TRUE.equals(change.get("focus_changed")) ? "" : " (unchanged)").append(". ");
-        if (!epochChanged) sb.append("Elements +").append(change.get("added")).append(" −").append(change.get("removed")).append(". ");
         List<Object> opened = (List<Object>) change.get("windows_opened");
         List<Object> closed = (List<Object>) change.get("windows_closed");
-        if (!opened.isEmpty() || !closed.isEmpty()) {
-            sb.append("Windows +").append(opened.size()).append(" −").append(closed.size()).append(". ");
+        if (!epochChanged && !(opened.isEmpty() && closed.isEmpty())) {
+            sb.append(" Windows +").append(opened.size()).append(" −").append(closed.size()).append('.');
         }
-        sb.append("IME ").append(change.get("ime")).append(". ");
+        if (!"unchanged".equals(change.get("ime"))) sb.append(" IME ").append(change.get("ime")).append('.');
         Map<String, Object> playback = (Map<String, Object>) change.get("playback");
         boolean playbackChanged = Boolean.TRUE.equals(change.get("playback_changed"));
-        if (playbackChanged) sb.append(playback == null ? "Playback stopped or paused." : "Playback changed.");
-        else sb.append("Playback unchanged.");
-        if (playback != null) sb.append('\n').append(playbackLine(playback)).append('.');
+        if (playbackChanged) sb.append(playback == null ? " Playback stopped or paused." : " Playback changed.");
+        if (playback != null && !epochChanged) sb.append('\n').append(playbackLine(playback, playbackChanged)).append('.');
+        Map<String, Object> volume = (Map<String, Object>) result.get("volume");
+        if (volume != null) sb.append('\n').append(volumeLine(volume));
         if (shot != null) sb.append('\n').append(captureLine(shot));
         if (epochChanged) {
-            sb.append("\n\n").append(snapshot(after.json, null));
-            return sb.toString();
+            return sb.append('\n').append(screen(after.json, null)).toString();
         }
         StringBuilder inner = new StringBuilder();
         inner.append("Now focused: ").append(after.focus == null ? "nothing" : focusText(after.focus));
@@ -344,10 +356,27 @@ public final class Render {
             int more = ((Number) change.get("added")).intValue() - added.size();
             inner.append("\nAdded: ").append(String.join(" · ", parts)).append(more > 0 ? " · … (+" + more + ")" : "");
         }
-        sb.append('\n').append(wrap(inner.toString()));
-        sb.append("\nContinue from this state; call tv_snapshot only if you need the full screen.");
-        return sb.toString();
+        Map<String, Object> field = (Map<String, Object>) result.get("field");
+        if (field != null && field.get("ref") != null) {
+            inner.append("\nField [").append(field.get("ref")).append("] = \"").append(field.get("value")).append('"');
+        }
+        return sb.append('\n').append(wrap(inner.toString())).toString();
     }
+
+    @SuppressWarnings("unchecked")
+    private static String focusChange(Map<String, Object> change) {
+        if (!Boolean.TRUE.equals(change.get("focus_changed"))) return "Focus unchanged.";
+        return "Focus: " + refOf((Map<String, Object>) change.get("focus_before")) + " → "
+                + refOf((Map<String, Object>) change.get("focus_after")) + '.';
+    }
+
+    /** $defs/Volume; a level the TV does not report is said, not left out. */
+    private static String volumeLine(Map<String, Object> v) {
+        return "Volume: " + (v.get("level") == null ? "level unknown" : v.get("level"))
+                + (Boolean.TRUE.equals(v.get("muted")) ? ", muted" : "")
+                + (Boolean.TRUE.equals(v.get("controllable")) ? "." : ", fixed by the audio output.");
+    }
+
 
     private static String refOf(Map<String, Object> f) {
         if (f == null) return "nothing";

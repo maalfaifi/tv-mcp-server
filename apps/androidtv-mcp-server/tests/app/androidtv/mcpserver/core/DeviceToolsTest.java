@@ -146,7 +146,8 @@ public class DeviceToolsTest {
         Map<String, Object> again = call("home", "{}");
         T.eq(false, map(sc(again).get("change")).get("epoch_changed"));
         T.check(!sc(again).containsKey("snapshot"), "no snapshot without an epoch change");
-        T.contains(text(again), "Continue from this state");
+        T.contains(text(again), "Focus unchanged.");
+        T.check(!text(again).contains("Elements +"), "says only what changed: " + text(again));
     }
 
     public void testHomeDoesNotSettleUnderAScreensaver() {

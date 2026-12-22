@@ -374,9 +374,11 @@ public class SnapshotTest {
         T.eq("shown", c.get("ime"));
         T.eq(1, ((List<?>) c.get("windows_opened")).size());
         T.eq("com.x", c.get("package_after"));
-        String text = Render.change(c, app, null);
+        String text = Render.change(Json.obj("change", c), app, null);
         T.contains(text, "New screen: epoch");
-        T.contains(text, "tv-mcp-server snapshot #"); // the full new snapshot is attached on epoch change
+        T.contains(text, "; app changed.");
+        T.contains(text, "\nApp: com.x"); // the full new snapshot is attached on epoch change
+        T.contains(text, "keyboard (IME) shown");
         Snapshot same = SnapshotBuilder.build(withIme, reg, options());
         Map<String, Object> c2 = ChangeSummary.diff("Waited", app, same, 10, true);
         T.eq(false, c2.get("epoch_changed"));

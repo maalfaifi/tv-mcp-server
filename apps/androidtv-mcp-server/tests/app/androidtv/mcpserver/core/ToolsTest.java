@@ -42,8 +42,6 @@ public class ToolsTest {
         T.eq("0.4.0", map(r.get("structuredContent")).get("contract_version"));
     }
 
-    static final String WORKING = "back, focus, guide, home, info, key, launch, list_apps, media, open_link, screenshot, "
-            + "select, snapshot, type, volume, wait_for";
     public void testInfoReportsCapabilitiesHonestly() {
         Map<String, Object> r = call("info", "{}");
         T.check(!r.containsKey("isError"), "success");
@@ -57,7 +55,6 @@ public class ToolsTest {
         T.eq(1L, ((Number) sc.get("epoch")).longValue());
         String t = text(r);
         T.contains(t, "Xiaomi MiTV-MOOQ0, Android 10 (SDK 29), 1920x1080");
-        T.contains(t, "Tools that work in this server build: " + WORKING + ".");
         T.contains(t, "Foreground app: com.google.android.tvlauncher/.MainActivity (epoch 1, tree good).");
         T.check(!t.contains("Living Room TV"), "the user-set (untrusted) device name stays out of the text");
         T.contains(t, "Local ADB: connected.");
@@ -96,7 +93,8 @@ public class ToolsTest {
     public void testEveryListedToolIsImplemented() {
         for (Map<String, Object> def : bundle.tools) {
             String name = (String) def.get("name");
-            T.check(WORKING.contains(name), name + " is implemented");
+            Object error = map(call(name, "{\"nope\":1}").get("structuredContent")).get("error");
+            T.eq("bad-args", map(error).get("code")); // a tool without an implementation answers action-unsupported
         }
         T.eq(16, bundle.tools.size());
     }

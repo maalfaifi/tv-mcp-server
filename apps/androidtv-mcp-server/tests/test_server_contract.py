@@ -165,8 +165,6 @@ class ServerResponses(unittest.TestCase):
         stopped = self.response("call.key.sequence-needs-confirmation")["structuredContent"]
         self.assertEqual(stopped["change"]["action"], "Pressed RIGHT x2, then stopped before CENTER")
         self.assertEqual(stopped["error"]["details"]["confirmation"]["target"]["label"], "Buy Movie")
-        info_text = self.response("call.info")["content"][0]["text"]
-        self.assertIn("Tools that work in this server build: " + ", ".join(sorted(IMPLEMENTED)) + ".", info_text)
         info = self.response("call.info.accessibility-off")["structuredContent"]
         self.assertFalse(info["capabilities"]["accessibility"])
         self.assertEqual(self.response("call.snapshot.accessibility-off")["structuredContent"]["error"]["details"],

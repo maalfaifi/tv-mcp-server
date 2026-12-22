@@ -465,7 +465,7 @@ public final class TvState {
             if (after.epochId != before.epochId) sc.put("snapshot", after.json);
             if (shot != null) sc.put("capture", shot.json());
             if (extra != null) extra.add(sc);
-            return attach(ToolResult.ok(Render.change(change, after, shot), sc), shot);
+            return attach(ToolResult.ok(Render.change(sc, after, shot), sc), shot);
         } finally {
             release();
         }
@@ -492,7 +492,7 @@ public final class TvState {
         Map<String, Object> change = ChangeSummary.diff(run.action, run.before, after, device.uptimeMs() - started, true);
         Map<String, Object> e = (Map<String, Object>) error.structured.get("error");
         error.structured.put("change", change);
-        ToolResult r = error.withText(error.text + "\n" + Render.change(change, after, null));
+        ToolResult r = error.withText(error.text + "\n" + Render.change(Json.obj("change", change), after, null));
         return r;
     }
 }

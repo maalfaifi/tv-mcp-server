@@ -59,6 +59,7 @@ public class TypeToolTest {
         T.eq(Json.obj("ref", q, "value", "lofi", "method", "set_text"), field(r));
         String action = (String) map(sc(r).get("change")).get("action");
         T.eq("Typed 4 characters into [" + q + "] (set_text)", action);
+        T.contains((String) map(((List<?>) r.get("content")).get(0)).get("text"), "\nField [" + q + "] = \"lofi\"\n");
         T.eq("lofi", tv.values.get("q"));
         T.eq(LATIN_ONLY, tv.adb.ran); // the keyboard was never switched
     }
