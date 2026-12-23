@@ -340,6 +340,26 @@ public class HomePageTest {
         button(Role.MAIN, "Turn on remote control", look(link).button);
     }
 
+    public void testOffersOnlyANewerVersion() {
+        page.released("0.4.1", "0.4.1");
+        T.eq(null, page.updateButton());
+        page.released("0.4.0", "0.4.1");
+        T.eq(null, page.updateButton());
+        page.released(null, "0.4.1");
+        T.eq(null, page.updateButton());
+        page.released("0.4.2", "0.4.1");
+        T.eq("Update to 0.4.2", page.updateButton());
+        page.released(null, "0.4.1"); // a later look that got no answer
+        T.eq("Update to 0.4.2", page.updateButton());
+    }
+
+    public void testUpdateWithoutTheDownloaderSaysWhatToDo() {
+        page.updatePressed("https://relay.test/apk", false);
+        T.eq("To update, install the Downloader app on this TV, then enter relay.test/apk in it.", page.updateNote());
+        page.updatePressed("https://relay.test/apk", true);
+        T.eq(null, page.updateNote());
+    }
+
     public void testNewCodeRightAfterPairingConnects() throws Exception {
         RelayLink link = link();
         store.saveCredentials(FakeRelayHttp.credentials());

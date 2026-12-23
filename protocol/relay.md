@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.0", "server": "0.4.0"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.1", "server": "0.4.1"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.4.0", "server": "0.4.0", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.1", "server": "0.4.1", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
@@ -108,3 +108,9 @@ IR remotes: account that linked a Tuya (Smart Life) cloud project on account pag
 while it is off. No `tv` argument. Sending ones count against daily limit like TV tools. Tool errors:
 `ir-not-linked`, `ir-unknown-remote`, `ir-unknown-key`, `ir-use-ac`, `ir-not-ac`, `ir-offline` (retryable),
 `ir-permission`, `ir-unreachable` (retryable), `ir-error` (`details.tuya_code`).
+
+## 4. App updates: `HEAD <relay>/apk`
+
+200 with `X-App-Version: <MAJOR.MINOR.PATCH>` = version of the APK that `GET <relay>/apk` downloads; header absent: unknown.
+TV asks each time its own screen opens, with no credentials or device details, and offers a newer version there. Never
+downloads by itself.

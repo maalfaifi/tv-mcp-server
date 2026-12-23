@@ -1,10 +1,13 @@
 package app.androidtv.mcpserver.android;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,9 +25,11 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.R;
 import app.androidtv.mcpserver.core.HomePage;
 import app.androidtv.mcpserver.core.Pairing;
 import app.androidtv.mcpserver.core.Secrets;
+import app.androidtv.mcpserver.core.relay.AppRelease;
 import app.androidtv.mcpserver.core.relay.QrCode;
 import app.androidtv.mcpserver.core.relay.RelayLink;
 
@@ -43,6 +48,9 @@ import app.androidtv.mcpserver.core.relay.RelayLink;
  * server so the old token stops working at once and every client must register again. Unpair (second press within 5
  * s) deletes the pairing.
  *
+ * <p>Each time it opens it asks the relay, once and without downloading, for the version it offers; a newer one shows an
+ * update button beside the status, which hands the download to the Downloader app.
+ *
  * <p>Agents never see or act on this screen: its window is secure (FLAG_SECURE: no screenshots), and while it is
  * resumed {@link #inFront()} makes the server refuse actions on it (core OwnScreen).
  */
@@ -50,6 +58,7 @@ public final class MainActivity extends Activity {
     private static final int REFRESH_MS = 1000;
     private static final int RESTART_DELAY_MS = 500;
     private static final int QR_MODULE_DP = 7;
+    private static final String DOWNLOADER = "com.esaba.downloader";
 
     /** True between onResume and onPause: this screen is in front (read by the server's threads). */
     private static volatile boolean resumed;
@@ -75,6 +84,8 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private TvUi.SignView pillSign;
     private TextView pillText;
+    private Button updateButton;
+    private TextView updateNoteView;
 
     private View home;
     private View buttons;
@@ -135,6 +146,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        checkForUpdate();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
@@ -155,6 +172,9 @@ public final class MainActivity extends Activity {
         LinearLayout screen = ui.column();
         screen.setPadding(ui.dp(TvUi.SAFE_X), ui.dp(TvUi.SAFE_Y), ui.dp(TvUi.SAFE_X), ui.dp(TvUi.SAFE_Y));
         screen.addView(buildHeader());
+        updateNoteView = ui.note();
+        updateNoteView.setVisibility(View.GONE);
+        screen.addView(updateNoteView, ui.below(16));
         home = buildHome();
         screen.addView(home, ui.below(20));
         setupPage = buildSetupPage();
@@ -174,6 +194,9 @@ public final class MainActivity extends Activity {
         LinearLayout header = ui.row();
         header.addView(new TvUi.MarkView(this), ui.square(36));
         header.addView(ui.text("AskRemote", 24, TvUi.MEDIUM, Tokens.TEXT), ui.rest(12));
+        updateButton = ui.pillButton(R.drawable.ic_update, v -> update());
+        updateButton.setVisibility(View.GONE);
+        header.addView(updateButton, buttonGap());
         LinearLayout pill = ui.pill();
         pillSign = new TvUi.SignView(this);
         pill.addView(pillSign, ui.square(20));
@@ -343,6 +366,47 @@ public final class MainActivity extends Activity {
         choices.addView(ui.button("Back", HomePage.Role.PLAIN, v -> showSetup(false)));
         card.addView(choices, ui.below(28));
         return card;
+    }
+
+    // Update.
+
+    private void checkForUpdate() {
+        String relay = relayUrl;
+        if (relay == null) return;
+        new Thread(() -> {
+            String version;
+            try {
+                version = AppRelease.version(relay);
+            } catch (IOException e) {
+                return; // asked again when the screen next opens
+            }
+            handler.post(() -> {
+                page.released(version, McpServerService.versionName(this));
+                refreshUpdate();
+            });
+        }, "tvmcp-update-check").start();
+    }
+
+    private void update() {
+        String url = AppRelease.url(relayUrl);
+        boolean downloading = true;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(DOWNLOADER));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            downloading = false;
+        }
+        page.updatePressed(url, downloading);
+        refreshUpdate();
+    }
+
+    private void refreshUpdate() {
+        String text = page.updateButton();
+        if (text == null && updateButton.hasFocus()) focus(HomePage.Focus.MORE);
+        show(updateButton, text != null);
+        updateButton.setText(text);
+        String note = text == null ? null : page.updateNote();
+        updateNoteView.setText(note);
+        show(updateNoteView, note != null);
     }
 
     // More options.
