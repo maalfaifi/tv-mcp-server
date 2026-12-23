@@ -211,7 +211,7 @@ Snapshot (`$defs/Snapshot`) = what TV shows now, built from accessibility tree o
   back `target-stale`. Take fresh `tv_snapshot` (or `tv_type` without `ref` while field has focus), don't reuse old
   field ref.
 - **`tv_select` moving focus first:** focus can change the label or scroll the row. Server presses only what is certainly
-  the element it checked, else `target-stale`; label now says something that needs a yes → `needs-confirmation` with the
+  the element it checked, else `target-stale` or `focus-failed`; label now says something that needs a yes → `needs-confirmation` with the
   new ref. Both `committed: true` (focus moved), nothing pressed.
 
 ### 6.2 Elements, rows, texts

@@ -509,6 +509,53 @@ public class FocusToolsTest {
         T.eq(Arrays.asList("T3"), tv.pressed);
     }
 
+    /** With arrow keys: "Shahid" in the first row grows a label with focus, and the last row has its look-alike. */
+    private GridTv growingWithKeys(boolean a11yFocus, String text) {
+        tv.a11yFocus = a11yFocus;
+        tv.grows = text;
+        tv.rows().set(2, new GridTv.Row("Movies to rent", "T1", "T2", "Shahid", "T4"));
+        return tv;
+    }
+
+    public void testSelectPressesCenterOnTheSameCardWhenItsLabelGrows() throws Exception {
+        for (boolean a11yFocus : new boolean[] {true, false}) {
+            FocusToolsTest t = new FocusToolsTest();
+            GridTv g = t.growingWithKeys(a11yFocus, "2 h 10 min");
+            Map<String, Object> r = t.call("select", t.args("Shahid", ""));
+            T.check(!r.containsKey("isError"), "pressed: " + r);
+            T.eq(Collections.singletonList("Shahid"), g.pressed);
+            T.eq(1, g.fr); // the first row, not the look-alike's
+        }
+    }
+
+    public void testSelectPressesNothingWhenArrowsReachALookAlike() {
+        // The target gets another label on the way: arrows go on to the only "Shahid" left, in another row.
+        growingWithKeys(false, null);
+        String a = args("Shahid", "");
+        tv.onCapture = () -> {
+            if (!tv.keys.isEmpty()) tv.rows().get(0).labels[2] = "Shahid HD";
+        };
+        Map<String, Object> e = error(call("select", a));
+        T.eq("focus-failed", e.get("code"));
+        T.eq(3, tv.fr); // they got there
+        T.eq(true, e.get("committed"));
+        T.eq(Collections.emptyList(), tv.pressed);
+    }
+
+    public void testSelectAsksBeforeCenterWhenFocusShowsAPrice() throws Exception {
+        for (boolean a11yFocus : new boolean[] {true, false}) {
+            FocusToolsTest t = new FocusToolsTest();
+            GridTv g = t.growingWithKeys(a11yFocus, "Rent $3.99");
+            Map<String, Object> e = error(t.call("select", t.args("Shahid", "")));
+            T.eq("needs-confirmation", e.get("code"));
+            T.eq(true, e.get("committed"));
+            T.eq(Collections.emptyList(), g.pressed);
+            T.check(!t.call("select", t.args("Shahid · Rent $3.99", "\"confirmed\":true")).containsKey("isError"), "yes");
+            T.eq(Collections.singletonList("Shahid"), g.pressed);
+            T.eq(1, g.fr);
+        }
+    }
+
     public void testFocusInAWindowWithoutInputFocusDoesNotCount() {
         // The home screen's nodes say focused, but another window takes the keys: accessibility focus "works" on
         // the node, yet it is not input focus, so the navigator does not stop there and select never presses.

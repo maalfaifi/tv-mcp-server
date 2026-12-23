@@ -120,6 +120,7 @@ public final class Navigator {
             if (t == null) return fail("stepped", "target-gone", null);
             start = s;
         }
+        Snapshot.Item first = t;
         if (onTarget(start, t)) return ok(res.closedIme ? "stepped" : "already");
 
         String skip = debugSkip;
@@ -138,7 +139,7 @@ public final class Navigator {
             send("DOWN");
             s = stepLook();
             if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
-            t = relocate(s, target, t);
+            t = track(start, first, s, t);
             if (t == null) return fail("stepped", "target-gone", null);
             if (onTarget(s, t)) return ok("stepped");
         }
@@ -152,7 +153,7 @@ public final class Navigator {
             tv.settle(ARROW_QUIET_MS + 30, ARROW_MAX_MS + 120L * path.size());
             s = look();
             if (s.epochId != start.epochId) return fail("predicted", "screen-changed", null);
-            Snapshot.Item tt = relocate(s, target, t);
+            Snapshot.Item tt = track(start, first, s, t);
             if (tt == null) return fail("predicted", "target-gone", null);
             t = tt;
             if (onTarget(s, t)) return ok("predicted");
@@ -183,7 +184,7 @@ public final class Navigator {
             // Same bounds and label: stuck. Same bounds, new label: a fixed-focus carousel scrolled.
             if (after != null && state(after).equals(state)) stuck.add(dir);
             else stuck.clear();
-            Snapshot.Item tt = relocate(s, target, t);
+            Snapshot.Item tt = track(start, first, s, t);
             if (tt == null) return fail("stepped", "target-gone", null);
             t = tt;
             if (onTarget(s, t)) return ok("stepped");
@@ -192,6 +193,15 @@ public final class Navigator {
     }
 
     // ------------------------------------------------------------------------------------- keys and looks
+
+    /**
+     * The target (first, on start) on a newer screen: the focused element if that certainly is it, even with
+     * another label now, else the one to go on toward, by label from where it was last seen.
+     */
+    private static Snapshot.Item track(Snapshot start, Snapshot.Item first, Snapshot now, Snapshot.Item lastSeen) {
+        Snapshot.Item same = SameElement.find(start, now, first);
+        return same != null && same == now.focused() ? same : relocate(now, first, lastSeen);
+    }
 
     /**
      * ACTION_FOCUS on the target; the result when that settles it, null to go on with keys. Focus can land

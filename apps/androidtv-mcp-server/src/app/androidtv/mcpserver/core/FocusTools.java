@@ -308,7 +308,14 @@ public final class FocusTools {
             moved = r.committed;
             if (moved) {
                 tv.settle(FOCUS_SETTLE, tv.device.uptimeMs());
-                now = stillChecked(tv, run.before, t);
+                Snapshot s = tv.look(true);
+                now = SameElement.find(run.before, s, t);
+                if (now == null) {
+                    throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Focus moved, and then it was not "
+                            + "certain which element is [" + t.ref + "]. Nothing was pressed. Call tv_snapshot and use its "
+                            + "refs.", false, true), true);
+                }
+                checkAgain(tv, run.before, t, s, now, true);
             }
             focusPart = r.ok ? describe(r, t.ref) + ", then " : "The app ignored accessibility focus; ";
         }
@@ -321,25 +328,19 @@ public final class FocusTools {
     }
 
     /**
-     * t on the screen after focus moved, which must be the element the safety floor checked. If its text changed or
-     * the floor finds something new there, the user is asked about what it says now.
+     * The safety floor right before the press, on now, which is t on the newer screen s. If its text changed or the
+     * floor finds something new there, the user is asked about what it says now.
      */
-    private static Snapshot.Item stillChecked(TvState tv, Snapshot before, Snapshot.Item t) throws TvState.Failure {
-        Snapshot s = tv.look(true);
-        Snapshot.Item now = SameElement.find(before, s, t);
-        if (now == null) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Focus moved, and then it was not certain "
-                    + "which element is [" + t.ref + "]. Nothing was pressed. Call tv_snapshot and use its refs.", false,
-                    true), true);
-        }
+    private static void checkAgain(TvState tv, Snapshot before, Snapshot.Item t, Snapshot s, Snapshot.Item now,
+            boolean moved) throws TvState.Failure {
         SafetyFloor.Flag was = SafetyFloor.classify(before, t);
         SafetyFloor.Flag is = SafetyFloor.classify(s, now);
         boolean checked = is == null
                 || was != null && was.category.equals(is.category) && now.label.equals(t.label);
-        if (checked) return now;
+        if (checked) return;
         ToolResult ask = tv.confirmations.gate("select", "ref " + now.ref, s, now, false, "Select [" + now.ref + "]",
                 retryRef(now.ref, s.epochId), tv.device.uptimeMs(), is);
-        throw new TvState.Failure(Confirmations.afterFocus(ask), true);
+        throw new TvState.Failure(moved ? Confirmations.afterFocus(ask) : ask, moved);
     }
 
     /** How to repeat a tv_select that asked for a confirmation. */
@@ -348,22 +349,26 @@ public final class FocusTools {
     }
 
     /**
-     * Reads the screen once more right before CENTER: input focus must still be on the target, in the window keys
-     * go to. Players hide their control overlay a few seconds after the last key, and accessibility focus does
-     * not count as one: CENTER would then land on the video (play/pause) instead. Fails without pressing.
+     * Reads the screen once more right before CENTER: input focus must be on what certainly is the target, in the
+     * window keys go to, and the safety floor must still agree. Players hide their control overlay a few seconds
+     * after the last key, and accessibility focus does not count as one: CENTER would then land on the video
+     * (play/pause) instead. Fails without pressing.
      */
     static void verifyFocus(TvState tv, TvState.Run run, Snapshot.Item t, String focusPart, boolean moved)
             throws TvState.Failure {
         Snapshot now = tv.look(moved);
-        Snapshot.Item tt = Navigator.relocate(now, t, t);
-        if (tt != null && Navigator.onTarget(now, tt)) return;
+        Snapshot.Item tt = SameElement.find(run.before, now, t);
+        if (tt != null && Navigator.onTarget(now, tt)) {
+            checkAgain(tv, run.before, t, now, tt, moved);
+            return;
+        }
         Snapshot.Item f = now.focused();
         run.action = (focusPart == null ? "Select [" + t.ref + "]" : focusPart) + ", CENTER not pressed";
         String at = f == null ? "nothing has input focus" : "input focus is on [" + f.ref + "]"
                 + (f.windowFocused ? "" : " in a window that does not get keys");
         ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, "Input focus was not on [" + t.ref + "] right before "
-                + "the press (" + at + (tt == null ? "; the target left the screen" : "") + "), so CENTER was not "
-                + "pressed. A player's control overlay may have hidden. For overlays, use tv_key with keys, e.g. a key "
+                + "the press (" + at + (tt == null ? "; which element is the target now is not certain" : "")
+                + "), so CENTER was not pressed. A player's control overlay may have hidden. For overlays, use tv_key with keys, e.g. a key "
                 + "that shows the overlay, the moves, then CENTER, in one call.", false, moved);
         @SuppressWarnings("unchecked")
         Map<String, Object> error = (Map<String, Object>) err.structured.get("error");
