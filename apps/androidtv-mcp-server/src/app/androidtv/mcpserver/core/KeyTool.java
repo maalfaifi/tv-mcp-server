@@ -55,15 +55,15 @@ public final class KeyTool implements Tool {
         this.tv = tv;
     }
 
-    static TvState.Settle settle(String key, String launcher) {
+    static Settle settle(String key, String launcher) {
         switch (key) {
             case "UP":
             case "DOWN":
             case "LEFT":
             case "RIGHT":
-                return new TvState.Settle(120, 800, null);
+                return new Settle(120, 800, null);
             case "HOME":
-                return new TvState.Settle(500, 5000, launcher);
+                return new Settle(500, 5000, launcher);
             case "PLAY_PAUSE":
             case "PLAY":
             case "PAUSE":
@@ -72,9 +72,9 @@ public final class KeyTool implements Tool {
             case "PREVIOUS":
             case "FAST_FORWARD":
             case "REWIND":
-                return new TvState.Settle(300, 3000, null).freshPlayback();
+                return new Settle(300, 3000, null).freshPlayback();
             default:
-                return new TvState.Settle(300, 3000, null);
+                return new Settle(300, 3000, null);
         }
     }
 
@@ -185,7 +185,7 @@ public final class KeyTool implements Tool {
                 String k = keys.get(i);
                 run.action = done.isEmpty() ? "Tried to press " + k // until k went through
                         : "Pressed " + Navigator.runs(done) + ", then stopped at " + k;
-                if (i > 0) tv.settle(new TvState.Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null), tv.device.uptimeMs());
+                if (i > 0) tv.screen.settle(new Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null));
                 if ("CENTER".equals(k)) {
                     Snapshot now = tv.look(true); // CENTER is never the first key
                     Snapshot.Item focused = now.focused();

@@ -44,7 +44,7 @@ public final class VolumeTool implements Tool {
             }
             now[1] = await(volume, cmd, b);
             return true;
-        }, new TvState.Settle(200, 1200, null), false, null, sc -> sc.put("volume", now[1].json()));
+        }, new Settle(200, 1200, null), false, null, sc -> sc.put("volume", now[1].json()));
     }
 
     /** Polls the stream briefly until the command shows. */

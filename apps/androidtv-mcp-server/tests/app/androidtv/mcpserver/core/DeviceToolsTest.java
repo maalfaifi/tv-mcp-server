@@ -307,8 +307,8 @@ public class DeviceToolsTest {
     }
 
     public void testCancelBeforeAndAfterTheCommitPoint() throws Exception {
-        TvState state = new TvState(tv, Platforms.standard(null));
-        TvState.Settle settle = new TvState.Settle(0, 0, null);
+        TvState state = new TvState(tv, Platforms.standard(null), Log.NONE);
+        Settle settle = new Settle(0, 0, null);
         Cancellation.Token token = new Cancellation.Token();
         token.cancel();
         boolean[] sent = {false};

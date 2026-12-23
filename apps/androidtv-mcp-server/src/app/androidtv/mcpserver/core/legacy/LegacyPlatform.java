@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
+import app.androidtv.mcpserver.core.ActionGate;
+import app.androidtv.mcpserver.core.Device;
 import app.androidtv.mcpserver.core.Keyboard;
 import app.androidtv.mcpserver.core.Keys;
 import app.androidtv.mcpserver.core.Media;
@@ -15,7 +17,6 @@ import app.androidtv.mcpserver.core.Screenshots;
 import app.androidtv.mcpserver.core.StandardPlatform;
 import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.Volume;
 
 /**
@@ -56,7 +57,7 @@ public final class LegacyPlatform implements Platform {
     /** How long the start-up keyboard recovery waits for the link. */
     private static final long KEYBOARD_RECOVERY_WAIT_MS = 120_000;
 
-    private final TvState tv;
+    private final ActionGate gate;
     private final StandardPlatform standard;
     private final LocalAdb adb;
     private final Keys keys;
@@ -68,15 +69,15 @@ public final class LegacyPlatform implements Platform {
     /** Null without a server IME. */
     private final ImeSwitch keyboard;
 
-    public LegacyPlatform(TvState tv, StandardPlatform standard, Parts parts) {
-        this.tv = tv;
+    public LegacyPlatform(Device device, ActionGate gate, StandardPlatform standard, Parts parts) {
+        this.gate = gate;
         this.standard = standard;
         adb = parts.adb;
         Keys command = new InputCommand(adb);
         KeyServerClient helper = parts.keyServerApk == null ? null
                 : new KeyServerClient(adb, parts.keyServerApk, command);
         keys = helper == null ? command : helper;
-        media = new LegacyMedia(adb, new PlaybackSource(adb, tv.device), helper, keys, tv.device);
+        media = new LegacyMedia(adb, new PlaybackSource(adb, device), helper, keys, device);
         volume = new LegacyVolume(adb, keys);
         screenshots = parts.codec == null ? null : new Screencap(adb, parts.codec);
         standardThenAdb = new ScreenshotFallback(standard.screenshots(), screenshots);
@@ -163,7 +164,7 @@ public final class LegacyPlatform implements Platform {
         while (System.nanoTime() - deadline < 0) {
             adb.connectInBackground();
             LocalAdb.Status st = adb.status();
-            if (st.connected() && tv.whenIdle(keyboard::recover)) return;
+            if (st.connected() && gate.whenIdle(keyboard::recover)) return;
             if (LocalAdb.WAITING_FOR_USER.equals(st.state) || LocalAdb.UNAUTHORIZED.equals(st.state)) return;
             Thread.sleep(1000);
         }

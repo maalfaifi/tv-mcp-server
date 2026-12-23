@@ -10,52 +10,12 @@ import java.util.function.Supplier;
  * the common action flow (before snapshot, act, settle, after snapshot, change summary).
  */
 public final class TvState {
-    /** Settle policy (section 8, informative). */
-    public static final class Settle {
-        final long quietMs;
-        final long maxMs;
-        /** Package that must be in front before the quiet period counts, or null. */
-        final String untilPackage;
-        /**
-         * Also accept any other app replacing the one in front before the action: launcher entries can be
-         * trampolines into another package (YouTube Music opens YouTube's activity).
-         */
-        boolean handover;
-        /** Read playback afresh for the after-state (media actions). */
-        boolean freshPlayback;
-        /** On an opaque or tree-less screen, also wait for the pixels to stop changing ({@link ScreenStill}). */
-        boolean watchScreen;
-
-        public Settle(long quietMs, long maxMs, String untilPackage) {
-            this.quietMs = quietMs;
-            this.maxMs = maxMs;
-            this.untilPackage = untilPackage;
-        }
-
-        public Settle acceptHandover() {
-            handover = true;
-            return this;
-        }
-
-        public Settle freshPlayback() {
-            freshPlayback = true;
-            return this;
-        }
-
-        public Settle watchScreen() {
-            watchScreen = true;
-            return this;
-        }
-    }
-
-    static final long POLL_MS = 50;
     /**
      * Still-screen quiet window, and how long the screen is watched after the tree settled: by actions, and by
      * tv_wait_for while something plays, since a video would keep it busy to its timeout.
      */
     static final long STILL_QUIET_MS = 1000;
     static final long STILL_MAX_MS = 6000;
-    static final long TOP_CHECK_MS = 300;
     static final String ACCESSIBILITY_OFF = "The AskRemote accessibility service is off, so the server cannot read "
             + "the screen or act. Tell the user to enable it on the TV: Settings > Device Preferences > "
             + "Accessibility > AskRemote. Then call tv_info to check.";
@@ -64,13 +24,8 @@ public final class TvState {
     /** Everything beyond reading the screen: keys, media, volume, screenshots, the server keyboard. */
     public final Platform platform;
     public final RefRegistry registry = new RefRegistry();
-    /** The one-action gate: who holds it (null, {@link #ACTION} or {@link #HOUSEKEEPING}), guarded by gate. */
-    private final Object gate = new Object();
-    private Object holder;
-    private static final Object ACTION = new Object();
-    private static final Object HOUSEKEEPING = new Object();
-    /** How long an action waits for housekeeping (the keyboard recovery) before device-busy. */
-    static final long HOUSEKEEPING_WAIT_MS = 10_000;
+    public final ScreenReader screen;
+    public final ActionGate gate = new ActionGate();
     /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
     public final Confirmations confirmations = new Confirmations();
     /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
@@ -80,12 +35,17 @@ public final class TvState {
     public static final long PLAYBACK_TTL_MS = 1000;
 
     /** Timing logs. */
-    public Log log = Log.NONE;
+    private final Log log;
 
-    /** platform gets this object while it is being built: it may keep it, not use it yet, except for {@link #device}. */
-    public TvState(Device device, Platform.Factory platform) {
+    public TvState(Device device, Platform.Factory platform, Log log) {
         this.device = device;
-        this.platform = platform.create(this);
+        this.log = log;
+        screen = new ScreenReader(device, registry);
+        this.platform = platform.create(screen, gate, log);
+    }
+
+    private Sight sight() {
+        return Sight.of(platform);
     }
 
     /**
@@ -119,17 +79,6 @@ public final class TvState {
                 .withDetails(Json.obj("permission", "accessibility"));
     }
 
-    public SnapshotBuilder.Options options(String region, int maxElements) {
-        SnapshotBuilder.Options o = new SnapshotBuilder.Options();
-        o.region = region;
-        o.maxElements = maxElements;
-        o.appLabel = device::appLabel;
-        o.sight = Sight.of(platform);
-        o.ownScreen = device.ownScreen();
-        o.ownPackage = device.ownPackage();
-        return o;
-    }
-
     /** A full snapshot now; permission-missing when the service is off. */
     public Snapshot snapshot(String region, int maxElements, String captureStatus) throws ToolFailure {
         return snapshot(region, maxElements, captureStatus, PLAYBACK_TTL_MS);
@@ -141,11 +90,7 @@ public final class TvState {
      */
     public Snapshot snapshot(String region, int maxElements, String captureStatus, long playbackMaxAgeMs)
             throws ToolFailure {
-        UiScreen screen = device.capture();
-        if (screen == null) throw new ToolFailure(permissionMissing());
-        SnapshotBuilder.Options o = options(region, maxElements);
-        o.captureStatus = captureStatus;
-        Snapshot s = SnapshotBuilder.build(screen, registry, o);
+        Snapshot s = screen.read(region, maxElements, captureStatus, this::sight);
         if (playbackMaxAgeMs >= 0) s.setPlayback(platform.media().playback(playbackMaxAgeMs));
         return s;
     }
@@ -174,91 +119,6 @@ public final class TvState {
     }
 
     /**
-     * Runs r inside the one-action gate if no action is running (housekeeping that must not interleave with an
-     * action, such as the IME recovery); false, without running it, when the gate is taken. An action that
-     * arrives meanwhile waits for it ({@link #HOUSEKEEPING_WAIT_MS}) instead of failing with device-busy:
-     * housekeeping is not "another action" (section 10.4).
-     */
-    public boolean whenIdle(Runnable r) {
-        synchronized (gate) {
-            if (holder != null) return false;
-            holder = HOUSEKEEPING;
-        }
-        try {
-            r.run();
-            return true;
-        } finally {
-            release();
-        }
-    }
-
-    /** Takes the gate for an action; waits out housekeeping, never another action. False when an action holds it. */
-    private boolean acquire() throws InterruptedException {
-        synchronized (gate) {
-            long deadline = System.nanoTime() + HOUSEKEEPING_WAIT_MS * 1_000_000L;
-            while (holder == HOUSEKEEPING) {
-                long left = (deadline - System.nanoTime()) / 1_000_000L;
-                if (left <= 0) break;
-                gate.wait(left);
-            }
-            if (holder != null) return false;
-            holder = ACTION;
-            return true;
-        }
-    }
-
-    private void release() {
-        synchronized (gate) {
-            holder = null;
-            gate.notifyAll();
-        }
-    }
-
-    /** Waits for the policy; true if it settled before its deadline. */
-    public boolean settle(Settle s, long startedAt) throws InterruptedException {
-        return settle(s, startedAt, null);
-    }
-
-    /** awayFrom: the package in front before the action, for {@link Settle#acceptHandover()}. */
-    boolean settle(Settle s, long startedAt, String awayFrom) throws InterruptedException {
-        long deadline = startedAt + s.maxMs;
-        String target = s.untilPackage;
-        boolean arrived = target == null;
-        long arrivedAt = startedAt;
-        long lastTopCheck = startedAt; // first window check after TOP_CHECK_MS: give the action time to start
-        while (true) {
-            long now = device.uptimeMs();
-            if (!arrived) {
-                String fg = device.foregroundPackage();
-                if (target.equals(fg)) {
-                    arrived = true;
-                } else if (s.handover && awayFrom != null && fg != null && !fg.equals(awayFrom)
-                        && device.lastChangeMs() >= startedAt) {
-                    target = fg; // a trampoline handed over to another package
-                    arrived = true;
-                } else if (now - lastTopCheck >= TOP_CHECK_MS) {
-                    // Events name the new activity; the window check covers screens that send none (HOME on
-                    // the home screen, or right after the service reconnected).
-                    lastTopCheck = now;
-                    arrived = onTop(target);
-                }
-                if (arrived) arrivedAt = now;
-            }
-            if (arrived) {
-                long quietSince = Math.max(device.lastChangeMs(), arrivedAt);
-                if (now - quietSince >= s.quietMs) {
-                    // Events can announce the activity while another window (a screensaver, the previous app
-                    // animating out) still covers the screen: only settle once the target is on top.
-                    if (target == null || onTop(target)) return true;
-                    arrivedAt = device.uptimeMs();
-                }
-            }
-            if (now >= deadline) return false;
-            device.sleep(Math.min(POLL_MS, Math.max(1, deadline - now)));
-        }
-    }
-
-    /**
      * True when settling must watch the pixels: the tree cannot show change (opaque or none), and screenshots are
      * possible now. What plays does not matter: right after a link opens, a session can still be the last page's.
      */
@@ -276,38 +136,17 @@ public final class TvState {
         BooleanSupplier playing = () -> Playback.isPlaying(platform.media().playback(PLAYBACK_TTL_MS));
         if (playing.getAsBoolean()) deadline = Math.min(deadline, t0 + STILL_MAX_MS);
         int[] grabs = {0};
-        Screenshots screen = platform.screenshots();
+        Screenshots screenshots = platform.screenshots();
         String r = ScreenStill.await(() -> {
             grabs[0]++;
             try {
-                return screen.signature();
+                return screenshots.signature();
             } catch (IOException e) {
                 return null;
             }
         }, device, playing, STILL_QUIET_MS, deadline);
         log.info("still screen: " + r + " after " + (device.uptimeMs() - t0) + " ms, " + grabs[0] + " grabs");
         return !ScreenStill.MOVING.equals(r) || Playback.isVideoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
-    }
-
-    /**
-     * Foreground package: what activity events said, else (no event seen since the service connected) the
-     * top-most app window covering at least half the screen; null if unknown.
-     */
-    public String foregroundPackage() {
-        String fg = device.foregroundPackage();
-        if (fg != null) return fg;
-        UiScreen s = device.capture();
-        if (s == null) return null;
-        UiScreen.Window top = s.topMost(w -> "app".equals(w.type) && w.packageName != null);
-        return top == null ? null : top.packageName;
-    }
-
-    /** True if the top-most window covering at least half the screen belongs to pkg. */
-    boolean onTop(String pkg) {
-        UiScreen s = device.capture();
-        if (s == null) return true; // cannot tell; the after-snapshot will report permission-missing
-        UiScreen.Window top = s.topMost(w -> !"ime".equals(w.type));
-        return top == null || pkg.equals(top.packageName);
     }
 
     /** The side effect of an action. Returns false when it could not be performed (nothing happened). */
@@ -371,7 +210,7 @@ public final class TvState {
     public ToolResult action(Run run, Check pre, Step act, Settle settle, boolean screenshot,
             Supplier<ToolResult> notDone, Extra extra) throws Exception {
         if (!device.accessibility()) return permissionMissing();
-        if (!acquire()) {
+        if (!gate.enter()) {
             return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
         }
         try {
@@ -394,7 +233,7 @@ public final class TvState {
                 return observed(f.result, run, started);
             }
             if (!done) return notDone.get();
-            boolean settled = settle(settle, started, before.packageName);
+            boolean settled = screen.settle(settle, started, before.packageName);
             if (settled && settle.watchScreen) settled = settledOnScreen();
             long elapsed = device.uptimeMs() - started;
             // The screenshot is taken first, so the after-snapshot records its status for the right epoch.
@@ -414,16 +253,19 @@ public final class TvState {
             if (extra != null) extra.add(sc);
             return attach(ToolResult.ok(Render.change(sc, after, shot), sc), shot);
         } finally {
-            release();
+            gate.leave();
         }
     }
 
     /** After the tree settled: on a screen the tree cannot describe, false while the pixels keep changing. */
     private boolean settledOnScreen() throws InterruptedException {
-        UiScreen screen = device.capture();
-        if (screen == null) return true; // the after-snapshot reports it
-        // A throwaway registry: this look must not take the new epoch from the after-snapshot.
-        Snapshot s = SnapshotBuilder.build(screen, new RefRegistry(), options("all", InfoTool.MAX_ELEMENTS_DEFAULT));
+        Snapshot s;
+        try {
+            // A throwaway registry: this look must not take the new epoch from the after-snapshot.
+            s = new ScreenReader(device, new RefRegistry()).read("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, this::sight);
+        } catch (ToolFailure f) {
+            return true; // the after-snapshot reports it
+        }
         return !needsSight(s) || stillScreen(device.uptimeMs() + STILL_MAX_MS);
     }
 

@@ -37,7 +37,7 @@ public final class InfoTool implements Tool {
         Platform.Status works = tv.platform.status();
         // A crash mid-typing must not leave the user on the server keyboard; while tv_type runs it is ours on
         // purpose, so recover only when no action holds the gate.
-        if (works.keyboard) tv.whenIdle(tv.platform.keyboard()::recover);
+        if (works.keyboard) tv.gate.whenIdle(tv.platform.keyboard()::recover);
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);

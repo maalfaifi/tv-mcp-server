@@ -67,7 +67,7 @@ public final class LinkTool implements Tool {
         return tv.action(new TvState.Run("Opened link in " + handler).allowOnOwnScreen(), gate, run -> {
             tv.device.openLink(uri, handler);
             return true;
-        }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),
+        }, new Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),
                 screenshot, null, sc -> sc.put("handled_by", Text.clip(handler, 200)));
     }
 

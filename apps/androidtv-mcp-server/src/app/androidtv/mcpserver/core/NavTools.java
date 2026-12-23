@@ -19,7 +19,7 @@ public final class NavTools {
         public ToolResult call(Map<String, Object> arguments) throws Exception {
             boolean screenshot = new Args("back", arguments, "screenshot").bool("screenshot", false);
             return tv.action(new TvState.Run("Pressed BACK").allowOnOwnScreen(), () -> tv.device.globalAction("back"),
-                    new TvState.Settle(300, 3000, null), screenshot, NavTools::refused, null);
+                    new Settle(300, 3000, null), screenshot, NavTools::refused, null);
         }
     }
 
@@ -34,7 +34,7 @@ public final class NavTools {
         public ToolResult call(Map<String, Object> arguments) throws Exception {
             boolean screenshot = new Args("home", arguments, "screenshot").bool("screenshot", false);
             return tv.action(new TvState.Run("Pressed HOME").allowOnOwnScreen(), () -> tv.device.globalAction("home"),
-                    new TvState.Settle(500, 5000, tv.device.launcherPackage()), screenshot, NavTools::refused, null);
+                    new Settle(500, 5000, tv.device.launcherPackage()), screenshot, NavTools::refused, null);
         }
     }
 

@@ -8,8 +8,7 @@ public final class ServerFactory {
 
     public static ToolRegistry tools(Bundle bundle, Supplier<DeviceInfo> info, Device device, Platform.Factory platform,
             Log log) {
-        TvState tv = new TvState(device, platform);
-        tv.log = log;
+        TvState tv = new TvState(device, platform, log);
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("guide", new GuideTool(bundle));
         registry.implement("info", new InfoTool(bundle, info, tv));

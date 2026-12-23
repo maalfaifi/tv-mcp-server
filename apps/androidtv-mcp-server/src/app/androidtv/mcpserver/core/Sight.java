@@ -5,6 +5,9 @@ package app.androidtv.mcpserver.core;
  * on this TV now.
  */
 final class Sight {
+    /** Nothing works, or nobody reads the advice. */
+    static final Sight NONE = new Sight(false, false);
+
     /** Real arrow keys: without them focus moves along the tree, so not on such a screen. */
     private final boolean arrows;
     final boolean screenshots;

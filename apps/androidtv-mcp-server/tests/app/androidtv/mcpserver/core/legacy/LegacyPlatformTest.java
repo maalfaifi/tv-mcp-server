@@ -22,6 +22,7 @@ import app.androidtv.mcpserver.core.StandardPlatform;
 import app.androidtv.mcpserver.core.T;
 import app.androidtv.mcpserver.core.ToolResult;
 import app.androidtv.mcpserver.core.TvState;
+import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
@@ -42,10 +43,10 @@ public class LegacyPlatformTest {
         LegacyPlatform.Parts parts = Platforms.parts(tv.adb, new FakeTv().codec);
         parts.ime = tv.ime;
         parts.imeState = imeState;
-        return (LegacyPlatform) new TvState(tv, state -> {
-            standard = new StandardPlatform(state, input, parts.codec);
-            return new LegacyPlatform(state, standard, parts);
-        }).platform;
+        return (LegacyPlatform) new TvState(tv, (screen, gate, log) -> {
+            standard = new StandardPlatform(screen, input, parts.codec, log);
+            return new LegacyPlatform(screen.device, gate, standard, parts);
+        }, Log.NONE).platform;
     }
 
     private void link(String state) {

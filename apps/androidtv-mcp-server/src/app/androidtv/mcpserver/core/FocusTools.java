@@ -23,10 +23,10 @@ public final class FocusTools {
     static final Set<String> CLICK_PACKAGES = Collections.unmodifiableSet(new HashSet<String>());
 
     /** Between moving focus and an accessibility click: the app may still be loading what focus asked for. */
-    private static final TvState.Settle FOCUS_SETTLE = new TvState.Settle(300, 1500, null);
+    private static final Settle FOCUS_SETTLE = new Settle(300, 1500, null);
 
     /** After the press: like tv_key CENTER, and accept another app taking over. */
-    static final TvState.Settle SELECT_SETTLE = new TvState.Settle(300, 3000, null);
+    static final Settle SELECT_SETTLE = new Settle(300, 3000, null);
 
     /** The refusal of a ref on an opaque screen. */
     private static ToolResult refuseOpaque(TvState tv) {
@@ -68,7 +68,7 @@ public final class FocusTools {
 
             @Override
             public void settle(long quietMs, long maxMs) throws InterruptedException {
-                tv.settle(new TvState.Settle(quietMs, maxMs, null), tv.device.uptimeMs());
+                tv.screen.settle(new Settle(quietMs, maxMs, null));
             }
 
             @Override
@@ -175,7 +175,7 @@ public final class FocusTools {
                 Navigator.Result r = navigate(tv, keys, run, target[0]);
                 run.action = describe(r, ref);
                 return true;
-            }, new TvState.Settle(0, 0, null), screenshot, null, null);
+            }, new Settle(0, 0, null), screenshot, null, null);
         }
     }
 
@@ -277,7 +277,7 @@ public final class FocusTools {
             if (!r.ok && !Navigator.NO_KEYS.equals(r.failure)) throw notFocused(tv, run, t, r);
             moved = r.committed;
             if (moved) {
-                tv.settle(FOCUS_SETTLE, tv.device.uptimeMs());
+                tv.screen.settle(FOCUS_SETTLE);
                 Snapshot s = tv.look(true);
                 now = SameElement.find(run.before, s, t);
                 if (now == null) {
@@ -358,7 +358,7 @@ public final class FocusTools {
     static Snapshot.Item launcherMenuOpen(TvState tv, Snapshot.Item card) throws Exception {
         String launcher = tv.device.launcherPackage();
         if (!"card".equals(card.role) || launcher == null || !launcher.equals(card.windowPackage)) return null;
-        tv.settle(new TvState.Settle(250, 1500, null), tv.device.uptimeMs());
+        tv.screen.settle(new Settle(250, 1500, null));
         Snapshot s = tv.look(true);
         Snapshot.Item f = s.focused();
         if (f == null || f.windowId == card.windowId || !launcher.equals(f.windowPackage) || f.rowKey == null) return null;

@@ -11,7 +11,7 @@ import java.util.List;
 public interface Platform {
     /** Builds the platform for a server; called once, by {@link TvState}'s constructor. */
     interface Factory {
-        Platform create(TvState tv);
+        Platform create(ScreenReader screen, ActionGate gate, Log log);
     }
 
     /** What a platform may lack; {@link #why} words the reason. */

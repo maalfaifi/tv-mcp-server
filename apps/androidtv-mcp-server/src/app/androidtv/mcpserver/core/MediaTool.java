@@ -59,7 +59,7 @@ public final class MediaTool implements Tool {
             }
             run.action = action + " (" + sent[0].how + ")";
             return true;
-        }, new TvState.Settle(300, 2000, null).freshPlayback(), false, null, sc -> {
+        }, new Settle(300, 2000, null).freshPlayback(), false, null, sc -> {
             Object change = sc.get("change");
             sc.put("playback", ((Map<?, ?>) change).get("playback"));
             sc.put("via", sent[0].via);

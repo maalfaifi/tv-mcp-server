@@ -15,15 +15,17 @@ final class StandardScreenshots implements Screenshots {
     static final long RETRY_MS = 50;
     private static final long POLL_MS = 5;
 
-    private final TvState tv;
+    private final Device device;
     private final InputBackend input;
     private final ScreenCapture.Codec codec;
+    private final Log log;
 
     /** input and codec are null in builds and tests without them. */
-    StandardScreenshots(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
-        this.tv = tv;
+    StandardScreenshots(Device device, InputBackend input, ScreenCapture.Codec codec, Log log) {
+        this.device = device;
         this.input = input;
         this.codec = codec;
+        this.log = log;
     }
 
     /** Whether this TV has them, whatever works now. */
@@ -33,7 +35,7 @@ final class StandardScreenshots implements Screenshots {
 
     @Override
     public boolean available() {
-        return supported() && tv.device.accessibility();
+        return supported() && device.accessibility();
     }
 
     @Override
@@ -51,13 +53,13 @@ final class StandardScreenshots implements Screenshots {
     /** The screen now, or null when it is a secure window. */
     private ScreenCapture.Frame capture(int minSide) throws IOException {
         if (!supported()) throw new Unsupported("Taking a screenshot", Platform.Gap.SCREENSHOT);
-        if (!tv.device.accessibility()) throw StandardKeys.accessibilityOff(0);
-        long deadline = tv.device.uptimeMs() + TIMEOUT_MS;
+        if (!device.accessibility()) throw StandardKeys.accessibilityOff(0);
+        long deadline = device.uptimeMs() + TIMEOUT_MS;
         while (true) {
             try {
                 return await(input.screenshot(minSide), deadline);
             } catch (InputBackend.ScreenshotFailed e) {
-                if (!tv.device.accessibility() || e.code == InputBackend.SCREENSHOT_NO_ACCESS) {
+                if (!device.accessibility() || e.code == InputBackend.SCREENSHOT_NO_ACCESS) {
                     throw StandardKeys.accessibilityOff(0);
                 }
                 if (e.code == InputBackend.SCREENSHOT_SECURE) return null;
@@ -83,20 +85,20 @@ final class StandardScreenshots implements Screenshots {
     /** Waits a moment, unless there is no point in waiting any longer. */
     private void pause(long ms, long deadline) throws IOException {
         if (Cancellation.requested()) throw new Refusal("cancelled", 0, (platform, any) -> Cancellation.result());
-        if (!tv.device.accessibility()) throw StandardKeys.accessibilityOff(0);
-        if (tv.device.uptimeMs() >= deadline) {
+        if (!device.accessibility()) throw StandardKeys.accessibilityOff(0);
+        if (device.uptimeMs() >= deadline) {
             throw new Refusal("timed out", 0, (platform, any) -> ToolResult.error(ErrorCode.TIMEOUT,
                     "The TV did not deliver a screenshot in time. Retry once; if it fails again, use tv_snapshot."));
         }
         try {
-            tv.device.sleep(ms);
+            device.sleep(ms);
         } catch (InterruptedException e) {
             throw interrupted();
         }
     }
 
     private IOException failed(IOException e) {
-        tv.log.info("screenshot failed: " + e.getMessage());
+        log.info("screenshot failed: " + e.getMessage());
         return e;
     }
 

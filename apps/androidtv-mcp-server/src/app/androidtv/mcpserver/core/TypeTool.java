@@ -110,7 +110,7 @@ public final class TypeTool implements Tool {
         int chars = text.codePointCount(0, text.length());
         String desc = (text.isEmpty() ? "Cleared" : (append ? "Appended " : "Typed ") + chars + " characters into");
         TvState.Run run0 = new TvState.Run(desc + " text field");
-        TvState.Settle settle = submit ? new TvState.Settle(300, 3000, null) : new TvState.Settle(150, 1000, null);
+        Settle settle = submit ? new Settle(300, 3000, null) : new Settle(150, 1000, null);
         return tv.action(run0, check, run -> {
             Snapshot.Item t = field[0];
             String want = expected(t, text, append);
@@ -121,7 +121,7 @@ public final class TypeTool implements Tool {
                 if (rung.equals("set_text")) {
                     if (!tv.device.setText(t.windowId, t.nodeId, want)) continue;
                     sent = true;
-                    tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
+                    tv.screen.settle(new Settle(150, 1000, null));
                     String now = valueOf(tv.look(true), t);
                     if (now != null && (now.equals(want) || !now.equals(t.value))) {
                         method[0] = "set_text";
@@ -259,7 +259,7 @@ public final class TypeTool implements Tool {
         Snapshot s = tv.look(true);
         if (!hasFocus(s, t)) {
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
-            tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
+            tv.screen.settle(new Settle(100, 600, null));
             s = tv.look(true);
             if (!hasFocus(s, t)) {
                 // The enter key goes to whatever has focus: never press it on something else.
@@ -317,7 +317,7 @@ public final class TypeTool implements Tool {
                     + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
                     false, false));
         }
-        tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
+        tv.screen.settle(new Settle(150, 1000, null));
         String now = valueOf(tv.look(true), t);
         if (submit) submit(kb, pkg);
         return now;

@@ -90,7 +90,7 @@ public class PlaybackTest {
     }
 
     public void testPlaybackChangeIsSummarized() throws Exception {
-        TvState plain = new TvState(tv, Platforms.standard(null));
+        TvState plain = new TvState(tv, Platforms.standard(null), Log.NONE);
         Snapshot a = plain.snapshot();
         Snapshot b = plain.snapshot();
         T.eq(false, ChangeSummary.diff("x", a, b, 1, true).get("playback_changed"));

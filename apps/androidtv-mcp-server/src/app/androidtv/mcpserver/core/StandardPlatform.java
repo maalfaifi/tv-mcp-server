@@ -17,12 +17,12 @@ public final class StandardPlatform implements Platform {
     private final Keyboard keyboard;
 
     /** codec: image encoder; null: no screenshots. */
-    public StandardPlatform(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
+    public StandardPlatform(ScreenReader screen, InputBackend input, ScreenCapture.Codec codec, Log log) {
         this.input = input;
-        keys = new StandardKeys(tv, input);
-        media = new StandardMedia(keys, input, tv.device);
+        keys = new StandardKeys(screen, input);
+        media = new StandardMedia(keys, input, screen.device);
         volume = new StandardVolume(input);
-        screenshots = new StandardScreenshots(tv, input, codec);
+        screenshots = new StandardScreenshots(screen.device, input, codec, log);
         keyboard = new StandardKeyboard(input);
     }
 

@@ -7,10 +7,11 @@ import java.io.File;
 
 import app.androidtv.mcpserver.android.legacy.TvmcpIme;
 import app.androidtv.mcpserver.android.legacy.UsbDebuggingSetup;
+import app.androidtv.mcpserver.core.ActionGate;
 import app.androidtv.mcpserver.core.Log;
 import app.androidtv.mcpserver.core.Platform;
+import app.androidtv.mcpserver.core.ScreenReader;
 import app.androidtv.mcpserver.core.StandardPlatform;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.legacy.LegacyPlatform;
 import app.androidtv.mcpserver.core.legacy.adb.AdbKeyStore;
 import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
@@ -33,15 +34,15 @@ final class PlatformFactory implements Platform.Factory {
     }
 
     @Override
-    public Platform create(TvState tv) {
+    public Platform create(ScreenReader screen, ActionGate gate, Log log) {
         LegacyPlatform.Parts parts = new LegacyPlatform.Parts();
         parts.adb = link;
         parts.codec = new AndroidCodec();
         parts.keyServerApk = context.getPackageCodePath();
         parts.ime = TvmcpIme.INPUT;
         parts.imeState = new File(context.getFilesDir(), "ime_previous");
-        return new LegacyPlatform(tv, new StandardPlatform(tv, new AccessibilityInput(context), parts.codec),
-                parts);
+        return new LegacyPlatform(screen.device, gate,
+                new StandardPlatform(screen, new AccessibilityInput(context), parts.codec, log), parts);
     }
 
     /** The server is up: the setup on its screen works on this platform. */
