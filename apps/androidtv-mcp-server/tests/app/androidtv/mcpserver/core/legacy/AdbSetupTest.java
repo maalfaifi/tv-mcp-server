@@ -19,22 +19,22 @@ public class AdbSetupTest {
 
     private final Link link = new Link();
 
-    private AdbSetup setup(boolean offered) {
-        AdbSetup s = new AdbSetup(offered);
+    private AdbSetup setup() {
+        AdbSetup s = new AdbSetup();
         s.use(link);
         s.visit();
         return s;
     }
 
     public void testNeverConnectsWithUsbDebuggingOff() {
-        AdbSetup s = setup(true);
+        AdbSetup s = setup();
         s.asked();
         for (int i = 0; i < 5; i++) s.refresh(false);
         T.eq(0, link.connects + link.retries);
     }
 
     public void testComingBackWithUsbDebuggingOnBringsUpThePrompt() {
-        AdbSetup s = setup(true);
+        AdbSetup s = setup();
         s.refresh(false);
         link.state = LocalAdb.UNAUTHORIZED; // refused earlier: only the owner's own request skips the wait
         s.asked();
@@ -47,7 +47,7 @@ public class AdbSetupTest {
     }
 
     public void testTriesUntilTheLinkHasItsAnswer() {
-        AdbSetup s = setup(true);
+        AdbSetup s = setup();
         for (String state : new String[] {LocalAdb.UNAVAILABLE, LocalAdb.CONNECTING, LocalAdb.WAITING_FOR_USER}) {
             link.state = state; // the port opens late; while waiting, this only looks whether the owner allowed it
             int before = link.connects;
@@ -65,7 +65,7 @@ public class AdbSetupTest {
     }
 
     public void testAConnectedLinkIsLeftAlone() {
-        AdbSetup s = setup(true);
+        AdbSetup s = setup();
         link.state = LocalAdb.CONNECTED;
         for (int i = 0; i < 5; i++) s.refresh(true);
         T.eq(1, link.connects);
@@ -77,16 +77,8 @@ public class AdbSetupTest {
         T.eq(null, s.status());
     }
 
-    public void testNotOfferedMeansNoPrompt() {
-        AdbSetup s = setup(false);
-        s.refresh(true);
-        T.eq(0, link.connects + link.retries);
-        link.state = LocalAdb.CONNECTED;
-        T.eq("Local ADB: connected", s.status()); // an existing link still shows
-    }
-
     public void testSaysOnlyWhatIsLeft() {
-        AdbSetup s = setup(true);
+        AdbSetup s = setup();
         String all = s.explanation(false, false);
         T.contains(all, "1. In About, press Build 7 times");
         T.contains(all, "3. Come back here.");

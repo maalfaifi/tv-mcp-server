@@ -10,16 +10,10 @@ public final class AdbSetup {
 
     /** The running server's link, or null while it is stopped. */
     private volatile LocalAdb link;
-    /** Whether this TV is offered the setup; an existing link works either way. */
-    public final boolean offered;
     /** The link has its answer for this visit to the screen: no more tries, which could repeat the prompt. */
     private boolean done;
     /** The owner went to Settings from here, so asking the TV again is their wish. */
     private boolean asked;
-
-    public AdbSetup(boolean offered) {
-        this.offered = offered;
-    }
 
     /** The link to set up; null when the server stops. */
     public void use(LocalAdb link) {
@@ -44,11 +38,11 @@ public final class AdbSetup {
 
     /**
      * Once a second while the screen is in front. With USB debugging on it connects the link, which shows "Allow USB
-     * debugging?" when the key is new; with it off, or on a TV that is not offered this, it never does.
+     * debugging?" when the key is new; with it off it never does.
      */
     public void refresh(boolean usbDebugging) {
         LocalAdb l = link;
-        if (l == null || !offered || !usbDebugging || done) return;
+        if (l == null || !usbDebugging || done) return;
         if (asked) l.retryNow(); // skips the wait after an earlier refusal
         else l.connectInBackground();
         asked = false;

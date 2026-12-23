@@ -17,7 +17,7 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
   (`core/relay/` relay client); `android/`; ADB only in `*/legacy/` packages (`ArchitectureTest`). README there.
   - How it works: docs/reference/server-internals.md.
   - ADB vs accessibility (`core/Platform`): docs/architecture/input-paths.md, docs/reference/capabilities.md.
-  - Setup on the server's own screen (accessibility, then USB debugging below Android 13; `core/legacy/AdbSetup`): the
+  - Setup on the server's own screen (accessibility, then optional USB debugging; `core/legacy/AdbSetup`): the
     owner does it by hand in Settings. Never MCP/relay, never presses anything itself.
 - `apps/relay/`: Cloudflare Worker, TypeScript. `npm test`, `npm run deploy` there.
 - TV timings, quirks: docs/reference/device-notes.md.

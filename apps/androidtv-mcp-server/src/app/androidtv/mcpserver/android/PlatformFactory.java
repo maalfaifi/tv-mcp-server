@@ -17,13 +17,11 @@ import app.androidtv.mcpserver.core.legacy.adb.AdbKeys;
 import app.androidtv.mcpserver.core.legacy.adb.LocalAdbLink;
 
 /**
- * The one place that chooses the platform, for one run of the server. Today always the legacy platform (the server's
- * own ADB link) around the standard one, on every Android version.
+ * The one place that chooses the platform, for one run of the server: on every Android version the standard one, with
+ * the legacy one around it for owners who turn USB debugging on (the server's own ADB link).
  */
 final class PlatformFactory implements Platform.Factory {
-    /** Not offered from Android 13, where the standard platform is to do without ADB; a link made earlier still works. */
-    private static final UsbDebuggingSetup SETUP =
-            new UsbDebuggingSetup(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU);
+    private static final UsbDebuggingSetup SETUP = new UsbDebuggingSetup();
 
     private final Context context;
     /** Connects lazily; its key lives in private storage (files/adb) and is created on the first connect. */
