@@ -329,6 +329,73 @@ public class FocusToolsTest {
         T.eq(Collections.emptyList(), g.clicked);
     }
 
+    /** A long row that scrolls under a fixed focus; row 2 of the screen, 216 px per card. */
+    private static GridTv longRow() {
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        g.rows().set(1, new GridTv.Row("Recently Added", "i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7", "i8", "i9",
+                "i10", "i11").fixedFocus());
+        return g;
+    }
+
+    /** The ref of the card in this slot of the long row, labeled or not. */
+    private static long refInSlot(McpServer s, int slot) {
+        Map<String, Object> snap = map(sc(call(s, "snapshot", "{}")).get("snapshot"));
+        for (Object o : (List<?>) snap.get("elements")) {
+            List<?> b = (List<?>) map(o).get("bounds");
+            if (((Number) b.get(0)).intValue() == 108 + slot * GridTv.CARD_STEP
+                    && ((Number) b.get(1)).intValue() == GridTv.ROW_TOP + GridTv.ROW_STEP) {
+                return ((Number) map(o).get("ref")).longValue();
+            }
+        }
+        throw new AssertionError("no card in slot " + slot);
+    }
+
+    public void testWithoutKeysSelectDoesNotTrustAnUnlabeledNodeInARowThatScrolled() throws Exception {
+        for (int slot = 1; slot <= 5; slot++) {
+            for (boolean rowFocused : new boolean[] {false, true}) {
+                GridTv g = longRow();
+                Collections.addAll(g.blank, g.rows().get(1).labels);
+                if (rowFocused) g.focusOn("i0");
+                McpServer s = RealContract.server(g, g.adb);
+                Map<String, Object> e = error(call(s, "select", "{\"ref\":" + refInSlot(s, slot) + "}"));
+                T.eq("target-stale", e.get("code"));
+                T.eq(true, e.get("committed"));
+                T.eq(Collections.emptyList(), g.clickedItems);
+                T.eq(1, g.nodeActions.size()); // focus is not asked for again: that would scroll on
+                // It has focus now, so pressing the focused element is the way on.
+                T.check(!call(s, "select", "{}").containsKey("isError"), "pressed");
+                T.eq(Collections.singletonList("i" + slot), g.clickedItems);
+            }
+        }
+    }
+
+    public void testWithoutKeysSelectDoesNotTrustALabelThatWentBlank() throws Exception {
+        // In a row that scrolled (another item's node), and on the focused node itself.
+        for (int slot : new int[] {0, 2}) {
+            GridTv g = longRow();
+            g.blankFocused.add("i" + slot);
+            McpServer s = RealContract.server(g, g.adb);
+            Map<String, Object> r = call(s, "select", "{\"ref\":" + refInSlot(s, slot) + "}");
+            T.eq("target-stale", error(r).get("code"));
+            T.eq(Collections.emptyList(), g.clickedItems);
+        }
+    }
+
+    public void testWithoutKeysSelectPressesAnUnlabeledElementThatIsCertain() throws Exception {
+        // It takes the focus itself (no scrolling row), or the app ignores focus and nothing moved.
+        for (boolean a11y : new boolean[] {true, false}) {
+            GridTv g = withoutKeys();
+            g.a11yFocus = a11y;
+            g.rows().set(1, new GridTv.Row("Recently Added", "i0", "i1", "i2", "i3"));
+            Collections.addAll(g.blank, "i0", "i1", "i2", "i3");
+            McpServer s = RealContract.server(g, g.adb);
+            Map<String, Object> r = call(s, "select", "{\"ref\":" + refInSlot(s, 2) + "}");
+            T.check(!r.containsKey("isError"), "clicked: " + r);
+            T.eq(Collections.singletonList("i2"), g.clickedItems);
+        }
+    }
+
     public void testWithoutKeysSelectErrors() throws Exception {
         GridTv g = withoutKeys();
         g.a11yFocus = true;

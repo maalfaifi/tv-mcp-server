@@ -16,28 +16,48 @@ final class SameElement {
         if (now.epochId != before.epochId) return null;
         Snapshot.Item focused = now.focused();
         Snapshot.Item unchanged = now.items.get(t.ref); // same window, node and label
+        if (unchanged != null && t.label.isEmpty()) {
+            // Without a label this is only the same node, which scrolling may have given to another element.
+            return unchanged == focused || focusStayed(before, now, t) ? unchanged : null;
+        }
         if (unchanged != null) {
             // Focus on its look-alike: the row may have scrolled t there and another twin into its place.
             return focused != null && focused.ref != t.ref && twins(focused, t) ? null : unchanged;
         }
         if (focused == null || focused.windowId != t.windowId) return null;
-        if (focused.nodeId.equals(t.nodeId)) return sameText(focused.label, t.label) ? focused : null;
+        if (focused.nodeId.equals(t.nodeId)) return sameText(t.label, focused.label) ? focused : null;
         boolean scrolled = twins(focused, t) && count(before, t) == 1 && count(now, t) == 1;
         return scrolled ? focused : null;
     }
 
-    /** One label is the other plus or minus some of its texts ({@link ElementNamer} joins them); unlabeled fits all. */
-    private static boolean sameText(String a, String b) {
-        if (a.isEmpty() || b.isEmpty()) return true;
-        List<String> as = Arrays.asList(a.split(ElementNamer.JOIN));
-        List<String> bs = Arrays.asList(b.split(ElementNamer.JOIN));
-        return as.containsAll(bs) || bs.containsAll(as);
+    /**
+     * Focus is where it was, so nothing scrolled. An unlabeled focus in t's row does not tell: a row that scrolls
+     * under a fixed focus keeps focusing the same node.
+     */
+    private static boolean focusStayed(Snapshot before, Snapshot now, Snapshot.Item t) {
+        Snapshot.Item focused = now.focused();
+        return before.focusRef == now.focusRef
+                && (focused == null || !focused.label.isEmpty() || !sameRow(focused, t));
+    }
+
+    /**
+     * The focused node's label after is the one before plus or minus some of its texts ({@link ElementNamer} joins
+     * them). An icon may show its name with focus; a label that went blank could be anything.
+     */
+    private static boolean sameText(String before, String after) {
+        if (before.isEmpty()) return true;
+        List<String> old = Arrays.asList(before.split(ElementNamer.JOIN));
+        List<String> now = Arrays.asList(after.split(ElementNamer.JOIN));
+        return old.containsAll(now) || now.containsAll(old);
     }
 
     /** Same label, window and row. Unlabeled elements have no twins: nothing says they are alike. */
     private static boolean twins(Snapshot.Item a, Snapshot.Item b) {
-        return !a.label.isEmpty() && a.label.equals(b.label) && a.windowId == b.windowId
-                && (a.rowKey == null ? b.rowKey == null : a.rowKey.equals(b.rowKey));
+        return !a.label.isEmpty() && a.label.equals(b.label) && sameRow(a, b);
+    }
+
+    private static boolean sameRow(Snapshot.Item a, Snapshot.Item b) {
+        return a.windowId == b.windowId && (a.rowKey == null ? b.rowKey == null : a.rowKey.equals(b.rowKey));
     }
 
     private static int count(Snapshot s, Snapshot.Item t) {
