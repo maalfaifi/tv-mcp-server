@@ -348,9 +348,9 @@ public class HomePageTest {
         page.released(null, "0.4.1");
         T.eq(null, page.updateButton());
         page.released("0.4.2", "0.4.1");
-        button(Role.PLAIN, "\uD83D\uDD04 Update to 0.4.2", page.updateButton());
+        T.eq("Update to 0.4.2", page.updateButton());
         page.released(null, "0.4.1"); // a later look that got no answer
-        button(Role.PLAIN, "\uD83D\uDD04 Update to 0.4.2", page.updateButton());
+        T.eq("Update to 0.4.2", page.updateButton());
     }
 
     public void testUpdateWithoutTheDownloaderSaysWhatToDo() {

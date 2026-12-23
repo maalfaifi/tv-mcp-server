@@ -197,6 +197,19 @@ final class TvUi {
         return b;
     }
 
+    /** A button for the header, with an icon: as tall as the status pill, which must not move when this shows. */
+    Button pillButton(int icon, View.OnClickListener onClick) {
+        Button b = button("", Role.PLAIN, onClick);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(dp(14), dp(6), dp(18), dp(6));
+        b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        b.setCompoundDrawablePadding(dp(10));
+        b.setCompoundDrawableTintList(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}},
+                new int[] {Look.PLAIN.focusedText, Tokens.PRIMARY}));
+        return b;
+    }
+
     /** Cheap to call on every refresh: redraws only when the role changes. */
     void setRole(Button b, Role role) {
         if (b.getTag() == role) return;

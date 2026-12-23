@@ -25,6 +25,7 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.R;
 import app.androidtv.mcpserver.core.HomePage;
 import app.androidtv.mcpserver.core.Pairing;
 import app.androidtv.mcpserver.core.Secrets;
@@ -193,10 +194,7 @@ public final class MainActivity extends Activity {
         LinearLayout header = ui.row();
         header.addView(new TvUi.MarkView(this), ui.square(36));
         header.addView(ui.text("AskRemote", 24, TvUi.MEDIUM, Tokens.TEXT), ui.rest(12));
-        updateButton = ui.button("", HomePage.Role.PLAIN, v -> update());
-        updateButton.setMinHeight(0); // as tall as the status, which must not move when it shows
-        updateButton.setMinimumHeight(0);
-        updateButton.setPadding(ui.dp(18), ui.dp(6), ui.dp(18), ui.dp(6));
+        updateButton = ui.pillButton(R.drawable.ic_update, v -> update());
         updateButton.setVisibility(View.GONE);
         header.addView(updateButton, buttonGap());
         LinearLayout pill = ui.pill();
@@ -402,11 +400,11 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshUpdate() {
-        HomePage.Button b = page.updateButton();
-        if (b == null && updateButton.hasFocus()) focus(HomePage.Focus.MORE);
-        show(updateButton, b != null);
-        if (b != null) show(updateButton, b);
-        String note = b == null ? null : page.updateNote();
+        String text = page.updateButton();
+        if (text == null && updateButton.hasFocus()) focus(HomePage.Focus.MORE);
+        show(updateButton, text != null);
+        updateButton.setText(text);
+        String note = text == null ? null : page.updateNote();
         updateNoteView.setText(note);
         show(updateNoteView, note != null);
     }

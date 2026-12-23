@@ -120,9 +120,9 @@ public final class HomePage {
         if (version != null) update = AppRelease.newer(version, installed) ? version : null;
     }
 
-    /** The header's update button, or null while there is no newer version. */
-    public Button updateButton() {
-        return update == null ? null : new Button("\uD83D\uDD04 Update to " + update, Role.PLAIN);
+    /** The header's update button's text, or null while there is no newer version. */
+    public String updateButton() {
+        return update == null ? null : "Update to " + update;
     }
 
     /** The update button was pressed; downloading: the TV's Downloader app took the address. */
