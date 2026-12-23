@@ -70,9 +70,14 @@ public final class TestMain {
     };
 
     public static void main(String[] args) throws Exception {
+        run(SUITES);
+    }
+
+    /** Runs these suites; exits when a test failed. */
+    public static void run(Class<?>... suites) throws Exception {
         int passed = 0;
         int failed = 0;
-        for (Class<?> suite : SUITES) {
+        for (Class<?> suite : suites) {
             Method[] methods = suite.getDeclaredMethods();
             Arrays.sort(methods, Comparator.comparing(Method::getName));
             for (Method m : methods) {

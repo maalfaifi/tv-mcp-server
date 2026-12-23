@@ -339,9 +339,26 @@ public final class TypeTool implements Tool {
                         false, false));
             }
             tv.screen.settle(new Settle(150, 1000, null));
-            String now = valueOf(tv.look(true), field);
-            if (submit) submitByKeyboard();
-            return now;
+            Snapshot now = tv.look(true);
+            if (submit) {
+                refuseRiskyFocus(now);
+                submitByKeyboard();
+            }
+            return valueOf(now, field);
+        }
+
+        /**
+         * The safety floor once more, right before the keyboard submits: fails if focus left the field for something it
+         * flags, which nobody was asked about.
+         */
+        private void refuseRiskyFocus(Snapshot now) throws ToolFailure {
+            Snapshot.Item f = now.focused();
+            if (f == null || hasFocus(now, field)) return;
+            SafetyFloor.Flag flag = SafetyFloor.classifySubmit(now, f);
+            if (flag == null) return;
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but focus moved to ["
+                    + f.ref + "], which " + SafetyFloor.describe(flag.category) + ", so it was not submitted (nothing was "
+                    + "pressed). Call tv_snapshot before anything else.", false, true), true);
         }
 
         /**

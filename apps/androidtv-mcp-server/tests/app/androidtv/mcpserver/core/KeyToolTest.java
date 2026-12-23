@@ -20,8 +20,12 @@ public class KeyToolTest {
     }
 
     private Map<String, Object> call(String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":"
-                + "\"key\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
+        return call("key", args);
+    }
+
+    private Map<String, Object> call(String tool, String args) {
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\""
+                + tool + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
     }
@@ -137,6 +141,36 @@ public class KeyToolTest {
         tv.cache.get("rent").windows.get(0).root.children.get(1).focused = true;
         T.check(!call("{\"key\":\"CENTER\"}").containsKey("isError"), "trailer is harmless");
         T.eq("shell:input keyevent 23", tv.adb.last());
+    }
+
+    /** Focus reaches the purchase while the action reads what plays, after its first look at the screen. */
+    private void focusMovesToRentDuringTheCall() {
+        UiNode rent = showRentScreen();
+        UiNode trailer = tv.cache.get("rent").windows.get(0).root.children.get(1);
+        rent.focused = false;
+        trailer.focused = true;
+        java.util.function.Function<String, byte[]> output = tv.adb.output;
+        tv.adb.output = service -> {
+            if (service.equals("exec:dumpsys media_session")) {
+                trailer.focused = false;
+                rent.focused = true;
+            }
+            return output.apply(service);
+        };
+    }
+
+    public void testCenterIsCheckedOnTheScreenItLandsOn() {
+        focusMovesToRentDuringTheCall();
+        T.eq("needs-confirmation", error(call("{\"key\":\"CENTER\"}")).get("code"));
+        T.check(!tv.adb.ran.contains("shell:input keyevent 23"), "nothing pressed");
+        T.check(!call("{\"key\":\"CENTER\",\"confirmed\":true}").containsKey("isError"), "the one asked about");
+    }
+
+    public void testSelectWithoutARefIsCheckedOnTheScreenItLandsOn() {
+        focusMovesToRentDuringTheCall();
+        T.eq("needs-confirmation", error(call("select", "{}")).get("code"));
+        T.check(!tv.adb.ran.contains("shell:input keyevent 23"), "nothing pressed");
+        T.check(!call("select", "{\"confirmed\":true}").containsKey("isError"), "the one asked about");
     }
 
     public void testConfirmationLifecycle() {

@@ -245,12 +245,16 @@ public final class HomePage {
     public void remotePressed(RelayLink link) {
         RelayStatus s = link.status();
         try {
-            if (s.name == null) {
-                link.pair();
-            } else if (isOn(s)) {
-                link.disable();
-            } else {
-                link.enable();
+            try {
+                if (s.name == null) {
+                    link.pair();
+                } else if (isOn(s)) {
+                    link.disable();
+                } else {
+                    link.enable();
+                }
+            } catch (IllegalStateException e) {
+                link.resync(); // paired or unpaired meanwhile: show that instead
             }
             remoteNote = null;
         } catch (IOException e) {
@@ -283,7 +287,11 @@ public final class HomePage {
             autoPairTried = true;
             if (s.state == RelayStatus.State.NOT_PAIRED) {
                 try {
-                    link.pair();
+                    try {
+                        link.pair();
+                    } catch (IllegalStateException e) {
+                        link.resync(); // paired meanwhile
+                    }
                     s = link.status();
                 } catch (IOException e) {
                     remoteNote = "Could not start pairing: " + e.getMessage();

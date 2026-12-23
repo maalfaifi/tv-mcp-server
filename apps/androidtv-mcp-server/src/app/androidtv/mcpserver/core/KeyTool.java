@@ -144,12 +144,13 @@ public final class KeyTool implements Tool {
         @Override
         void check() throws ToolFailure {
             if (!"CENTER".equals(key)) return;
-            Snapshot.Item focused = before.focused();
+            Snapshot now = tv.look(false); // focus may have moved while before's playback was read
+            Snapshot.Item focused = now.focused();
             if (focused == null) return; // nothing readable has focus: not classified
             // The approval covers one kind of press: a long press (often a different action, such as a card
             // menu) is asked about on its own.
             String kind = longPress ? "long" : "short";
-            ToolFailure.throwIf(tv.confirmations.gate("key", "focus " + kind, before, focused, confirmed,
+            ToolFailure.throwIf(tv.confirmations.gate("key", "focus " + kind, now, focused, confirmed,
                     (longPress ? "Long-press" : "Press") + " CENTER on [" + focused.ref + "]", "call tv_key again with "
                             + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
                             + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs()));

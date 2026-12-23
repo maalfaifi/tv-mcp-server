@@ -281,7 +281,8 @@ public class RelayLinkTest {
     public void testPairingAndTurningOnAreSeparate() throws Exception {
         RelayLink link = link(mcp());
         T.throwsA(IllegalStateException.class, link::enable);
-        T.throwsA(IllegalStateException.class, link::disable);
+        link.disable(); // always allowed: it only turns off
+        T.eq("Not paired", link.status().text());
         store.saveCredentials(FakeRelayHttp.credentials());
         T.throwsA(IllegalStateException.class, link::pair);
         T.eq(0L, http.count("/tv/init"));

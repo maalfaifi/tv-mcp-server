@@ -30,6 +30,7 @@ Beside it:
 |---|---|
 | `AndroidManifest.xml`, `res/` | minSdk 26, targetSdk 34 (Play Protect blocks low targetSdk); `values/colors.xml` generated |
 | `build.sh` | Release or debug APK: [build and install](../../docs/guides/build-and-install.md) |
+| `android-tests/` | Tests of `android/` classes, and `fakes/`: small stand-ins for the Android classes they use |
 | `tests/` | Java tests (main-based runner, no JUnit), `ContractDump`, `test_server_contract.py`, `fixtures/` (real TV node dumps and `dumpsys` output, redacted) |
 
 `ArchitectureTest` fails on ADB outside `legacy/`.
@@ -44,5 +45,8 @@ apps/androidtv-mcp-server/test.sh      # also run by scripts/test.sh
    dumps, `GridTv` home screen, `FieldTv` search screen, `FakeAdbd` and `FakeWsServer` on real sockets).
 2. Contract check: `ContractDump` writes server's real responses; `tests/test_server_contract.py` validates them.
    `tools/list` must equal `bundle.py` output exactly, every tool result its canonical `outputSchema`.
+3. `test-android.sh`: `NodeCapture`, `TvAccessibilityService`, `AccessibilityEditor`, compiled against the real
+   `android.jar`, run on the JVM against `android-tests/fakes`. Skipped, with a message, without the Android SDK. The
+   rest of `android/` is only compiled (`build.sh`).
 
 On a TV: [debugging](../../docs/guides/debugging.md), [live task suite](../../docs/guides/live-task-suite.md).

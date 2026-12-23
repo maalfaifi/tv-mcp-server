@@ -47,6 +47,8 @@ public final class FieldTv implements Device {
     String imeLandsOn;
     /** The field input focus moves to when our keyboard becomes active (the app moves it), or null. */
     String focusJumpsTo;
+    /** The field input focus moves to once a keyboard typed (the app moves it), or null. */
+    String focusJumpsAfterTyping;
     /** The package the attached editor reports. */
     String editorPackage = PKG;
     public String defaultIme = LATIN;
@@ -250,6 +252,7 @@ public final class FieldTv implements Device {
             typedLog.add(text);
             String f = imeField();
             values.put(f, append ? values.get(f) + text : text);
+            if (focusJumpsAfterTyping != null) focused = focusJumpsAfterTyping;
             if (accessibilityOffAfterText) accessibility = false;
             lastChange = now;
             return true;
