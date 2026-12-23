@@ -158,7 +158,7 @@ Android 12 / API 31, 1920x1080, Google TV launcher. Measured 2026-12-22 over HTT
 - Typing and submit through accessibility, Play Store search (the one real text field found; set_text + field's enter
   action): Arabic 2.6 s, English 3.1 s, right results; USB debugging off 1.9 s and 2.2 s. ADB, same field: server IME's editor action 2.6 s, enter action
   3.4 s, ENTER key 2.8 s; no clear winner, so ADB's order stays.
-- Settings: `ACTION_CLICK` on a row without focus is accepted and does nothing; focused first, it opens the page.
+- Settings: `ACTION_CLICK` on a row without focus is accepted and does nothing, also right after focus while its page still loads.
 - YouTube has no text field at all, so nothing can be typed or submitted there: search deep link. Google TV's search
   (`GLOBAL_SEARCH`) did not open.
 - Playback from audio alone, YouTube video, against `dumpsys`: play and pause seen in 0.5 s each, toggle right both ways.

@@ -22,6 +22,9 @@ public final class FocusTools {
     /** Packages whose elements are pressed with ACTION_CLICK instead of CENTER (per-app quirk; empty so far). */
     static final Set<String> CLICK_PACKAGES = Collections.unmodifiableSet(new HashSet<String>());
 
+    /** Between moving focus and an accessibility click: the app may still be loading what focus asked for. */
+    private static final TvState.Settle FOCUS_SETTLE = new TvState.Settle(300, 1500, null);
+
     /** After the press: like tv_key CENTER, and accept another app taking over. */
     static final TvState.Settle SELECT_SETTLE = new TvState.Settle(300, 3000, null);
 
@@ -286,9 +289,9 @@ public final class FocusTools {
     }
 
     /**
-     * Presses t with ACTION_CLICK, after moving focus to it: TCL's Settings accepts a click on an unfocused row
-     * and does nothing. An app that ignores accessibility focus is clicked all the same, as a click goes to
-     * its element wherever focus is.
+     * Presses t with ACTION_CLICK, after moving focus to it and letting the screen settle: TCL's Settings accepts a
+     * click on an unfocused row, or on one whose page is still loading, and does nothing. An app that ignores
+     * accessibility focus is clicked all the same, as a click goes to its element wherever focus is.
      */
     private static void click(TvState tv, Keys keys, TvState.Run run, Snapshot.Item t, boolean focusFirst)
             throws Exception {
@@ -302,10 +305,18 @@ public final class FocusTools {
         if (focusFirst) {
             Navigator.Result r = tryNavigate(tv, keys, run, t);
             if (!r.ok && !Navigator.NO_KEYS.equals(r.failure)) throw notFocused(tv, run, t, r);
-            // Not t itself: moving focus can scroll a row, which gives its nodes to other elements.
-            now = r.ok ? r.focus : Navigator.relocate(r.last, t, t);
-            if (now == null) throw notFocused(tv, run, t, r);
             moved = r.committed;
+            if (moved) {
+                tv.settle(FOCUS_SETTLE, tv.device.uptimeMs());
+                // Moving focus can scroll a row, which gives its nodes to other elements, or change the screen.
+                Snapshot s = tv.look(true);
+                now = s.epochId == run.before.epochId ? Navigator.relocate(s, t, t) : null;
+                if (now == null) {
+                    throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + t.ref + "] left the "
+                            + "screen when focus moved. Nothing was pressed. Use refs from the latest snapshot.", false,
+                            true), true);
+                }
+            }
             focusPart = r.ok ? describe(r, t.ref) + ", then " : "The app ignored accessibility focus; ";
         }
         if (!tv.device.nodeAction(now.windowId, now.nodeId, UiNode.ACT_CLICK)) {

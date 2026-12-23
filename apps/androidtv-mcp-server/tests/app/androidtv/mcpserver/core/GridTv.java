@@ -58,7 +58,10 @@ final class GridTv implements Device {
     static final String[] MENU = {"Open", "Move", "Remove from favorites"};
     /** ACTION_CLICK presses the node (else it is refused). */
     boolean clickWorks;
-    /** ACTION_CLICK on an element without focus is accepted and does nothing, like in TCL's Settings. */
+    /**
+     * ACTION_CLICK is accepted and does nothing on an element without focus, or that got it less than 250 ms ago,
+     * like in TCL's Settings.
+     */
     boolean clickNeedsFocus;
     /** Leanback rows remember their selection; false: nearest column. */
     boolean rememberRow = true;
@@ -296,13 +299,17 @@ final class GridTv implements Device {
         return s;
     }
 
+    private boolean takesClick(Snapshot.Item it) {
+        return it.label.equals(focusedLabel()) && now - lastChange >= 250;
+    }
+
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
         nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
         if (action == UiNode.ACT_CLICK) {
             if (!clickWorks) return false;
             for (Snapshot.Item it : SnapshotBuilder.build(capture(), new RefRegistry(), SnapshotTest.options()).items.values()) {
-                if (it.nodeId.equals(nodeId) && (!clickNeedsFocus || it.label.equals(focusedLabel()))) pressed.add(it.label);
+                if (it.nodeId.equals(nodeId) && (!clickNeedsFocus || takesClick(it))) pressed.add(it.label);
             }
             return true;
         }
