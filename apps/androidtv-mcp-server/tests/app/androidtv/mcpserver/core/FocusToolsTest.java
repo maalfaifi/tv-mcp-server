@@ -269,6 +269,66 @@ public class FocusToolsTest {
         T.eq(Collections.singletonList("Shahid"), g.pressed);
     }
 
+    /** The first-row "Shahid" card gets a longer label with focus; its node is p0r0i2. */
+    private static GridTv growing(String text, GridTv.Row lastRow) {
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        g.grows = text;
+        if (lastRow != null) g.rows().set(2, lastRow);
+        return g;
+    }
+
+    public void testWithoutKeysSelectPressesTheSameCardWhenItsLabelGrows() throws Exception {
+        for (GridTv.Row row : new GridTv.Row[] {null, new GridTv.Row("Trending", "T1", "T2", "Shahid", "T4"),
+                new GridTv.Row("Trending", "T1", "T2", "Shahid", "Shahid")}) {
+            GridTv g = growing("2 h 10 min", row);
+            McpServer s = RealContract.server(g, g.adb);
+            long ref = ref(s, "Shahid")[0];
+            Map<String, Object> r = call(s, "select", "{\"ref\":" + ref + "}");
+            T.check(!r.containsKey("isError"), "clicked: " + r);
+            T.eq(Collections.singletonList("p0r0i2"), g.clicked);
+            T.contains((String) action(r), "then clicked [" + ref + "], now [");
+        }
+    }
+
+    public void testWithoutKeysSelectNeverPressesALookAlikeThatNeedsConfirmation() throws Exception {
+        GridTv g = growing("2 h 10 min", new GridTv.Row("Movies to rent", "T1", "T2", "Shahid", "T4"));
+        McpServer s = RealContract.server(g, g.adb);
+        T.check(!call(s, "select", "{\"ref\":" + ref(s, "Shahid")[0] + "}").containsKey("isError"), "harmless target");
+        T.eq(Collections.singletonList("p0r0i2"), g.clicked);
+        // The look-alike itself does ask.
+        T.eq("needs-confirmation", error(call(s, "select", "{\"ref\":" + ref(s, "Shahid")[0] + "}")).get("code"));
+        T.eq(1, g.clicked.size());
+    }
+
+    public void testWithoutKeysSelectAsksWhenFocusShowsAPrice() throws Exception {
+        GridTv g = growing("Rent $3.99", null);
+        McpServer s = RealContract.server(g, g.adb);
+        Map<String, Object> e = error(call(s, "select", "{\"ref\":" + ref(s, "Shahid")[0] + "}"));
+        T.eq("needs-confirmation", e.get("code"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "Focus moved");
+        T.eq(Collections.emptyList(), g.clicked);
+        // The user says yes to what it says now.
+        long now = ref(s, "Shahid · Rent $3.99")[0];
+        T.contains((String) e.get("message"), "ref " + now + ",");
+        T.check(!call(s, "select", "{\"ref\":" + now + ",\"confirmed\":true}").containsKey("isError"), "confirmed");
+        T.eq(Collections.singletonList("p0r0i2"), g.clicked);
+    }
+
+    public void testWithoutKeysSelectPressesNothingWhenUnsure() throws Exception {
+        // The row scrolls the first "Becky" to another node while a second one is in it: which is which?
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        g.rows().set(1, new GridTv.Row("Recently Added", "Coyote", "Wishes", "Becky", "High Society", "Becky").fixedFocus());
+        McpServer s = RealContract.server(g, g.adb);
+        Map<String, Object> e = error(call(s, "select", "{\"ref\":" + ref(s, "Becky")[0] + "}"));
+        T.eq("target-stale", e.get("code"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "Nothing was pressed");
+        T.eq(Collections.emptyList(), g.clicked);
+    }
+
     public void testWithoutKeysSelectErrors() throws Exception {
         GridTv g = withoutKeys();
         g.a11yFocus = true;

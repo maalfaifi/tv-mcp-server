@@ -377,7 +377,6 @@ public final class Render {
                 + (Boolean.TRUE.equals(v.get("controllable")) ? "." : ", fixed by the audio output.");
     }
 
-
     private static String refOf(Map<String, Object> f) {
         if (f == null) return "nothing";
         return f.get("ref") == null ? "(no ref)" : "[" + f.get("ref") + "]";

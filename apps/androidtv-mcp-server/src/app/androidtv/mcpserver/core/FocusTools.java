@@ -250,7 +250,7 @@ public final class FocusTools {
                 Snapshot.Item t = target[0];
                 if (t == null) return null;
                 String retry = ref != 0
-                        ? "call tv_select again with ref " + ref + ", epoch " + s.epochId + " and confirmed: true"
+                        ? retryRef(ref, s.epochId)
                         : "call tv_select again without ref and with confirmed: true while [" + t.ref + "] has focus";
                 return tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", s, t, confirmed,
                         "Select [" + t.ref + "]", retry, tv.device.uptimeMs());
@@ -308,14 +308,7 @@ public final class FocusTools {
             moved = r.committed;
             if (moved) {
                 tv.settle(FOCUS_SETTLE, tv.device.uptimeMs());
-                // Moving focus can scroll a row, which gives its nodes to other elements, or change the screen.
-                Snapshot s = tv.look(true);
-                now = s.epochId == run.before.epochId ? Navigator.relocate(s, t, t) : null;
-                if (now == null) {
-                    throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + t.ref + "] left the "
-                            + "screen when focus moved. Nothing was pressed. Use refs from the latest snapshot.", false,
-                            true), true);
-                }
+                now = stillChecked(tv, run.before, t);
             }
             focusPart = r.ok ? describe(r, t.ref) + ", then " : "The app ignored accessibility focus; ";
         }
@@ -323,7 +316,35 @@ public final class FocusTools {
             throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The app refused the click on ["
                     + t.ref + "]; nothing was pressed. Try tv_focus then tv_key CENTER.", false, moved), moved);
         }
-        run.action = focusPart.isEmpty() ? "Clicked [" + t.ref + "]" : focusPart + "clicked [" + t.ref + "]";
+        run.action = (focusPart.isEmpty() ? "Clicked" : focusPart + "clicked") + " [" + t.ref + "]"
+                + (now.ref == t.ref ? "" : ", now [" + now.ref + "]");
+    }
+
+    /**
+     * t on the screen after focus moved, which must be the element the safety floor checked. If its text changed or
+     * the floor finds something new there, the user is asked about what it says now.
+     */
+    private static Snapshot.Item stillChecked(TvState tv, Snapshot before, Snapshot.Item t) throws TvState.Failure {
+        Snapshot s = tv.look(true);
+        Snapshot.Item now = SameElement.find(before, s, t);
+        if (now == null) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Focus moved, and then it was not certain "
+                    + "which element is [" + t.ref + "]. Nothing was pressed. Call tv_snapshot and use its refs.", false,
+                    true), true);
+        }
+        SafetyFloor.Flag was = SafetyFloor.classify(before, t);
+        SafetyFloor.Flag is = SafetyFloor.classify(s, now);
+        boolean checked = is == null
+                || was != null && was.category.equals(is.category) && now.label.equals(t.label);
+        if (checked) return now;
+        ToolResult ask = tv.confirmations.gate("select", "ref " + now.ref, s, now, false, "Select [" + now.ref + "]",
+                retryRef(now.ref, s.epochId), tv.device.uptimeMs(), is);
+        throw new TvState.Failure(Confirmations.afterFocus(ask), true);
+    }
+
+    /** How to repeat a tv_select that asked for a confirmation. */
+    private static String retryRef(int ref, long epoch) {
+        return "call tv_select again with ref " + ref + ", epoch " + epoch + " and confirmed: true";
     }
 
     /**

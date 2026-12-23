@@ -13,6 +13,8 @@ import java.util.Set;
 /** What an element is called and what it is: label, view-id hint, detail and role. Needs the rows arranged. */
 final class ElementNamer {
     private static final int DETAIL_MAX = 200;
+    /** Between the texts of one label or detail. */
+    static final String JOIN = " · ";
     /** Texts joined into one label or detail. */
     private static final int DESCENDANT_TEXTS_MAX = 8;
 
@@ -49,7 +51,7 @@ final class ElementNamer {
         } else {
             own = ScreenTree.ownText(n);
         }
-        if (own == null || own.isEmpty()) own = String.join(" · ", descendantTexts(n));
+        if (own == null || own.isEmpty()) own = String.join(JOIN, descendantTexts(n));
         return Text.clip(own, Snapshot.LABEL_MAX);
     }
 
@@ -59,7 +61,7 @@ final class ElementNamer {
         if (own.isEmpty()) return null;
         Set<String> rest = descendantTexts(n);
         rest.remove(own);
-        return rest.isEmpty() ? null : Text.clip(String.join(" · ", rest), DETAIL_MAX);
+        return rest.isEmpty() ? null : Text.clip(String.join(JOIN, rest), DETAIL_MAX);
     }
 
     /** Texts below n, not descending into other elements, de-duplicated, in tree order. */

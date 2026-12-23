@@ -201,8 +201,9 @@ public final class Navigator {
     private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
             throws InterruptedException, TvState.Failure {
         Snapshot.Item before = start.focused();
+        Snapshot.Item ask = t;
         for (boolean again = false; ; again = true) {
-            if (!tv.focusNode(t)) {
+            if (!tv.focusNode(ask)) {
                 if (!again) res.accessibility = "refused";
                 return null;
             }
@@ -210,14 +211,15 @@ public final class Navigator {
             tv.settle(40, A11Y_VERIFY_MS);
             Snapshot s = look();
             if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
-            t = relocate(s, target, t);
-            if (t != null && onTarget(s, t)) {
+            ask = SameElement.find(start, s, t);
+            Snapshot.Item here = ask != null ? ask : relocate(s, target, t);
+            if (here != null && onTarget(s, here)) {
                 res.accessibility = "worked";
                 return ok("accessibility");
             }
             res.accessibility = "ignored";
             boolean moved = res.focus != null && (before == null || res.focus.ref != before.ref);
-            if (again || t == null || !moved || tv.keys()) return null;
+            if (again || ask == null || !moved || tv.keys()) return null;
         }
     }
 

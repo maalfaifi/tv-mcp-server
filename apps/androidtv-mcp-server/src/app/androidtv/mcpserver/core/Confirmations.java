@@ -13,6 +13,8 @@ import java.util.Map;
  * confirmation covers one activation: it is consumed whether the retry goes ahead or turns out stale.
  */
 public final class Confirmations {
+    private static final String NOTHING_PRESSED = "Nothing was pressed.";
+
     /** What a needs-confirmation was issued for. */
     static final class Pending {
         final long epoch;
@@ -111,13 +113,21 @@ public final class Confirmations {
      * A gate refusal (needs-confirmation or target-stale) met in the middle of a tv_key sequence: pressed keys went
      * before it, so the result says so and is committed; CENTER itself was not pressed.
      */
-    @SuppressWarnings("unchecked")
     static ToolResult afterKeys(ToolResult refused, String pressed) {
+        return after(refused, "Pressed " + pressed + ", then stopped before CENTER. ", "CENTER was not pressed.");
+    }
+
+    /** A gate refusal met by tv_select after it moved focus. */
+    static ToolResult afterFocus(ToolResult refused) {
+        return after(refused, "Focus moved, and the element now says something else. ", NOTHING_PRESSED);
+    }
+
+    /** The refusal as a committed one: what was done before it goes first. */
+    @SuppressWarnings("unchecked")
+    private static ToolResult after(ToolResult refused, String done, String notPressed) {
         Map<String, Object> e = (Map<String, Object>) refused.structured.get("error");
-        String prefix = "Pressed " + pressed + ", then stopped before CENTER. ";
-        String message = Text.clip(prefix + ((String) e.get("message")).replace("Nothing was pressed.",
-                "CENTER was not pressed."), 500);
-        String text = prefix + refused.text.replace("Nothing was pressed.", "CENTER was not pressed.");
+        String message = Text.clip(done + ((String) e.get("message")).replace(NOTHING_PRESSED, notPressed), 500);
+        String text = done + refused.text.replace(NOTHING_PRESSED, notPressed);
         ToolResult r = ToolResult.error(ErrorCode.fromWire((String) e.get("code")), message, false, true, text);
         Object details = e.get("details");
         if (details != null) ((Map<String, Object>) r.structured.get("error")).put("details", details);

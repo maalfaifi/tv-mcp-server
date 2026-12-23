@@ -63,6 +63,11 @@ final class GridTv implements Device {
      * like in TCL's Settings.
      */
     boolean clickNeedsFocus;
+    /** A first-row card shows one more text from when it first has focus. */
+    String grows;
+    private final Set<String> grown = new HashSet<>();
+    /** Node ids that took a click. */
+    final List<String> clicked = new ArrayList<>();
     /** Leanback rows remember their selection; false: nearest column. */
     boolean rememberRow = true;
     /** Drop every n-th key (0 = never), counted over all keys. */
@@ -248,6 +253,10 @@ final class GridTv implements Device {
                 UiNode c = SnapshotTest.card(id, r.labels[j], l, top, l + CARD_W, top + 140);
                 c.focused = fr == i + 1 && r.sel == j;
                 c.actions |= UiNode.ACT_LONG_CLICK;
+                if (c.focused && i == 0) grown.add(id);
+                if (grows != null && grown.contains(id)) {
+                    c.children.add(SnapshotTest.text(id + "more", grows, l, top, l + CARD_W, top + 140));
+                }
                 list.children.add(c);
             }
             ch.children.add(list);
@@ -308,6 +317,7 @@ final class GridTv implements Device {
         nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
         if (action == UiNode.ACT_CLICK) {
             if (!clickWorks) return false;
+            clicked.add(nodeId);
             for (Snapshot.Item it : SnapshotBuilder.build(capture(), new RefRegistry(), SnapshotTest.options()).items.values()) {
                 if (it.nodeId.equals(nodeId) && (!clickNeedsFocus || takesClick(it))) pressed.add(it.label);
             }
