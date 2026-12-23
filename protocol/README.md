@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.4.0
+# tv-mcp-server tool contract (`tv_*`), contract 0.4.1
 
 Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client**. Server and client
 written only from this directory must interoperate.
@@ -98,7 +98,7 @@ mid-call → `permission-missing`, no path switch. Per tool, key and Android ver
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.0"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.1"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools one page (no `nextCursor`), exactly `bundle.py` output |
@@ -123,7 +123,7 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.4.0` | Contract version |
+| `cv` | `0.4.1` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |

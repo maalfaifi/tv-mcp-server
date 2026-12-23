@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.0", "server": "0.4.0"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.1", "server": "0.4.1"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.4.0", "server": "0.4.0", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.1", "server": "0.4.1", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
