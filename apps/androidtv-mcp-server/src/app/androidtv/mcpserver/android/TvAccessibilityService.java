@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.androidtv.mcpserver.core.TextInput;
 import app.androidtv.mcpserver.core.UiEvents;
@@ -27,6 +28,8 @@ public final class TvAccessibilityService extends AccessibilityService {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile boolean glowOn;
     private EdgeGlow glow;
+    /** Android's node cache may hold outdated text, see {@link #dropOutdatedNodes()}. */
+    private final AtomicBoolean outdated = new AtomicBoolean();
 
     /** Tool and timer threads publish the desired state. Only the main thread owns windows. */
     public static void setGlow(boolean on) {
@@ -114,6 +117,11 @@ public final class TvAccessibilityService extends AccessibilityService {
                 }
                 break;
             case AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED:
+                if ((event.getContentChangeTypes() & AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE) == 0) {
+                    outdated.set(true);
+                }
+                EVENTS.changed(now);
+                break;
             case AccessibilityEvent.TYPE_WINDOWS_CHANGED:
             case AccessibilityEvent.TYPE_VIEW_SCROLLED:
             case AccessibilityEvent.TYPE_VIEW_FOCUSED:
@@ -124,6 +132,20 @@ public final class TvAccessibilityService extends AccessibilityService {
                 break;
             default:
                 break; // hover, announcements, notifications: not screen changes
+        }
+    }
+
+    /**
+     * Clears Android's cache of the screen's nodes if it may be outdated. When several texts change together (a row
+     * scrolls by giving its cards new titles), one event names only their common parent, and Android refreshes that
+     * node alone: its children keep their old text. Only then, as reading everything anew takes longer.
+     */
+    void dropOutdatedNodes() {
+        if (!outdated.getAndSet(false)) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clearCache();
+        } else {
+            setServiceInfo(getServiceInfo()); // changes nothing, but clears the cache too
         }
     }
 

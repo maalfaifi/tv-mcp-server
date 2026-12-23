@@ -1,6 +1,5 @@
 package app.androidtv.mcpserver.android;
 
-import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -35,11 +34,12 @@ final class NodeCapture {
 
     private NodeCapture() {}
 
-    static UiScreen capture(AccessibilityService service) {
+    static UiScreen capture(TvAccessibilityService service) {
+        service.dropOutdatedNodes();
         return new NodeCapture().run(service);
     }
 
-    private UiScreen run(AccessibilityService service) {
+    private UiScreen run(TvAccessibilityService service) {
         UiScreen s = new UiScreen();
         s.takenAtMs = System.currentTimeMillis();
         Point size = screenSize(service);
