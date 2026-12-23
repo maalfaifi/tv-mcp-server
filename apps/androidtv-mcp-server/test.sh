@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compiles the server's pure-Java core plus its tests with JDK 17 and runs them on this Mac's JVM.
-# No Android SDK, device or download needed. Called by the repo's scripts/test.sh.
+# No device or download needed; test-android.sh, at the end, needs the Android SDK. Called by the repo's scripts/test.sh.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -22,3 +22,5 @@ python3 "$HERE/../../protocol/bundle.py" > "$OUT/tools.json"
 # The server's real responses, checked against protocol/ by the contract's own validator.
 "$JDK/java" -Dtvmcp.bundle="$OUT/tools.json" -Dtvmcp.fixtures="$HERE/tests/fixtures" -cp "$OUT/classes" app.androidtv.mcpserver.core.ContractDump "$OUT/responses"
 TVMCP_DUMP_DIR="$OUT/responses" python3 "$HERE/tests/test_server_contract.py"
+
+"$HERE/test-android.sh"
