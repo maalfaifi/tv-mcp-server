@@ -63,6 +63,7 @@ public final class TestMain {
             RelayPairingTest.class,
             RelayStoreTest.class,
             RelayLinkTest.class,
+            HomePageTest.class,
             QrCodeTest.class,
             AdbSetupTest.class,
             OwnScreenTest.class,

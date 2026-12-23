@@ -17,6 +17,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import app.androidtv.mcpserver.core.HomePage.Role;
+import app.androidtv.mcpserver.core.HomePage.Sign;
+
 /**
  * The look of the server's own screen: sizes and factories for its views, on {@link Tokens}' colours and
  * {@link Glass}. No state, no actions: those are {@link MainActivity}'s. Made for a D-pad seen from 3 m: every control
@@ -36,13 +39,11 @@ final class TvUi {
     private static final float FOCUS_SCALE = 1.04f;
     private static final int FOCUS_MS = 120;
 
-    /** A button's role: colours at rest, then focused. */
-    enum Role {
+    /** A button's colours at rest, then focused. */
+    private enum Look {
         MAIN(Tokens.PRIMARY_CONTAINER, Tokens.ON_PRIMARY_CONTAINER, Tokens.TEXT, Tokens.BG),
         PLAIN(Tokens.GLASS_RAISED, Tokens.TEXT, Tokens.TEXT, Tokens.BG),
-        /** Takes access away. */
         RISKY(Tokens.GLASS_RAISED, Tokens.ERROR, Tokens.ON_ERROR_CONTAINER, Tokens.ERROR_CONTAINER),
-        /** A risky button waiting for its second press. */
         ARMED(Tokens.ERROR_CONTAINER, Tokens.ON_ERROR_CONTAINER, Tokens.ON_ERROR_CONTAINER, Tokens.ERROR_CONTAINER);
 
         final int fill;
@@ -50,7 +51,7 @@ final class TvUi {
         final int focusedFill;
         final int focusedText;
 
-        Role(int fill, int text, int focusedFill, int focusedText) {
+        Look(int fill, int text, int focusedFill, int focusedText) {
             this.fill = fill;
             this.text = text;
             this.focusedFill = focusedFill;
@@ -200,13 +201,23 @@ final class TvUi {
     void setRole(Button b, Role role) {
         if (b.getTag() == role) return;
         b.setTag(role);
+        Look look = look(role);
         int[] focused = {android.R.attr.state_focused};
         StateListDrawable bg = new StateListDrawable();
         // Half the fixed height, not a huge radius: that draws clipped on API 29.
-        bg.addState(focused, rounded(role.focusedFill, BUTTON_HEIGHT / 2));
-        bg.addState(new int[0], rounded(role.fill, BUTTON_HEIGHT / 2));
+        bg.addState(focused, rounded(look.focusedFill, BUTTON_HEIGHT / 2));
+        bg.addState(new int[0], rounded(look.fill, BUTTON_HEIGHT / 2));
         b.setBackground(bg);
-        b.setTextColor(new ColorStateList(new int[][] {focused, {}}, new int[] {role.focusedText, role.text}));
+        b.setTextColor(new ColorStateList(new int[][] {focused, {}}, new int[] {look.focusedText, look.text}));
+    }
+
+    private static Look look(Role role) {
+        switch (role) {
+            case MAIN: return Look.MAIN;
+            case RISKY: return Look.RISKY;
+            case ARMED: return Look.ARMED;
+            default: return Look.PLAIN;
+        }
     }
 
     private static void style(TextView t, String s, int sp, Typeface face, int color) {
@@ -246,10 +257,10 @@ final class TvUi {
         }
     }
 
-    /** A state's shape, so it never depends on colour alone: each differs in outline, not just in tint. */
-    enum Sign { READY, WAITING, OFF, PROBLEM }
-
-    /** Draws a {@link Sign}: a tick on a disc, a ring with three dots, an empty ring with a bar, "!" on a disc. */
+    /**
+     * Draws a {@link Sign}: a tick on a disc, a ring with three dots, an empty ring with a bar, "!" on a disc. Each
+     * differs in outline, not just in tint: a state never depends on colour alone.
+     */
     static final class SignView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Sign sign = Sign.WAITING;
