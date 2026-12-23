@@ -8,7 +8,7 @@ App: **AskRemote**, `app.androidtv.mcpserver`. No computer: TV's **Downloader** 
 (`askremote.app/apk`) → install
 ([how it's served](../guides/deploy-relay.md#tv-apk-at-apk)). Developers: [build and install](../guides/build-and-install.md).
 
-Open once: server starts, keeps running in background, starts on boot.
+Open once: server starts, keeps running in background, starts on boot (not on a TCL: [device notes](../reference/device-notes.md#tcl-smart-tv)).
 
 ## 2. Turn on its accessibility service
 

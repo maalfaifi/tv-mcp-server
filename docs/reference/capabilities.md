@@ -28,7 +28,7 @@ tested only.
 | `tv_select` | focus, then CENTER (`ACTION_CLICK` if element can't take focus) | focus, then `GLOBAL_ACTION_DPAD_CENTER` | focus, then `ACTION_CLICK` (click alone if element takes no focus or app ignores it); `permission-missing` if no click |
 | `tv_type` | set_text, else accessibility input method (API 33+), else server IME | set_text, else accessibility input method | set_text only |
 | `tv_type` `submit` | editor action via that keyboard, else field's enter action (API 30+), else ENTER | editor action, else field's enter action | API 30+: field's enter action where it offers one. Else `permission-missing` |
-| `tv_media` play/pause/stop/next/previous | session transport controls via KeyServer, else media keys | `AudioManager.dispatchMediaKeyEvent` | same |
+| `tv_media` play/pause/toggle/stop/next/previous/fast_forward/rewind | session transport controls via KeyServer, else media keys | `AudioManager.dispatchMediaKeyEvent` | same |
 | `tv_media` seek | session transport controls | `permission-missing` | same |
 | `tv_volume` | `dumpsys audio`, volume keys, `media volume --set` | AudioManager, `STREAM_MUSIC`; fixed-volume output (HDMI ARC) may not follow | same |
 | `tv_wait_for` `playing` | yes | yes, any app's audio | same |

@@ -86,7 +86,8 @@ Over HTTP from a computer, USB debugging on, build 0.2.0.
 ## TCL Smart TV
 
 - After an app update TCL blocks the accessibility service (`[TclAppBoot]:forbid bind service`) until the app is opened
-  by hand; then switch its accessibility off and on.
+  by hand; then switch its accessibility off and on. After a TV restart the server does not start either, likely the same
+  block: same fix.
 - Google TV's search (`GLOBAL_SEARCH`) does not open.
 
 ### Screenshots
