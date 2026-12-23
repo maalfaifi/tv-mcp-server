@@ -59,6 +59,8 @@ export function servesTv(relay: string, tv: string): boolean {
 export class TvLink extends DurableObject<Env> {
   /** In memory only: lost on hibernation, but a pending call keeps the object awake. */
   private pending = new Map<string, Pending>();
+  /** The last `sendName`: they run one at a time, so the newest name is the last one sent. */
+  private naming: Promise<void> = Promise.resolve();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -119,6 +121,7 @@ export class TvLink extends DurableObject<Env> {
       await this.env.DB.prepare("UPDATE tvs SET last_seen = ?, contract = ?, server = ?, model = COALESCE(?, model) WHERE tv_id = ?")
         .bind(now(), att.hello.contract, att.hello.server, att.hello.model, att.tvId)
         .run();
+      await this.sendName();
       return;
     }
     if (msg.type === "rpc_result" && typeof msg.id === "string") {
@@ -217,6 +220,24 @@ export class TvLink extends DurableObject<Env> {
         resolve({ ok: false, code: "tv-offline", message: "The TV is off, asleep or not connected to the relay." });
       }
     });
+  }
+
+  /**
+   * Tells the connected TV its name as stored now: after each hello (it may have been renamed while away) and after a
+   * rename. Never fails: a TV that misses it gets the name at its next hello.
+   */
+  sendName(): Promise<void> {
+    this.naming = this.naming.then(async () => {
+      try {
+        const cur = this.current();
+        if (!cur) return;
+        const tv = await this.env.DB.prepare("SELECT name FROM tvs WHERE tv_id = ?").bind(cur.att.tvId).first<{ name: string }>();
+        if (tv) cur.ws.send(JSON.stringify({ type: "name", name: tv.name }));
+      } catch (e) {
+        console.warn("could not send the TV its name", e);
+      }
+    });
+    return this.naming;
   }
 
   /** The TV was unpaired: tell it, then close with 4401. */

@@ -9,6 +9,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Log;
@@ -16,7 +17,8 @@ import app.androidtv.mcpserver.core.Log;
 /**
  * One open WebSocket to the relay (protocol/relay.md section 2): sends hello, runs each {@code rpc} on a small
  * worker pool and answers {@code rpc_result} in any order, sends {@code ping} every {@code pingMs} and gives up
- * when a ping stays unanswered for {@code pongTimeoutMs}.
+ * when a ping stays unanswered for {@code pongTimeoutMs}. Hands the TV's name, when the relay sends it, to
+ * {@code onName} on the thread of {@link #run}.
  */
 final class RelaySession {
     static final int WORKERS = 4;
@@ -37,6 +39,7 @@ final class RelaySession {
 
     private final WebSocketClient ws;
     private final RelayLink.Dispatcher dispatcher;
+    private final Consumer<String> onName;
     private final long pingMs;
     private final long pongTimeoutMs;
     private final Log log;
@@ -46,9 +49,11 @@ final class RelaySession {
     private final AtomicLong pingPendingSince = new AtomicLong();
     private volatile String failure;
 
-    RelaySession(WebSocketClient ws, RelayLink.Dispatcher dispatcher, long pingMs, long pongTimeoutMs, Log log) {
+    RelaySession(WebSocketClient ws, RelayLink.Dispatcher dispatcher, Consumer<String> onName, long pingMs,
+            long pongTimeoutMs, Log log) {
         this.ws = ws;
         this.dispatcher = dispatcher;
+        this.onName = onName;
         this.pingMs = pingMs;
         this.pongTimeoutMs = pongTimeoutMs;
         this.log = log;
@@ -102,6 +107,11 @@ final class RelaySession {
         Map<String, Object> m = (Map<String, Object>) o;
         Object type = m.get("type");
         if ("unpaired".equals(type)) return true;
+        if ("name".equals(type)) {
+            Object name = m.get("name");
+            if (name instanceof String && !((String) name).trim().isEmpty()) onName.accept((String) name);
+            return false;
+        }
         Object id = m.get("id");
         if (!"rpc".equals(type) || !(id instanceof String) || ((String) id).length() > MAX_ID) {
             log.info("relay: ignored a frame of type " + (type instanceof String ? clip((String) type) : "?"));

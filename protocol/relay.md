@@ -79,6 +79,12 @@ TV → relay, answer:
 Notification (`rpc` has no `id`): TV sends `{"type": "rpc_result", "id": "…", "rpc": null}`. TV may answer several
 requests concurrently, any order.
 
+Relay → TV, after each hello and whenever the owner renames the TV:
+```json
+{"type": "name", "name": "Living Room"}
+```
+Relay's name is the only one: TV stores it over the one from pairing and shows it. TVs up to 0.4.2 ignore this frame.
+
 Relay → TV: `{"type": "unpaired"}` then close 4401 (user unpaired TV on relay).
 
 Keepalive: TV sends text frame `ping` every 30 s; relay answers `pong` (Durable Object auto-response, no wake-up). No

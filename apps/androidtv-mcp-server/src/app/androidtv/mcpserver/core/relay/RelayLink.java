@@ -20,7 +20,8 @@ import app.androidtv.mcpserver.core.Log;
  * <li><b>Remote control</b> ({@link #enable}, {@link #disable}): turned on for a paired TV only. While on (a stored flag,
  * so it survives restarts), keeps one WebSocket to {@code <relay>/tv/connect} open, reconnecting with backoff 1, 2, 4 … 60
  * s (±25% jitter). Incoming JSON-RPC goes to the same {@link Dispatcher} as the LAN {@code /mcp}, so the safety
- * floor is the same. A 401 at connect, close code 4401 or {@code {"type":"unpaired"}} deletes the credentials and
+ * floor is the same. The relay owns the TV's name: the one it sends replaces the stored one. A 401 at connect, close
+ * code 4401 or {@code {"type":"unpaired"}} deletes the credentials and
  * turns remote control off ("Not paired").</li>
  * </ul>
  *
@@ -219,7 +220,7 @@ public final class RelayLink {
                 reason = "cannot reach the relay (" + e.getClass().getSimpleName() + ")";
             }
             if (ws != null) {
-                RelaySession s = new RelaySession(ws, dispatcher, o.pingMs, o.pongTimeoutMs, log);
+                RelaySession s = new RelaySession(ws, dispatcher, this::renamed, o.pingMs, o.pongTimeoutMs, log);
                 if (!attach(s, c)) {
                     ws.close(1001, "");
                     return;
@@ -232,6 +233,7 @@ public final class RelayLink {
                     return;
                 }
                 reason = end.reason;
+                c = c.named(status.name == null ? c.name : status.name); // may have been renamed meanwhile
             }
             if (!publish(RelayStatus.offline(c, reason))) return;
             o.sleeper.sleep((long) (backoff * (0.75 + 0.5 * o.random.nextDouble())));
@@ -259,6 +261,20 @@ public final class RelayLink {
         if (!current()) return false;
         session = s;
         return publish(RelayStatus.connected(c));
+    }
+
+    /** The relay sent the TV's name: shows it, and stores it if it is new. The rest of the pairing stays as it is. */
+    private synchronized void renamed(String name) {
+        if (!current()) return;
+        try {
+            RelayStore.Credentials old = store.credentials();
+            if (old == null) return;
+            RelayStore.Credentials c = old.named(name);
+            publish(RelayStatus.connected(c));
+            if (!c.name.equals(old.name)) store.saveCredentials(c);
+        } catch (IOException e) {
+            log.warn("relay: cannot store the TV's new name", e); // the relay sends it again at the next connection
+        }
     }
 
     private synchronized void detach(RelaySession s) {

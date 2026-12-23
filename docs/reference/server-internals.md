@@ -301,7 +301,8 @@ KiB. Plain HTTP: token sniffable on LAN (hardening still to do: protocol/README.
 - **Link**: `wss://<relay>/tv/connect` with `Authorization: Bearer <tv_id>.<device_secret>`, `hello`, then `rpc` →
   `rpc_result` on ≤4 worker threads (32 queued; beyond: JSON-RPC error "busy"). Text `ping` every 30 s, no `pong` within
   60 s → reconnect. Reconnect backoff 1, 2, 4 … 60 s (±25%). 401, close 4401 or `{"type":"unpaired"}` deletes
-  credentials, shows "Not paired".
+  credentials, shows "Not paired". `{"type":"name"}` (after each hello and on a rename on the website) replaces the
+  stored and shown name.
 - **Status** on screen: Not paired / Connecting / Connected as <name> / Offline: <reason> / Off; pill: Not paired,
   Getting a code, Waiting for your phone, Connecting, Ready, Offline, Remote control off. Also logcat (`relay: …`, never
   code or secret). Not in `tv_info`: its `outputSchema` is strict (`additionalProperties: false`), so it stays out of

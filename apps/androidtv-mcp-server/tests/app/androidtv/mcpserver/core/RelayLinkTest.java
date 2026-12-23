@@ -184,6 +184,63 @@ public class RelayLinkTest {
         }
     }
 
+    public void testRenameWhileConnectedShowsAtOnceAndIsKept() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        HomePage page = new HomePage(true);
+        try (FakeWsServer.Conn c = connected(link)) {
+            T.eq("Living Room is ready", page.remote(link, 0).title);
+            c.sendText("{\"type\":\"name\",\"name\":\"Skyworth\"}");
+            waitFor(() -> "Skyworth".equals(link.status().name), "the new name");
+            T.eq("Skyworth is ready", page.remote(link, 0).title);
+            T.eq("Connected as Skyworth (Sam)", link.status().text());
+
+            // Same connection, still answering; names that are none change nothing.
+            c.sendText("{\"type\":\"name\"}");
+            c.sendText("{\"type\":\"name\",\"name\":\" \"}");
+            c.sendText("{\"type\":\"rpc\",\"id\":\"req_1\",\"rpc\":{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}}");
+            T.eq("req_1", frame(c).get("id"));
+            T.eq("Connected as Skyworth (Sam)", link.status().text());
+            link.stop();
+        }
+        T.eq("Off (paired as Skyworth)", link.status().text());
+        T.eq(BEARER, "Bearer " + store.credentials().bearer());
+        T.check(store.enabled(), "remote control still on");
+
+        // The app restarts: the new name is there before the relay is.
+        RelayLink restarted = link(mcp());
+        restarted.startIfEnabled();
+        try (FakeWsServer.Conn c = relay.accept()) {
+            T.eq("Connecting as Skyworth", restarted.status().text());
+            T.eq(BEARER, c.headers.get("authorization"));
+            restarted.stop();
+        }
+    }
+
+    public void testRenameWhileOfflineArrivesWithTheNextConnection() throws Exception {
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            c.sendClose(1001);
+        }
+        try (FakeWsServer.Conn c = connected(link)) {
+            T.eq("Living Room", link.status().name);
+            c.sendText("{\"type\":\"name\",\"name\":\"Skyworth\"}");
+            waitFor(() -> "Skyworth".equals(link.status().name), "the new name");
+            c.sendClose(1001);
+        }
+        // Losing the connection does not bring the old name back.
+        FakeWsServer.Conn refused = relay.accept();
+        T.eq("Skyworth", link.status().name);
+        refused.refuse(503);
+        waitForState(link, RelayStatus.State.OFFLINE);
+        T.eq("Skyworth", link.status().name);
+        link.stop();
+        T.eq(BEARER, "Bearer " + store.credentials().bearer());
+    }
+
     public void testClose4401Unpairs() throws Exception {
         store.saveCredentials(FakeRelayHttp.credentials());
         RelayLink link = link(mcp());

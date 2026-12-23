@@ -74,6 +74,11 @@ public final class RelayStore {
             return new Credentials((String) id, secret, clip((String) name), clip((String) label));
         }
 
+        /** The same TV under another name. */
+        Credentials named(String newName) {
+            return new Credentials(tvId, deviceSecret, clip(newName), accountLabel);
+        }
+
         /** The {@code Authorization: Bearer} value. */
         public String bearer() {
             return tvId + "." + deviceSecret;

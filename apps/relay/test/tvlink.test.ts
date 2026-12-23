@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compatLine, servesTv, SILENT_MS } from "../src/tvlink";
-import { connectTv, createUser, fetchRelay, linkStub, pairTv, waitFor, type FakeTv } from "./helpers";
+import { connectTv, createUser, fetchRelay, linkStub, pairTv, postForm, waitFor, type FakeTv } from "./helpers";
 
 const CALL = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "info", arguments: {} } };
 
@@ -146,6 +146,51 @@ describe("TvLink", () => {
   });
 });
 
+describe("The TV's name", () => {
+  const names = (fake: FakeTv) => fake.received.filter((m) => m.type === "name").map((m) => m.name);
+  const rename = (user: { cookie: string }, tvId: string, name: string) => postForm("/tvs/rename", { tv_id: tvId, name }, { Cookie: user.cookie });
+
+  it("reaches a connected TV at once, on the same connection", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user, "Kiosk");
+    const fake = await connectTv(tv, { handler: (rpc) => ({ jsonrpc: "2.0", id: rpc.id, result: {} }) });
+    await waitFor(() => names(fake).length === 1);
+    expect((await rename(user, tv.tvId, "Skyworth")).status).toBe(303);
+    await waitFor(() => names(fake).length === 2);
+    expect(names(fake)).toEqual(["Kiosk", "Skyworth"]);
+    expect(await linkStub(tv.tvId).call(CALL, 5000, "0.3.0")).toMatchObject({ ok: true });
+  });
+
+  it("reaches a TV renamed while offline when it connects, with its old credentials", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user, "Kiosk");
+    expect((await rename(user, tv.tvId, "Skyworth")).status).toBe(303);
+    const fake = await connectTv(tv);
+    await waitFor(() => names(fake).length === 1);
+    expect(names(fake)).toEqual(["Skyworth"]);
+  });
+
+  it("ends on the last of several quick renames", async () => {
+    const user = await createUser();
+    const tv = await pairTv(user, "Kiosk");
+    const fake = await connectTv(tv);
+    await Promise.all(["One", "Two", "Three"].map((n) => rename(user, tv.tvId, n)));
+    await waitFor(() => names(fake).length === 4);
+    const row = await env.DB.prepare("SELECT name FROM tvs WHERE tv_id = ?").bind(tv.tvId).first<{ name: string }>();
+    expect(names(fake).at(-1)).toBe(row?.name);
+  });
+
+  it("does not change for another user's rename", async () => {
+    const tv = await pairTv(await createUser(), "Kiosk");
+    const fake = await connectTv(tv);
+    await waitFor(() => names(fake).length === 1);
+    expect((await rename(await createUser("Mallory"), tv.tvId, "Hacked")).status).toBe(404);
+    await linkStub(tv.tvId).sendName();
+    await waitFor(() => names(fake).length === 2);
+    expect(names(fake)).toEqual(["Kiosk", "Kiosk"]);
+  });
+});
+
 describe("TvLink with a TV that vanished without closing its socket", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -155,7 +200,7 @@ describe("TvLink with a TV that vanished without closing its socket", () => {
     shiftClock(SILENT_MS + 1000);
     const out = await linkStub(tv.tvId).call(CALL, 1000, "0.3.0");
     expect(out).toMatchObject({ ok: false, code: "tv-offline" });
-    expect(fake.received).toEqual([]);
+    expect(fake.received.filter((m) => m.type === "rpc")).toEqual([]);
     expect(await linkStub(tv.tvId).status()).toEqual({ online: false, hello: null });
     expect((await fake.closed).code).toBe(4001);
   });
