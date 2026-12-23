@@ -1,9 +1,21 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import { compatLine, servesTv } from "../src/tvlink";
-import { connectTv, createUser, fetchRelay, linkStub, pairTv, waitFor } from "./helpers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { compatLine, servesTv, SILENT_MS } from "../src/tvlink";
+import { connectTv, createUser, fetchRelay, linkStub, pairTv, waitFor, type FakeTv } from "./helpers";
 
 const CALL = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "info", arguments: {} } };
+
+/** Sets the relay's clock `ms` away from real time. Ping timestamps come from the runtime and stay real. */
+function shiftClock(ms: number): void {
+  const shifted = Date.now() + ms;
+  vi.spyOn(Date, "now").mockReturnValue(shifted);
+}
+
+async function ping(fake: FakeTv): Promise<void> {
+  const pong = new Promise<void>((resolve) => fake.ws.addEventListener("message", (e) => e.data === "pong" && resolve()));
+  fake.ws.send("ping");
+  await pong;
+}
 
 describe("TvLink", () => {
   it("is offline with no socket: answers at once", async () => {
@@ -99,9 +111,7 @@ describe("TvLink", () => {
   it("answers the ping keepalive with pong", async () => {
     const tv = await pairTv(await createUser());
     const fake = await connectTv(tv);
-    const pong = new Promise<string>((resolve) => fake.ws.addEventListener("message", (e) => e.data === "pong" && resolve(e.data)));
-    fake.ws.send("ping");
-    expect(await pong).toBe("pong");
+    await ping(fake);
   });
 
   it("unpair on the account page closes the socket with 4401", async () => {
@@ -133,5 +143,78 @@ describe("TvLink", () => {
     });
     expect(res.status).toBe(404);
     expect(await env.DB.prepare("SELECT 1 FROM tvs WHERE tv_id = ?").bind(tv.tvId).first()).not.toBeNull();
+  });
+});
+
+describe("TvLink with a TV that vanished without closing its socket", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is offline once silent for too long: status, and calls at once", async () => {
+    const tv = await pairTv(await createUser());
+    const fake = await connectTv(tv);
+    shiftClock(SILENT_MS + 1000);
+    const out = await linkStub(tv.tvId).call(CALL, 1000, "0.3.0");
+    expect(out).toMatchObject({ ok: false, code: "tv-offline" });
+    expect(fake.received).toEqual([]);
+    expect(await linkStub(tv.tvId).status()).toEqual({ online: false, hello: null });
+    expect((await fake.closed).code).toBe(4001);
+  });
+
+  it("is offline when its pings stopped", async () => {
+    const tv = await pairTv(await createUser());
+    await ping(await connectTv(tv));
+    shiftClock(SILENT_MS + 1000);
+    expect((await linkStub(tv.tvId).status()).online).toBe(false);
+  });
+
+  it("is online before its first ping is due", async () => {
+    const tv = await pairTv(await createUser());
+    await connectTv(tv);
+    shiftClock(SILENT_MS - 5000);
+    expect((await linkStub(tv.tvId).status()).online).toBe(true);
+  });
+
+  it("stays online while it pings", async () => {
+    const tv = await pairTv(await createUser());
+    shiftClock(-SILENT_MS - 1000);
+    const fake = await connectTv(tv);
+    await ping(fake);
+    vi.restoreAllMocks();
+    expect((await linkStub(tv.tvId).status()).online).toBe(true);
+  });
+
+  it("stays online after any message", async () => {
+    const tv = await pairTv(await createUser());
+    shiftClock(-SILENT_MS - 1000);
+    await connectTv(tv, {
+      handler: (rpc) => {
+        vi.restoreAllMocks();
+        return { jsonrpc: "2.0", id: rpc.id, result: {} };
+      },
+    });
+    expect(await linkStub(tv.tvId).call(CALL, 5000, "0.3.0")).toMatchObject({ ok: true });
+    expect((await linkStub(tv.tvId).status()).online).toBe(true);
+  });
+
+  it("fails the calls still waiting for it", async () => {
+    const tv = await pairTv(await createUser());
+    const fake = await connectTv(tv);
+    const pending = linkStub(tv.tvId).call(CALL, 5000, "0.3.0");
+    await waitFor(() => fake.received.some((m) => m.type === "rpc"));
+    shiftClock(SILENT_MS + 1000);
+    await linkStub(tv.tvId).status();
+    expect(await pending).toMatchObject({ ok: false, code: "tv-offline" });
+  });
+
+  it("works again after reconnecting", async () => {
+    const tv = await pairTv(await createUser());
+    const first = await connectTv(tv);
+    shiftClock(SILENT_MS + 1000);
+    expect((await linkStub(tv.tvId).status()).online).toBe(false);
+    await connectTv(tv, { handler: (rpc) => ({ jsonrpc: "2.0", id: rpc.id, result: {} }) });
+    const call = linkStub(tv.tvId).call(CALL, 5000, "0.3.0");
+    await first.closed;
+    expect(await call).toMatchObject({ ok: true });
+    expect((await linkStub(tv.tvId).status()).online).toBe(true);
   });
 });

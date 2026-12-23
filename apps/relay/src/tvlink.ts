@@ -6,6 +6,9 @@ import { now, randomToken } from "./util";
 
 export const MAX_FRAME = 8 * 1024 * 1024;
 
+/** A TV silent for this long is gone: three missed pings (it sends one every 30 s, contract 0.3 included). */
+export const SILENT_MS = 90_000;
+
 export interface Hello {
   relay_version: number;
   contract: string;
@@ -13,10 +16,13 @@ export interface Hello {
   model: string | null;
 }
 
+const CONNECTION_LOST = "The connection to the TV dropped while this call ran; its outcome is unknown. Call snapshot before anything else.";
+
 interface Attachment {
   tvId: string;
   conn: string;
-  connectedAt: number;
+  /** ms: when it connected or last sent a message. Pings are not in here, see `lastHeard`. */
+  heardAt: number;
   hello: Hello | null;
 }
 
@@ -66,23 +72,22 @@ export class TvLink extends DurableObject<Env> {
       return new Response("expected a WebSocket upgrade", { status: 426 });
     }
     for (const old of this.ctx.getWebSockets()) {
-      this.failPending(this.attachment(old)?.conn, "tv-offline", "The TV reconnected while this call ran; its outcome is unknown. Call snapshot before anything else.");
-      try {
-        old.close(4000, "replaced");
-      } catch {
-        // already closed
-      }
+      this.drop(old, 4000, "replaced", "The TV reconnected while this call ran; its outcome is unknown. Call snapshot before anything else.");
     }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    const att: Attachment = { tvId, conn: randomToken(9), connectedAt: now(), hello: null };
+    const att: Attachment = { tvId, conn: randomToken(9), heardAt: now(), hello: null };
     server.serializeAttachment(att);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const att = this.attachment(ws);
+    if (!att) return;
+    att.heardAt = now();
+    ws.serializeAttachment(att);
     if (typeof message !== "string") {
       ws.close(1003, "text frames only");
       return;
@@ -99,8 +104,6 @@ export class TvLink extends DurableObject<Env> {
     } catch {
       return;
     }
-    const att = this.attachment(ws);
-    if (!att) return;
     if (msg.type === "hello") {
       if (typeof msg.contract !== "string") {
         ws.close(1008, "hello needs contract");
@@ -128,25 +131,40 @@ export class TvLink extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
-    this.failPending(this.attachment(ws)?.conn, "tv-offline", "The connection to the TV dropped while this call ran; its outcome is unknown. Call snapshot before anything else.");
-    try {
-      ws.close(code === 1005 ? 1000 : code, reason);
-    } catch {
-      // already closed
-    }
+    this.drop(ws, code === 1005 ? 1000 : code, reason, CONNECTION_LOST);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
     await this.webSocketClose(ws, 1011, "error");
   }
 
-  /** The open socket that has said hello, if any. */
+  /**
+   * The TV's open socket, if any. A TV that lost power or network never closes its socket, so one that has been silent
+   * too long is dropped here; a TV that is alive after all reconnects.
+   */
   private current(): { ws: WebSocket; att: Attachment } | null {
     for (const ws of this.ctx.getWebSockets()) {
       const att = this.attachment(ws);
-      if (att && ws.readyState === WebSocket.OPEN) return { ws, att };
+      if (!att || ws.readyState !== WebSocket.OPEN) continue;
+      if (now() - this.lastHeard(ws, att) <= SILENT_MS) return { ws, att };
+      this.drop(ws, 4001, "silent", CONNECTION_LOST);
     }
     return null;
+  }
+
+  /** The runtime answers pings without waking this object and keeps the time of the last one (null before the first). */
+  private lastHeard(ws: WebSocket, att: Attachment): number {
+    return Math.max(att.heardAt, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
+  }
+
+  /** Closes one connection and fails the calls that wait for it with `message`. */
+  private drop(ws: WebSocket, code: number, reason: string, message: string): void {
+    this.failPending(this.attachment(ws)?.conn, "tv-offline", message);
+    try {
+      ws.close(code, reason);
+    } catch {
+      // already closed
+    }
   }
 
   private attachment(ws: WebSocket): Attachment | null {
