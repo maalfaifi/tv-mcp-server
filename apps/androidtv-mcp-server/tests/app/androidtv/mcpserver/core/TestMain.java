@@ -60,6 +60,7 @@ public final class TestMain {
             MdnsKeeperTest.class,
             WebSocketClientTest.class,
             RelayHttpTest.class,
+            AppReleaseTest.class,
             RelayPairingTest.class,
             RelayStoreTest.class,
             RelayLinkTest.class,

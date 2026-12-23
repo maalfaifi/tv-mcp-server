@@ -14,6 +14,7 @@ local.properties
 # Node / Cloudflare Workers (apps/relay)
 node_modules/
 .wrangler/
+apps/relay/public/*.version
 .dev.vars*
 .vscode/
 # Marketing drafts (local only)

@@ -3,6 +3,7 @@ package app.androidtv.mcpserver.core;
 import java.io.File;
 import java.io.IOException;
 
+import app.androidtv.mcpserver.core.relay.AppRelease;
 import app.androidtv.mcpserver.core.relay.RelayLink;
 import app.androidtv.mcpserver.core.relay.RelayPairing;
 import app.androidtv.mcpserver.core.relay.RelayStatus;
@@ -96,6 +97,9 @@ public final class HomePage {
     /** Whether the TV was paired at the last look, to move the focus when that changes; null until known. */
     private Boolean shownPaired;
     private String tokenNote;
+    /** The version to update to, or null. */
+    private String update;
+    private String updateNote;
     private final Risky newToken = new Risky("New token", "Press again: all clients lose access");
     private final Risky unpair = new Risky("Unpair", "Press again: unpair this TV");
 
@@ -107,6 +111,29 @@ public final class HomePage {
     /** With remote control, until the link's state is known: see {@link #remoteFocus}. */
     public Focus firstFocus() {
         return relay ? Focus.MORE : Focus.REFRESH;
+    }
+
+    // Update.
+
+    /** What the relay offers (null: unknown, or it could not be asked) and what is installed. */
+    public void released(String version, String installed) {
+        if (version != null) update = AppRelease.newer(version, installed) ? version : null;
+    }
+
+    /** The header's update button, or null while there is no newer version. */
+    public Button updateButton() {
+        return update == null ? null : new Button("\uD83D\uDD04 Update to " + update, Role.PLAIN);
+    }
+
+    /** The update button was pressed; downloading: the TV's Downloader app took the address. */
+    public void updatePressed(String url, boolean downloading) {
+        updateNote = downloading ? null
+                : "To update, install the Downloader app on this TV, then enter " + host(url) + " in it.";
+    }
+
+    /** What to do after the update button could not do it, or null. */
+    public String updateNote() {
+        return updateNote;
     }
 
     // More options.

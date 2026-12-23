@@ -108,3 +108,9 @@ IR remotes: account that linked a Tuya (Smart Life) cloud project on account pag
 while it is off. No `tv` argument. Sending ones count against daily limit like TV tools. Tool errors:
 `ir-not-linked`, `ir-unknown-remote`, `ir-unknown-key`, `ir-use-ac`, `ir-not-ac`, `ir-offline` (retryable),
 `ir-permission`, `ir-unreachable` (retryable), `ir-error` (`details.tuya_code`).
+
+## 4. App updates: `HEAD <relay>/apk`
+
+200 with `X-App-Version: <MAJOR.MINOR.PATCH>` = version of the APK that `GET <relay>/apk` downloads; header absent: unknown.
+TV asks each time its own screen opens, with no credentials or device details, and offers a newer version there. Never
+downloads by itself.

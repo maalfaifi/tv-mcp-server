@@ -54,7 +54,7 @@ Relay ignores refunds: Pro stays until paid date. Payments logged `subscription_
 
 ## TV APK at `/apk`
 
-Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`; `run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`: copies `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build first with relay URL ([build and install](build-and-install.md)); without it deploy continues with the APK already in `public/`, else `/apk` returns 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
+Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`; `run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`: copies `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored), its version beside it (`X-App-Version` header: TVs then offer that update, so deploy only a released APK). Build first with relay URL ([build and install](build-and-install.md)); without it deploy continues with the APK already in `public/`, else `/apk` returns 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
 
 ## Set up on a new Cloudflare account (one time)
 

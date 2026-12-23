@@ -142,7 +142,7 @@ public final class McpServerService extends Service {
             Bundle bundle = Bundle.parse(readAsset(this, BUNDLE_ASSET));
             final String token = Secrets.token(getFilesDir()); // created on first start, reused after
             BearerAuth auth = new BearerAuth(() -> token);
-            final String version = versionName();
+            final String version = versionName(this);
             final DeviceInfoProvider device = new DeviceInfoProvider(this, version);
             PlatformFactory factory = new PlatformFactory(this, log);
             mcp = ServerFactory.mcpServer(bundle, version, device::get, new AndroidDevice(this), factory, log);
@@ -181,9 +181,9 @@ public final class McpServerService extends Service {
         }
     }
 
-    String versionName() {
+    static String versionName(Context context) {
         try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException e) {
             return "unknown";
         }
