@@ -1,7 +1,7 @@
 # tv-mcp-server tool contract (`tv_*`), contract 0.4.0
 
-Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client** (Claude Code now;
-later Python host, Swift iOS app). Server and client written only from this directory must interoperate.
+Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client**. Server and client
+written only from this directory must interoperate.
 
 | Path | What |
 |---|---|
@@ -22,16 +22,13 @@ Background: [decisions](../docs/architecture/decisions.md).
 
 ## 1. Roles
 
-- **Server** (MCP server): executes every `tv_*` tool on TV. AccessibilityService: tree, focus, click, `set_text`
-  typing. Screenshots from Android 11. Own local ADB connection (section 1.1): keys, screenshots before Android 11, media
-  sessions (`dumpsys media_session`), volume, typing via own IME. No notification-listener permission. Enforces **safety floor** (section 9): small,
-  non-negotiable minimum, since any MCP client may drive it with no policy of its own.
-- **Client / agent**: any MCP client. Currently **Claude Code itself**, connected straight to server: no host, no
-  prompt of ours; model knows only server `instructions`, tool descriptions, results (section 12). Claude Code's
-  per-call approval prompt = second safety layer. Later host may add policy (kids rules, deep-link allow-lists, audit
-  log); can never relax floor.
-- **Not in contract:** `ask_user`, `say`, `finish` (Claude Code provides; later host implements) and app plugins'
-  shortcut tools (host code composed from `tv_*` calls).
+- **Server** (MCP server): executes every `tv_*` tool on TV, by accessibility service or own local ADB link (section
+  1.1). No notification-listener permission. Enforces **safety floor** (section 9): small, non-negotiable minimum, since
+  any MCP client may drive it with no policy of its own.
+- **Client / agent**: any MCP client: Claude Code straight to the server, chat apps through the relay
+  ([relay.md](relay.md)). No prompt of ours; model knows only server `instructions`, tool descriptions, results (section
+  12). A client's per-call approval prompt = second safety layer. Clients may add policy; can never relax floor.
+- **Not in contract:** asking or telling the user something, finishing a task: the client's own.
 
 ### 1.1 Two input paths: local ADB (optional) and accessibility (default)
 
@@ -45,28 +42,24 @@ Per call, server picks one path for every capability that can use TV's `adbd`:
 
 `tv_info.capabilities.local_adb` true = calls take ADB path; `media_session` true only then. `ime` true then, and on
 Android 13+ whenever the accessibility service is on. `screenshot` true then,
-and on Android 11+ whenever the accessibility service is on. On accessibility path:
+and on Android 11+ whenever the accessibility service is on.
 
-| Tool / feature | On accessibility path (no local ADB link) |
-|---|---|
-| `tv_info`, `tv_guide`, `tv_snapshot`, `tv_list_apps`, `tv_launch`, `tv_open_link`, `tv_back`, `tv_home` | Work (`tv_back`/`tv_home` = accessibility global actions on both paths) |
-| `tv_key` `UP` `DOWN` `LEFT` `RIGHT` `CENTER` | Android 13+: accessibility D-pad global actions, every app. Older: arrows move input focus to nearest focusable in that direction, `CENTER` clicks focused element; opaque/tree-less screens (YouTube, Prime Video) or no target: `permission-missing` (`local_adb`) |
-| `tv_key` media keys, `VOLUME_UP` `VOLUME_DOWN` `MUTE`; `tv_media` play/pause/stop/next/previous/fast-forward/rewind; `tv_volume` | Work via `AudioManager`; fixed-volume output (HDMI ARC) may not follow |
-| `tv_key` long presses, `MENU`, `CHANNEL_*`, `SEARCH`, `CAPTIONS`, `INFO`, `GUIDE`, `SETTINGS`, `DEL`; `tv_media` seeking; `tv_screenshot` before Android 11 | `permission-missing`, `details.permission: "local_adb"`; message says what user must do (turn on network debugging, accept prompt) |
-| `tv_focus`, `tv_select` | Work: `ACTION_FOCUS`, then for select `ACTION_CLICK`; or D-pad path above |
-| `tv_type` | `set_text` fields work; Android 13+: also fields that refuse it (accessibility input method). `submit`: Android 13+, or from Android 11 where the field offers its enter action. Otherwise `permission-missing` (`local_adb`) |
-| `tv_wait_for` | `paused`: `action-unsupported`; other conditions work (`playing`: some app plays audio) |
-| `tv_screenshot`, `screenshot: true` on `tv_snapshot` and actions | Android 11+: work. Older: `screenshot: true` is not an error, `capture.status` `unavailable`, no image |
-| `snapshot.playback` | `playing` with `source: "audio"`, `package: null` while some app plays audio, else `null` (section 6.5) |
-| Settling on opaque/tree-less screens | Android 11+: as on ADB path. Older: no still-screen check (needs captures), settles on accessibility events only; result can return while app still loading |
+On the accessibility path every tool exists, but not all of it works:
 
-A call takes one path start to end. Server reconnects link in background (`tv_info` also triggers retry); link drop
-mid-call → `permission-missing`, no path switch. Key by key and per Android version:
+- Keys, seeking, screenshots or typing the path lacks: `permission-missing`, `details.permission: "local_adb"`; message
+  says what user must do. `tv_wait_for` `paused`: `action-unsupported`.
+- `screenshot: true` where screenshots don't work is not an error: `capture.status` `unavailable`, no image.
+- `snapshot.playback` knows only audio (section 6.5).
+- Settling on opaque/tree-less screens before Android 11: by accessibility events only; result can return while app still
+  loading.
+
+A call takes one path start to end; screenshots and server typing use Android's own way wherever it exists, link or not. Server reconnects link in background (`tv_info` also triggers retry); link drop
+mid-call → `permission-missing`, no path switch. Per tool, key and Android version:
 [capabilities](../docs/reference/capabilities.md).
 
 ## 2. Versioning
 
-- `contract_version` semver, in [`VERSION`](VERSION). Started **0.1.0**.
+- `contract_version` semver, in [`VERSION`](VERSION).
 - Major 0: **minor** bump breaking, **patch** adds optional tools or output fields, or clarifies text. From 1.0.0 normal
   semver.
 - Clients detect it:
@@ -76,25 +69,9 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
 - Client MUST refuse a server whose contract major differs, or (major 0) minor differs, and tell user. MUST ignore
   unknown result fields (patch additions), so MUST NOT validate server output against older schema with
   `additionalProperties: false`. Schemas here describe exactly `VERSION`; server tests use them strictly.
-- Exception: the relay also serves 0.3 TVs (0.4.0 only removed tools they still have; their results still carry
-  `structuredContent`).
-- Changes:
-  - **0.4.0** (minor, breaking): no task lifecycle tools; the TV's edge glow follows tool calls by itself. A success
-    sends `structuredContent` only when asked (section 7.2). Shorter text and guide.
-  - **0.3.5** (patch, no tool change): pairing is an action separate from remote control on/off: one code per screen open or New code press, never stored, resumed, retried or renewed by itself.
-  - **0.3.4** (patch): advertise `action` for media and volume, still accept legacy `cmd`.
-  - **0.3.3** (patch): clarify task boundaries and serve the relay guide directly.
-  - **0.3.2** (patch): optional task lifecycle tools for the activity glow.
-  - **0.3.1** (patch, text only): section 1.1 describes accessibility path (default without local ADB link; D-pad,
-    media keys, volume work there); `capabilities.local_adb` describes path calls take.
-  - **0.3.0** (minor, breaking under 0.x): wire names lose `tv_` prefix (`tv_snapshot` = `snapshot` on wire).
-    `tv_info` device fields for server package/version = `server_package`, `server_version`. `initialize`:
-    `serverInfo.name` `"androidtv-mcp-server"`, `serverInfo.title` `"Android TV MCP server"`, contract version in
-    `_meta["tvmcp/contract_version"]`. Snapshot flag for server keyboard = `ime.tvmcp_ime`. Renamed on wire: mDNS
-    type `_tvmcp._tcp` (section 4), auth realm `tvmcp` (section 5), events `notifications/tvmcp/event` (section 11).
-  - **0.2.0** (minor, breaking under 0.x): `tv_key` takes `keys` (sequence in one call, section 12); `key` no longer
-    required (exactly one of `key`/`keys`). Optional `Element.label_hint` (section 6.2). Optional `Playback.source`,
-    audio-player fallback for apps without MediaSession (section 6.5).
+- Exception: the relay also serves 0.3 TVs, still in use. What differs there: from 0.3.2 extra tools
+  (`task_start`, `task_heartbeat`, `task_end`; the relay does not offer them), results always carry `structuredContent`, and before 0.3.4
+  `tv_media`/`tv_volume` take only `cmd` (section 12).
 
 ## 3. Transport: MCP Streamable HTTP
 
@@ -102,15 +79,15 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   `2025-03-26`: `initialize` answers whichever of the two client asked for, `2025-06-18` for anything else. Under
   `2025-03-26` clients ignore `structuredContent`; text block (section 7.4) is self-sufficient, tools still work.
 - **Endpoint:** `http://<tv-ip>:8765/mcp`. Port **8765**: unprivileged (no root on Android), outside ephemeral range
-  (32768-60999), unused on Android TV (adb 5555, Cast 8008/8009/8443, dev servers 8000/8080). v0.1: port fixed in
-  build, not user-changeable. mDNS advertises real port anyway: clients SHOULD use discovered port, 8765 only as
-  default for manual entry, so a later server can make it configurable.
-- **v0.1 requires** (enough for hand-written `ServerSocket` HTTP/1.1 server):
+  (32768-60999), unused on Android TV (adb 5555, Cast 8008/8009/8443, dev servers 8000/8080). Fixed in
+  build. mDNS advertises real port anyway: clients SHOULD use discovered port, 8765 only as
+  default for manual entry.
+- **HTTP** (enough for hand-written `ServerSocket` HTTP/1.1 server):
   - `POST /mcp`, body = one JSON-RPC 2.0 message (batches MAY be rejected with HTTP 400; `2025-06-18` removed them).
     - Request (has `id`) → HTTP 200, `Content-Type: application/json`, body = JSON-RPC response. Plain JSON allowed
-      even when client `Accept` lists `text/event-stream`; server needs no SSE in v0.1.
+      even when client `Accept` lists `text/event-stream`; server needs no SSE.
     - Notification or response (no `id`) → HTTP 202, empty body.
-  - `GET /mcp` → 405 (no server-to-client stream in v0.1). `DELETE /mcp` → 405.
+  - `GET /mcp` → 405 (no server-to-client stream). `DELETE /mcp` → 405.
   - No `Mcp-Session-Id`: stateless per request (refs/epochs are per TV, not per client). Clients MUST still echo the
     header if a future server sets one.
   - `MCP-Protocol-Version` request header: accepted `2025-06-18`, `2025-03-26`; absent = `2025-03-26`; else HTTP 400.
@@ -129,7 +106,7 @@ mid-call → `permission-missing`, no path switch. Key by key and per Android ve
   | `notifications/cancelled` | Cancel named in-flight request if not committed (section 10.3); HTTP 202 |
 
   Unknown method → JSON-RPC error `-32601`. Malformed JSON → HTTP 400 with JSON-RPC error body, code `-32700`,
-  `id: null`. Batches unsupported in v0.1: same HTTP 400.
+  `id: null`. Batches unsupported: same HTTP 400.
 - **Time limits:** no single per-call deadline; each tool bounded by own limits: settle maxima (section 8),
   navigator cap of 25 key presses, I/O timeouts (10 s per local ADB command, 5 s per accessibility screenshot). Typical on reference
   TV: reads up to ~1.5 s, key ~0.6 s, launch/deep link 2-8 s. Upper bounds: `tv_launch` / `tv_open_link` ~16 s (8 s
@@ -146,14 +123,14 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.3.5` | Contract version |
+| `cv` | `0.4.0` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |
 | `path` | `/mcp` | Endpoint path |
 | `auth` | `bearer` | Auth scheme (section 5) |
 
-## 5. Auth (v0.1, to be hardened)
+## 5. Auth
 
 - First start: server creates token, 32 bytes `SecureRandom`, base64url no padding (43 chars). Shown on server's own
   screen on TV; for dev readable via `adb shell run-as <server-package> cat files/auth_token` (debug builds only;
@@ -164,7 +141,7 @@ carries port. TXT keys:
 - Regenerate: **New token** on server's own screen, press twice within 5 s. Server restarts; old token dead, all
   clients re-register. No remote API.
 - MCP OAuth flow not implemented; `/.well-known/*` → 404.
-- **Known weaknesses, fix before product ships:** plain HTTP (token sniffable on LAN), no per-host tokens, no pairing
+- **Known weaknesses:** plain HTTP (token sniffable on LAN), no per-host tokens, no pairing
   code exchange, no TLS pinning. Token holder can drive TV, limited only by safety floor.
 
 Register with Claude Code (one line; keep token in env var or Claude's own config, never in repo):
@@ -227,7 +204,7 @@ Snapshot (`$defs/Snapshot`) = what TV shows now, built from accessibility tree o
   `CollectionInfo` or nearest scrollable ancestor; else y-band). `rows` in reading order; `more_before/after` from
   container's scroll actions. TV UIs are rows of carousels; row = unit models reason in.
 - **Texts** = non-focusable text nodes (titles, descriptions, metadata). Text equal to an element label dropped:
-  Google TV repeats focused card's title as text block, which made prototype navigator oscillate.
+  Google TV repeats focused card's title as text block, which makes a navigator oscillate.
 - Server's own overlay windows never included.
 
 ### 6.3 Windows, focus, IME
@@ -375,9 +352,8 @@ select/CENTER: 300 ms quiet (max 3 s, plus window/app events); launch/deep link:
 
 Any MCP client can reach server, and the agent is a general-purpose model with no policy of ours, so server enforces
 a minimum itself. **Floor, not policy engine**: keyword classification misses things and flags harmless things, and
-cannot read opaque apps: presses in opaque/blind apps (YouTube, Prime Video, Netflix) are not classified (owner
-decision: no blind-press rule). Claude Code's per-call approval prompt = second layer; future host may add more,
-never less.
+cannot read opaque apps: presses in opaque/blind apps (YouTube, Prime Video, Netflix) are not classified. A client may
+add more, never less.
 
 ### 9.1 Always refused
 
@@ -451,7 +427,7 @@ Tool failures are **tool results**, not JSON-RPC errors: `isError: true`, `struc
 message. Every tool's `outputSchema` is `oneOf` success shape and `ErrorResult`.
 
 **`tools/list` omits `outputSchema`.** Canonical output schemas live in `protocol/tools/*.json`; every result
-conforms (test suites check). Not served: inlined they'd grow list from ~15 KB to ~370 KB per client, no benefit to
+conforms (test suites check). Not served: inlined they'd grow list from ~20 KB to ~430 KB per client, no benefit to
 model.
 
 ### 10.2 Codes (closed list; messages are open)
@@ -468,7 +444,7 @@ model.
 | `cancelled` | Cancelled before commit | yes | no |
 | `app-not-installed` | No launchable app matches, or no app handles link | no | no |
 | `capture-blocked` | Screenshot refused (secure window) | no | no |
-| `permission-missing` | Prerequisite missing; `details.permission` says which. This server sends `accessibility` (service off) and `local_adb` (section 1.1); `ime`, `notification_listener`, `screen_capture` stay in enum for other servers | no | no |
+| `permission-missing` | Prerequisite missing; `details.permission` says which. This server sends `accessibility` (service off) and `local_adb` (section 1.1); `ime`, `notification_listener`, `screen_capture` stay in enum for other servers | no; yes while the ADB link is still connecting | no |
 | `device-busy` | Another action running | yes | no |
 | `internal` | Server bug or Android exception | no | maybe |
 | `policy-blocked` | Safety floor refuses outright (typing into password/PIN field) | no | no |
@@ -495,7 +471,7 @@ ignored, real result returned. Clients MUST NOT blindly retry a committed call; 
 Implementation: cooperative. `notifications/cancelled` (`params.requestId`) flags in-flight `tools/call` with that
 JSON-RPC id (`1` and `"1"` differ); unknown/finished ids ignored; notification always gets HTTP 202. `tv_wait_for`
 checks flag every poll (~200 ms, and during still-screen watch), returns `cancelled`; an action checks once more just
-before side effect. Other reads short, run to completion. v0.1 has no sessions: ids not scoped per client; two
+before side effect. Other reads short, run to completion. No sessions: ids not scoped per client; two
 clients using same id at same moment can cancel each other's call.
 
 ### 10.4 Concurrency
@@ -505,14 +481,10 @@ clients using same id at same moment can cancel each other's call.
   with each other and with an action; snapshot mid-action shows intermediate state.
 - Refs/epochs per TV, shared by all clients. Two hosts on one TV see each other's effects as ref churn.
 
-## 11. Events (v0.2, optional, not required for 0.1)
+## 11. Events (reserved, not built)
 
-Later version will push state changes so client notices user's own remote presses (user takeover) and can wait
-without polling. Planned: server serves `GET /mcp` as SSE stream (with `Mcp-Session-Id` sessions), sends JSON-RPC
-notifications `notifications/tvmcp/event` with `params: {"kind", "data", "ts_ms"}`; `kind` one of `app_changed`
-(`package`, `activity`, `epoch`), `key_physical` (`key`, `action` down/up, from user's remote), `window_opened` /
-`window_closed` (`Window`), `media_changed` (`Playback`). `tv_info.capabilities.events` advertises it. 0.1 clients
-MUST NOT depend on it.
+`tv_info.capabilities.events` is false. Reserved: `GET /mcp` as SSE stream with JSON-RPC notifications
+`notifications/tvmcp/event` (app changed, physical remote key, windows, media). Clients MUST NOT depend on it.
 
 ## 12. Tools
 
@@ -539,7 +511,7 @@ the TV from three things only: `initialize` `instructions`, tool descriptions, r
 | `tv_focus` | action | `ref`, `epoch?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
 | `tv_select` | action, commit | `ref?` (default: focused), `epoch?`, `confirmed?`, `screenshot?` | + `via` click/center |
 | `tv_key` | action, commit if `CENTER` | `key` (enum below), `times?` 1-10, `long_press?`, or instead `keys` (1-10 keys in order, at most one `CENTER`, last); `confirmed?`, `screenshot?` | `change`, `snapshot?`, `capture?` |
-| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = committed via server IME, for fields refusing set-text). `submit` sends field's own editor action (search, go) through IME, else ENTER |
+| `tv_type` | action, commit if `submit` | `text` ≤500, `ref?`, `epoch?`, `mode?` replace/append, `submit?`, `confirmed?`, `screenshot?` | + `field` (ref, value, method: `set_text` = accessibility set-text, tried first; `ime` = typed as a keyboard types, for fields refusing set-text: accessibility input method on Android 13+, else server IME). `submit` sends field's editor action (search, go) through that keyboard, else field's own enter action, else ENTER |
 | `tv_launch` | action | `app` (package or exact label), `screenshot?` | + `package` |
 | `tv_open_link` | action, commit | `uri` ≤2048, `package?`, `confirmed?`, `screenshot?` | + `handled_by` |
 | `tv_media` | action | `action` play/pause/toggle/stop/next/previous/fast_forward/rewind/seek_relative/seek_to, `seconds?` | `change`, `snapshot?`, `playback`, `via` session/key |
@@ -566,8 +538,7 @@ Annotations: read tools `readOnlyHint: true`; `tv_select`, `tv_key`, `tv_type` `
 dialogs or submit forms); `tv_focus`, `tv_launch`, `tv_home` `idempotentHint: true`; all `openWorldHint: false`.
 
 `tv_wait_for` conditions: `settled`, `app` (value = package), `text` / `text_gone` (value = case-insensitive
-substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`. Structured (`condition` + `value`)
-rather than decisions file's `app:<pkg>` strings, so schemas can check them.
+substring of any label or text), `playing`, `paused`, `ime_shown`, `ime_hidden`.
 
 ## 13. Mapping to MCP: a full `tv_select` call
 
