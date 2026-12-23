@@ -1,5 +1,7 @@
 package app.androidtv.mcpserver.core;
 
+import app.androidtv.mcpserver.core.Snapshot.Orientation;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -402,11 +404,11 @@ public final class Navigator {
         boolean xOverlap = t.bounds[0] < f.bounds[2] && t.bounds[2] > f.bounds[0];
         boolean yOverlap = t.bounds[1] < f.bounds[3] && t.bounds[3] > f.bounds[1];
         if (f.rowKey != null && f.rowKey.equals(t.rowKey)) {
-            if ("horizontal".equals(f.rowOrientation)) {
+            if (f.rowOrientation == Orientation.HORIZONTAL) {
                 out.add(h);
                 return out;
             }
-            if ("vertical".equals(f.rowOrientation)) {
+            if (f.rowOrientation == Orientation.VERTICAL) {
                 out.add(v);
                 return out;
             }
@@ -445,7 +447,7 @@ public final class Navigator {
         if (f == null || f.rowKey == null || t.rowKey == null || !t.focusable) return null;
         if (f.rowKey.equals(t.rowKey)) {
             Snapshot.RowInfo row = row(s, f.rowKey);
-            if (row == null || "grid".equals(row.orientation)) return null;
+            if (row == null || row.orientation == Orientation.GRID) return null;
             List<Integer> focusables = new ArrayList<>();
             for (int r : row.refs) {
                 Snapshot.Item it = s.items.get(r);
@@ -454,11 +456,11 @@ public final class Navigator {
             int a = focusables.indexOf(f.ref);
             int b = focusables.indexOf(t.ref);
             if (a < 0 || b < 0 || a == b) return null;
-            boolean horizontal = "horizontal".equals(row.orientation);
+            boolean horizontal = row.orientation == Orientation.HORIZONTAL;
             String key = horizontal ? (b > a ? "RIGHT" : "LEFT") : (b > a ? "DOWN" : "UP");
             return Collections.nCopies(Math.abs(b - a), key);
         }
-        if (!"horizontal".equals(f.rowOrientation) || !"horizontal".equals(t.rowOrientation)) return null;
+        if (f.rowOrientation != Orientation.HORIZONTAL || t.rowOrientation != Orientation.HORIZONTAL) return null;
         // Row bands strictly between focus and target, top to bottom.
         int top = Math.min(f.centerY(), t.centerY());
         int bottom = Math.max(f.centerY(), t.centerY());
@@ -471,7 +473,7 @@ public final class Navigator {
             }
             if (it.rowKey.equals(f.rowKey) || it.rowKey.equals(t.rowKey)) continue;
             if (it.centerY() <= top || it.centerY() >= bottom) continue;
-            if (!"horizontal".equals(it.rowOrientation)) return null;
+            if (it.rowOrientation != Orientation.HORIZONTAL) return null;
             boolean merged = false;
             for (int[] band : bands) {
                 if (it.centerY() >= band[0] && it.centerY() <= band[1]) {

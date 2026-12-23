@@ -1,7 +1,6 @@
 package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
-import java.util.Map;
 
 /**
  * Media keys through AudioManager (to the active session). Android keeps media sessions from normal apps, so there is
@@ -33,13 +32,13 @@ final class StandardMedia implements Media {
     }
 
     @Override
-    public boolean tells(String state) {
-        return input != null && "playing".equals(state);
+    public boolean tells(Playback.State state) {
+        return input != null && state == Playback.State.PLAYING;
     }
 
     @Override
-    public Map<String, Object> playback(long maxAgeMs) { // cheap: read every time
-        return audible() ? Media.audioOnly("playing", null) : null;
+    public Playback playback(long maxAgeMs) { // cheap: read every time
+        return audible() ? Playback.audioOnly(Playback.State.PLAYING, null) : null;
     }
 
     @Override
@@ -49,7 +48,7 @@ final class StandardMedia implements Media {
     }
 
     @Override
-    public Sent send(String cmd, Integer seconds, String stateBefore) throws Exception {
+    public Sent send(String cmd, Integer seconds, Playback.State stateBefore) throws Exception {
         boolean before = audible();
         keys.send(MediaTool.KEYS.get(cmd), 1, false);
         switch (cmd) {

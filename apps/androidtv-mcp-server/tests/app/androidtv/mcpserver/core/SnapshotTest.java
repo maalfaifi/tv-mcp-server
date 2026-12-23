@@ -245,7 +245,7 @@ public class SnapshotTest {
     public void testPerceptionClasses() {
         RefRegistry reg = new RefRegistry();
         Snapshot good = SnapshotBuilder.build(launcher("YouTube"), reg, options());
-        T.eq("good", good.tree);
+        T.eq("good", good.tree.wire);
         T.eq(null, map(good.json.get("perception")).get("hint"));
 
         UiNode surface = node("s", "android.view.View", 0, 0, 1920, 1080);
@@ -258,28 +258,28 @@ public class SnapshotTest {
             surface.children.add(v);
         }
         Snapshot opaque = SnapshotBuilder.build(screen("com.google.android.youtube.tv", "x.MainActivity", surface), reg, options());
-        T.eq("opaque", opaque.tree);
+        T.eq("opaque", opaque.tree.wire);
         T.eq(10L, ((Number) map(opaque.json.get("perception")).get("unlabeled_focusables")).longValue());
         T.contains((String) map(opaque.json.get("perception")).get("hint"), "tv_open_link");
 
         UiNode gibbon = node("g", "android.view.View", 0, 0, 1920, 1080);
         gibbon.focusable = true;
         Snapshot none = SnapshotBuilder.build(screen("com.netflix.ninja", "com.netflix.ninja.MainActivity", gibbon), reg, options());
-        T.eq("none", none.tree);
+        T.eq("none", none.tree.wire);
         Snapshot empty = SnapshotBuilder.build(screen("com.mitv.tvhome.mitvplus", "a.B", text("x", "Live", 0, 0, 100, 40)), reg, options());
-        T.eq("none", empty.tree);
+        T.eq("none", empty.tree.wire);
 
         UiNode b1 = button("b1", "OK", 0, 0, 100, 50);
         UiNode b2 = button("b2", "", 200, 0, 300, 50);
         b2.text = null;
         Snapshot partial = SnapshotBuilder.build(screen("com.x", "com.x.A", b1, b2), reg, options());
-        T.eq("partial", partial.tree); // 50% labeled, and nothing focused
+        T.eq("partial", partial.tree.wire); // 50% labeled, and nothing focused
         b1.focused = true;
         UiNode b3 = button("b3", "Cancel", 400, 0, 500, 50);
         UiNode b4 = button("b4", "Help", 600, 0, 700, 50);
         UiNode b5 = button("b5", "More", 800, 0, 900, 50);
         Snapshot good2 = SnapshotBuilder.build(screen("com.x", "com.x.A", b1, b2, b3, b4, b5), reg, options());
-        T.eq("good", good2.tree); // 80% labeled with focus
+        T.eq("good", good2.tree.wire); // 80% labeled with focus
     }
 
     public void testCapsOrderingAndTruncation() {

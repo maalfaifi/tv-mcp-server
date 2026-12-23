@@ -467,7 +467,7 @@ public class SafetyFloorTest {
         big.focusable = true;
         big.focused = true;
         Snapshot s = build(screen("com.google.android.youtube.tv", "x.Main", big));
-        T.eq("none", s.tree);
+        T.eq("none", s.tree.wire);
         T.eq(null, SafetyFloor.classify(s, s.focused()));
     }
 

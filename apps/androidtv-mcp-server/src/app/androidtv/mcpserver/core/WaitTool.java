@@ -29,12 +29,13 @@ public final class WaitTool implements Tool {
         if (value == null && (condition.equals("app") || condition.startsWith("text"))) {
             throw a.bad("condition " + condition + " needs value");
         }
-        boolean media = condition.equals("playing") || condition.equals("paused");
-        if (media && !tv.platform.media().tells(condition)) {
+        Playback.State playback = condition.equals("playing") ? Playback.State.PLAYING
+                : condition.equals("paused") ? Playback.State.PAUSED : null;
+        if (playback != null && !tv.platform.media().tells(playback)) {
             return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, tv.platform.why(Platform.Gap.PLAYBACK_STATE)
                     + " Use tv_wait_for settled or app" + (tv.platform.screenshots().available() ? ", or a screenshot." : "."));
         }
-        long maxAge = media ? 0 : TvState.PLAYBACK_TTL_MS;
+        long maxAge = playback != null ? 0 : TvState.PLAYBACK_TTL_MS;
         Snapshot before = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         long start = tv.device.uptimeMs();
         long deadline = start + timeoutS * 1000L;
@@ -69,10 +70,8 @@ public final class WaitTool implements Tool {
                     met = now.imeVisible;
                     break;
                 case "playing":
-                    met = now.playback != null && "playing".equals(now.playback.get("state"));
-                    break;
                 case "paused":
-                    met = now.playback != null && "paused".equals(now.playback.get("state"));
+                    met = now.playback != null && now.playback.state == playback;
                     break;
                 default:
                     met = !now.imeVisible;

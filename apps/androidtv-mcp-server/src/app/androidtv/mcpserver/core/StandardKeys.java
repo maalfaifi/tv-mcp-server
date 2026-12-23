@@ -114,7 +114,7 @@ final class StandardKeys implements Keys {
         } catch (ToolFailure e) {
             throw accessibilityOff(pressed);
         }
-        if (FocusTools.opaque(s)) throw new Unsupported(key, "this app exposes no usable accessibility tree", pressed);
+        if (!s.tree.readable()) throw new Unsupported(key, "this app exposes no usable accessibility tree", pressed);
         Snapshot.Item f = s.focused();
         if (f == null) throw new Unsupported(key, "nothing readable has input focus", pressed);
         out[0] = s;

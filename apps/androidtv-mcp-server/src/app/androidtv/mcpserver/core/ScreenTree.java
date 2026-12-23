@@ -48,7 +48,7 @@ final class ScreenTree {
         final List<Element> elements = new ArrayList<>();
 
         // Set by ScreenRows.
-        String orientation;
+        Snapshot.Orientation orientation;
         /** Clipped, or null (UNTRUSTED). */
         String title;
         /** The node whose text is the title, or null. */

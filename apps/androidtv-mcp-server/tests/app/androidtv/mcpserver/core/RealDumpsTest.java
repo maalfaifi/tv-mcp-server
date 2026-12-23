@@ -27,7 +27,7 @@ public class RealDumpsTest {
 
     public void testLauncherHome() {
         Snapshot s = build("launcher");
-        T.eq("good", s.tree);
+        T.eq("good", s.tree.wire);
         T.eq(".MainActivity", map(s.json.get("app")).get("activity"));
         T.eq("tab", s.focus.get("role"));
         T.eq("Home", s.focus.get("label"));
@@ -58,7 +58,7 @@ public class RealDumpsTest {
         Snapshot.Item yt = s.items.get(8);
         T.eq("YouTube", yt.label);
         T.eq("Favorite Apps", yt.rowTitle);
-        T.eq("horizontal", yt.rowOrientation);
+        T.eq("horizontal", yt.rowOrientation.wire);
         T.eq(1, s.rowIndexOf(yt));
         T.eq("com.google.android.tvlauncher", yt.windowPackage);
         T.eq("app", yt.windowType);
@@ -73,7 +73,7 @@ public class RealDumpsTest {
 
     public void testSettingsMainPage() {
         Snapshot s = build("settings");
-        T.eq("good", s.tree);
+        T.eq("good", s.tree.wire);
         // The page title reports focused but is not focusable: focus is the focusable item.
         T.eq("TV", s.focus.get("label"));
         T.eq("list_item", s.focus.get("role"));
@@ -88,7 +88,7 @@ public class RealDumpsTest {
     public void testYouTubeIsOpaqueEvenWithOurService() {
         for (String f : new String[] {"youtube", "youtubemusic"}) {
             Snapshot s = build(f);
-            T.eq("opaque", s.tree);
+            T.eq("opaque", s.tree.wire);
             T.eq(0L, ((Number) perception(s).get("labeled_focusables")).longValue());
             T.eq(10L, ((Number) perception(s).get("unlabeled_focusables")).longValue());
             T.eq("com.google.android.youtube.tv", s.packageName); // YouTube Music runs in YouTube's activity
@@ -98,22 +98,22 @@ public class RealDumpsTest {
 
     public void testPrimeIsOpaque() {
         Snapshot s = build("prime");
-        T.eq("opaque", s.tree);
+        T.eq("opaque", s.tree.wire);
         T.eq(6L, ((Number) perception(s).get("unlabeled_focusables")).longValue());
     }
 
     public void testNetflixAndLiveVideoAreNone() {
         Snapshot n = build("netflix");
-        T.eq("none", n.tree);
+        T.eq("none", n.tree.wire);
         T.eq(null, n.focus); // the focused player view is invisible
         Snapshot tv = build("tvplus");
-        T.eq("none", tv.tree);
+        T.eq("none", tv.tree.wire);
         T.eq(0, list(tv, "elements").size());
     }
 
     public void testTvPlusChannelOverlay() {
         Snapshot s = build("tvplus_menu");
-        T.eq("good", s.tree);
+        T.eq("good", s.tree.wire);
         T.eq("7763", s.focus.get("label"));
         T.eq(3, list(s, "elements").size());
         boolean hint = false;
@@ -143,7 +143,7 @@ public class RealDumpsTest {
         for (Map<String, Object> e : list(s, "elements")) {
             if (!"".equals(e.get("label"))) T.check(!e.containsKey("label_hint"), "labeled: " + e);
         }
-        T.eq("partial", s.tree);
+        T.eq("partial", s.tree.wire);
         T.eq(15L, ((Number) perception(s).get("labeled_focusables")).longValue()); // 9 labels + 6 id hints
         T.contains((String) perception(s).get("hint"), "view-id hint");
         String text = Render.snapshot(s.json, null);
@@ -184,7 +184,7 @@ public class RealDumpsTest {
         }
         Snapshot s = SnapshotBuilder.build(SnapshotTest.screen("pkg", "pkg.Player", root), new RefRegistry(),
                 SnapshotTest.options());
-        T.eq("partial", s.tree); // three id'd icons of four focusables: no longer opaque, so refs can be used
+        T.eq("partial", s.tree.wire); // three id'd icons of four focusables: no longer opaque, so refs can be used
         for (Snapshot.Item it : s.items.values()) {
             if (it.bounds[2] - it.bounds[0] == 1920) T.eq(null, it.labelHint);
         }

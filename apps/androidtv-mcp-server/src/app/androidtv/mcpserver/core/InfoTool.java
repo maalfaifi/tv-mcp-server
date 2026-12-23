@@ -108,7 +108,7 @@ public final class InfoTool implements Tool {
         for (String line : works.lines) sb.append(line).append('\n');
         if (now != null) {
             sb.append("Foreground app: ").append(Render.appLine((Map<String, Object>) now.json.get("app")))
-                    .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree).append(").");
+                    .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree.wire).append(").");
         } else {
             sb.append("Foreground app: unknown. The AskRemote accessibility service is off: tell the user to enable it "
                     + "on the TV (Settings > Device Preferences > Accessibility > AskRemote).");

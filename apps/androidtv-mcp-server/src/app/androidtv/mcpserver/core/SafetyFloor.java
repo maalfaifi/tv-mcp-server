@@ -288,7 +288,7 @@ public final class SafetyFloor {
      * be read (opaque or blind trees are never classified).
      */
     public static Flag classify(Snapshot s, Snapshot.Item target) {
-        if (target == null || "opaque".equals(s.tree) || "none".equals(s.tree)) return null;
+        if (target == null || !s.tree.readable()) return null;
         Flag prompt = systemPrompt(s, target);
         if (prompt != null) return prompt;
         boolean inSettings = isSettingsPackage(target.windowPackage)

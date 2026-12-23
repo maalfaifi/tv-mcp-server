@@ -42,7 +42,7 @@ public class MediaDumpTest {
         T.eq(2306L, s.positionMs);
         T.eq(260721399L, s.updatedMs);
         // 2 s after the update at speed 1.0 the position has moved on by 2 s.
-        Map<String, Object> pb = MediaDump.playback(d, 260721399L + 2000);
+        Map<String, Object> pb = MediaDump.playback(d, 260721399L + 2000).json();
         T.eq("playing", pb.get("state"));
         T.eq("com.google.android.youtube.tv", pb.get("package"));
         // The title contains ", " itself: the description is split from the right.
@@ -56,7 +56,7 @@ public class MediaDumpTest {
 
     public void testPausedPositionStands() {
         String d = dump("media_session.paused");
-        Map<String, Object> pb = MediaDump.playback(d, 260827213L + 60_000);
+        Map<String, Object> pb = MediaDump.playback(d, 260827213L + 60_000).json();
         T.eq("paused", pb.get("state"));
         T.eq(107922L, pb.get("position_ms"));
         T.eq(Arrays.asList("play", "stop", "next", "previous", "seek", "fast_forward", "rewind"), pb.get("actions"));
@@ -83,7 +83,7 @@ public class MediaDumpTest {
                 + "  Session2Tokens:\n";
         MediaDump.Parsed p = MediaDump.parse(d);
         T.eq(3, p.sessions.size());
-        Map<String, Object> pb = MediaDump.playback(d, 100);
+        Map<String, Object> pb = MediaDump.playback(d, 100).json();
         // com.b plays but is inactive; com.c is buffering: it wins over the paused media-button session.
         T.eq("com.c", pb.get("package"));
         T.eq("buffering", pb.get("state"));
@@ -96,12 +96,12 @@ public class MediaDumpTest {
     }
 
     public void testStateMapping() {
-        T.eq("playing", MediaDump.state(4));
-        T.eq("playing", MediaDump.state(5));
-        T.eq("stopped", MediaDump.state(1));
-        T.eq("error", MediaDump.state(7));
-        T.eq("connecting", MediaDump.state(8));
-        T.eq("buffering", MediaDump.state(10));
+        T.eq("playing", MediaDump.state(4).wire);
+        T.eq("playing", MediaDump.state(5).wire);
+        T.eq("stopped", MediaDump.state(1).wire);
+        T.eq("error", MediaDump.state(7).wire);
+        T.eq("connecting", MediaDump.state(8).wire);
+        T.eq("buffering", MediaDump.state(10).wire);
         T.eq(null, MediaDump.state(0));
         T.eq(Arrays.asList("play", "pause"), MediaDump.actions(512));
     }
@@ -115,8 +115,8 @@ public class MediaDumpTest {
     public void testAudioPlayerStateForAUid() {
         // Real: MovieBoxPro (uid 10091) playing a film without a MediaSession; system SoundPools idle.
         String d = dump("audio.players");
-        T.eq("playing", AudioDump.playerState(d, 10091));
-        T.eq("paused", AudioDump.playerState(d.replace("state:started", "state:paused"), 10091));
+        T.eq("playing", AudioDump.playerState(d, 10091).wire);
+        T.eq("paused", AudioDump.playerState(d.replace("state:started", "state:paused"), 10091).wire);
         T.eq(null, AudioDump.playerState(d.replace("state:started", "state:stopped"), 10091));
         T.eq(null, AudioDump.playerState(d.replace("state:started", "state:released"), 10091));
         T.eq(null, AudioDump.playerState(d, 1009)); // uid prefixes do not match

@@ -71,16 +71,7 @@ public final class ChangeSummary {
                 "windows_opened", opened,
                 "windows_closed", closed,
                 "ime", ime,
-                "playback_changed", playbackChanged(before.playback, after.playback),
-                "playback", after.playback);
-    }
-
-    /** A different session, state or item; the position moving on is not a change. */
-    static boolean playbackChanged(Map<String, Object> a, Map<String, Object> b) {
-        if (a == null || b == null) return a != b;
-        for (String k : new String[] {"state", "package", "title", "subtitle"}) {
-            if (!Objects.equals(a.get(k), b.get(k))) return true;
-        }
-        return false;
+                "playback_changed", Playback.changed(before.playback, after.playback),
+                "playback", Playback.json(after.playback));
     }
 }

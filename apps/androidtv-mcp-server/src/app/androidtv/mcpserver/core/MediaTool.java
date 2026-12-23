@@ -51,7 +51,7 @@ public final class MediaTool implements Tool {
                 throw tv.platform.failure(e, "the media command", false);
             }
         }, run -> {
-            String before = run.before.playback == null ? null : (String) run.before.playback.get("state");
+            Playback.State before = run.before.playback == null ? null : run.before.playback.state;
             try {
                 sent[0] = media.send(cmd, seconds, before);
             } catch (IOException e) {

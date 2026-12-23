@@ -99,10 +99,6 @@ public final class FocusTools {
                 + "this screen (epoch " + s.epochId + "). Nothing was done. Use a ref from the latest snapshot."));
     }
 
-    static boolean opaque(Snapshot s) {
-        return "opaque".equals(s.tree) || "none".equals(s.tree);
-    }
-
     /** What the navigator did, for change.action (server-authored, refs only). */
     static String describe(Navigator.Result r, int ref) {
         String d = describeRung(r, ref);
@@ -167,7 +163,7 @@ public final class FocusTools {
             final Snapshot.Item[] target = new Snapshot.Item[1];
             Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
-                if (opaque(run.before)) return refuseOpaque(tv);
+                if (!run.before.tree.readable()) return refuseOpaque(tv);
                 target[0] = resolve(tv, run.before, ref, epoch);
                 Snapshot.Item t = target[0];
                 if (!t.focusable && !t.has(UiNode.ACT_FOCUS)) {
@@ -206,7 +202,7 @@ public final class FocusTools {
             TvState.Check check = run -> {
                 Snapshot s = run.before;
                 if (ref != 0) {
-                    if (opaque(s)) return refuseOpaque(tv);
+                    if (!s.tree.readable()) return refuseOpaque(tv);
                     target[0] = resolve(tv, s, ref, epoch);
                     if (!target[0].enabled) {
                         return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] is disabled and "

@@ -263,23 +263,7 @@ public final class TvState {
      * possible now. What plays does not matter: right after a link opens, a session can still be the last page's.
      */
     public boolean needsSight(Snapshot s) {
-        return ("opaque".equals(s.tree) || "none".equals(s.tree)) && platform.screenshots().available();
-    }
-
-    /**
-     * Playing, with transport actions (or the foreground app's started audio player). YouTube on the MiTV leaves a
-     * session "playing" with no actions (and a position of hours) after playback ended, over a still results page: that
-     * one does not count. Nor does audio of an unknown app: it may be music behind a page that is still loading.
-     */
-    static boolean videoPlaying(Map<String, Object> p) {
-        if (!playing(p)) return false;
-        if ("audio".equals(p.get("source"))) return p.get("package") != null;
-        Object actions = p.get("actions");
-        return actions instanceof java.util.List && !((java.util.List<?>) actions).isEmpty();
-    }
-
-    private static boolean playing(Map<String, Object> p) {
-        return p != null && "playing".equals(p.get("state"));
+        return !s.tree.readable() && platform.screenshots().available();
     }
 
     /**
@@ -289,7 +273,7 @@ public final class TvState {
      */
     public boolean stillScreen(long deadline) throws InterruptedException {
         long t0 = device.uptimeMs();
-        BooleanSupplier playing = () -> playing(platform.media().playback(PLAYBACK_TTL_MS));
+        BooleanSupplier playing = () -> Playback.isPlaying(platform.media().playback(PLAYBACK_TTL_MS));
         if (playing.getAsBoolean()) deadline = Math.min(deadline, t0 + STILL_MAX_MS);
         int[] grabs = {0};
         Screenshots screen = platform.screenshots();
@@ -302,7 +286,7 @@ public final class TvState {
             }
         }, device, playing, STILL_QUIET_MS, deadline);
         log.info("still screen: " + r + " after " + (device.uptimeMs() - t0) + " ms, " + grabs[0] + " grabs");
-        return !ScreenStill.MOVING.equals(r) || videoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
+        return !ScreenStill.MOVING.equals(r) || Playback.isVideoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
     }
 
     /**
@@ -314,13 +298,7 @@ public final class TvState {
         if (fg != null) return fg;
         UiScreen s = device.capture();
         if (s == null) return null;
-        long screenArea = (long) Math.max(1, s.width) * Math.max(1, s.height);
-        UiScreen.Window top = null;
-        for (UiScreen.Window w : s.windows) {
-            long area = (long) Math.max(0, w.bounds[2] - w.bounds[0]) * Math.max(0, w.bounds[3] - w.bounds[1]);
-            if (!"app".equals(w.type) || w.packageName == null || area * 2 < screenArea) continue;
-            if (top == null || w.layer > top.layer) top = w;
-        }
+        UiScreen.Window top = s.topMost(w -> "app".equals(w.type) && w.packageName != null);
         return top == null ? null : top.packageName;
     }
 
@@ -328,13 +306,7 @@ public final class TvState {
     boolean onTop(String pkg) {
         UiScreen s = device.capture();
         if (s == null) return true; // cannot tell; the after-snapshot will report permission-missing
-        long screenArea = (long) Math.max(1, s.width) * Math.max(1, s.height);
-        UiScreen.Window top = null;
-        for (UiScreen.Window w : s.windows) {
-            long area = (long) Math.max(0, w.bounds[2] - w.bounds[0]) * Math.max(0, w.bounds[3] - w.bounds[1]);
-            if (area * 2 < screenArea || "ime".equals(w.type)) continue;
-            if (top == null || w.layer > top.layer) top = w;
-        }
+        UiScreen.Window top = s.topMost(w -> !"ime".equals(w.type));
         return top == null || pkg.equals(top.packageName);
     }
 
