@@ -199,7 +199,13 @@ export async function renameAction(request: Request, env: Env): Promise<Response
   if (r instanceof Response) return r;
   const name = cleanTvName(r.form.get("name"));
   if (!name) return messagePage("Not renamed", "A TV name has 1 to 40 characters.", 400);
-  if (!(await renameTv(env.DB, r.user.id, String(r.form.get("tv_id") ?? ""), name))) return messagePage("Not found", "No such TV.", 404);
+  const tvId = String(r.form.get("tv_id") ?? "");
+  if (!(await renameTv(env.DB, r.user.id, tvId, name))) return messagePage("Not found", "No such TV.", 404);
+  try {
+    await env.TV_LINK.get(env.TV_LINK.idFromName(tvId)).sendName();
+  } catch {
+    // renamed all the same: the TV gets its name at its next hello
+  }
   return seeOther("/");
 }
 

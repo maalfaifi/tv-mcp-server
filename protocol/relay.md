@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.2", "server": "0.4.2"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.3", "server": "0.4.3"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.4.2", "server": "0.4.2", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.3", "server": "0.4.3", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
@@ -78,6 +78,12 @@ TV → relay, answer:
 ```
 Notification (`rpc` has no `id`): TV sends `{"type": "rpc_result", "id": "…", "rpc": null}`. TV may answer several
 requests concurrently, any order.
+
+Relay → TV, after each hello and whenever the owner renames the TV:
+```json
+{"type": "name", "name": "Living Room"}
+```
+Relay's name is the only one: TV stores it over the one from pairing and shows it. TVs up to 0.4.2 ignore this frame.
 
 Relay → TV: `{"type": "unpaired"}` then close 4401 (user unpaired TV on relay).
 
