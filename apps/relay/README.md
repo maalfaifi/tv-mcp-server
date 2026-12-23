@@ -2,25 +2,27 @@
 
 Developer README for `apps/relay`: layout, develop, test.
 
-## Purpose
+Cloudflare Worker: chat apps (Claude, ChatGPT, Gemini; web/phone) drive a paired Android TV from anywhere.
 
-Cloudflare Worker: chat apps (Claude, ChatGPT, Gemini; web/phone) drive paired Android TV from anywhere. Design:
-[remote relay](../../docs/architecture/remote-relay.md). TV wire contract: [protocol/relay.md](../../protocol/relay.md).
-Deploy: [deploy the relay](../../docs/guides/deploy-relay.md). Use: [connect chat apps](../../docs/getting-started/connect-chat-apps.md).
+- How it works, sign-in, consent, limits: [remote relay](../../docs/architecture/remote-relay.md)
+- Free/Pro, coupons, PayPal: [plans and payments](../../docs/architecture/plans-and-payments.md)
+- TV endpoints, tool errors: [protocol/relay.md](../../protocol/relay.md)
+- Set up, deploy, secrets: [deploy the relay](../../docs/guides/deploy-relay.md)
+- Use: [connect chat apps](../../docs/getting-started/connect-chat-apps.md)
 
-- `/mcp`: MCP Streamable HTTP (stateless, JSON), OAuth 2.1 bearer tokens. Tools = TV contract (`protocol/bundle.py`) + optional `tv` arg, plus `list_tvs`. Tool errors: `tv-offline`, `contract-mismatch`, `unknown-tv`, `timeout`, `plan-limit`. `initialize` ignores `MCP-Protocol-Version` header (Gemini sends `2025-11-25`; ChatGPT's first request sends `2026-07-28`, gets 400, falls back to `2025-06-18`).
-- IR remotes: accounts linking a Tuya cloud project (account page `#ir`) also get `ir_remotes`, `ir_send`, `ir_channel`, `ir_ac`, run by relay against Tuya's IR Control Hub API. Off unless Worker secret `TUYA_KEY_SECRET` set (`wrangler secret put TUYA_KEY_SECRET`, 32+ random chars); seals stored Access Secrets, so changing it = users re-enter keys.
-- OAuth (`@cloudflare/workers-oauth-provider`): `/register` (DCR), `/authorize` (own consent page), `/token` (PKCE, refresh), Client ID Metadata Documents, RFC 9728 metadata under `/.well-known/`. `/register`: 60/h per IP, then 429. Access tokens 1 h; grant ends 90 days after last refresh.
-- Consent: every app on a remote host gets red warning + required "I started this connection" checkbox. Self-registered app (DCR: Gemini) named by redirect host; CIMD app (Claude, ChatGPT) by name + domain. No host exempt: domain proves who publishes an app, not that its name is honest.
-- Pages: `/` signed out (landing) or signed in (account: next step, TVs, AI apps with MCP URL, Plan with redeem form + subscription, Security with passkeys (add, list, remove), sign out, sign out everywhere, delete account), `/pair` (link TV by code), `/authorize` (consent), `/pricing`, `/privacy`, `/terms`, `/.well-known/security.txt` (contact: `CONTACT_EMAIL`, `src/pages/brand.ts`). Delete account, add/remove passkey, approve AI app need sign-in from last 10 min (`RECENT_MINUTES`, `src/sessions.ts`); removing a passkey (never the last) signs out other browsers. Signing in replaces browser's old session. Revoked tokens may work ~1 min more elsewhere (KV eventually consistent). Sign-in = passkeys (WebAuthn, user verification required). Per IP: 10 sign-up starts/day, 60 sign-in starts/h, then 429.
-- `/pair`: code in URL (TV's QR) cut to first half by redirect; person types last 4 letters from TV. Then review (model, pairing age, warning) and Link TV / Not my TV. 10 wrong codes per user block 15 min.
-- Daily Cron Trigger (`wrangler.jsonc`): deletes expired pairings, challenges, sessions, rate-limit counters; checks overdue subscriptions.
-- `POST /paypal/webhook`: PayPal subscription events, verified with PayPal.
-- TV endpoints: `POST /tv/init`, `POST /tv/token`, `POST /tv/unpair`, `GET /tv/connect` (WebSocket).
-- `TvLink` Durable Object (SQLite-backed, one per `tv_id`) holds TV socket (hibernation API).
-- D1: users, passkeys, sessions, WebAuthn challenges, tvs, user_tvs, pairings, rate limits, coupons, coupon redemptions, subscriptions, Tuya links (`migrations/`). KV `OAUTH_KV`: OAuth clients, grants, tokens (hashed by library).
+## Routes
 
-Sign-up: first account ever may register; after that only with `ALLOW_SIGNUP` = `"true"` (`wrangler.jsonc` `vars`). Secrets at rest = SHA-256 hashes (device codes, device secrets, session ids). Logs: tool name, `tv_id`, duration, outcome only.
+| Route | What |
+|---|---|
+| `/mcp` | MCP Streamable HTTP (stateless, JSON), OAuth 2.1 bearer tokens. `initialize` ignores the `MCP-Protocol-Version` header (Gemini sends `2025-11-25`); other methods answer 400 to an unknown one (ChatGPT's first request sends `2026-07-28`, then falls back to `2025-06-18`) |
+| `/authorize`, `/register`, `/token`, `/.well-known/*` | OAuth (`@cloudflare/workers-oauth-provider`), own consent page |
+| `/` | Signed out: landing. Signed in: account (TVs, AI apps, plan, IR remotes, security) |
+| `/pair` | Link a TV by code |
+| `/pricing`, `/privacy`, `/terms`, `/.well-known/security.txt`, `/apk` | Public pages, TV app download |
+| `/tv/*` | TV: pairing, unpairing, WebSocket |
+| `/paypal/webhook` | PayPal subscription events, verified with PayPal |
+
+Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit counters; checks overdue subscriptions.
 
 ## Layout
 
@@ -54,7 +56,7 @@ Sign-up: first account ever may register; after that only with `ALLOW_SIGNUP` = 
 
 ## Plans and coupons
 
-Free: daily relay-call limit (`FREE_CALLS_PER_DAY`, `src/plans.ts`); Pro: none. Rules: [plans](../../docs/architecture/subscriptions-proposal.md). Owner tool works on D1 via wrangler; needs Node 24.2+, always `--local` or `--remote`:
+Free: daily relay-call limit (`FREE_CALLS_PER_DAY`, `src/plans.ts`); Pro: none. Rules: [plans](../../docs/architecture/plans-and-payments.md). Owner tool works on D1 via wrangler; needs Node 24.2+, always `--local` or `--remote`:
 
 ```
 node scripts/coupons.mjs mint --days 30 --uses 1 --count 5 --redeem-by 2027-01-31 --label "reddit" --local

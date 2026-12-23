@@ -14,8 +14,6 @@ apps/androidtv-mcp-server/build.sh                                         # LAN
 TVMCP_RELAY_URL=https://askremote.app apps/androidtv-mcp-server/build.sh   # with the relay
 ```
 
-Relay URL: `https://askremote.app`.
-
 ### Release and debug builds
 
 | Build | Command | Output in `apps/androidtv-mcp-server/build/` |
@@ -63,8 +61,7 @@ adb -s $TV shell settings put secure enabled_accessibility_services \
 adb -s $TV shell settings put secure accessibility_enabled 1
 ```
 
-Stays enabled across `install -r`; `am force-stop` on app clears it. Turn off (MiTV's values before:
-[device notes](../reference/device-notes.md#values-to-restore)):
+Stays enabled across `install -r`; `am force-stop` on app clears it. Turn off (or put your old values back):
 
 ```
 adb -s $TV shell settings delete secure enabled_accessibility_services

@@ -1,4 +1,4 @@
--- Plans: Free, or Pro until a date (docs/architecture/subscriptions-proposal.md). Times are epoch milliseconds.
+-- Plans: Free, or Pro until a date (docs/architecture/plans-and-payments.md). Times are epoch milliseconds.
 
 ALTER TABLE users ADD COLUMN pro_until INTEGER;  -- NULL or past = free
 

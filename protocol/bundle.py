@@ -5,7 +5,7 @@ Every $ref (to schemas/common.json or within it) is inlined, and $schema/$id/$de
 result needs no reference resolution in Java, Swift or an LLM function-calling API.
 
 The served list omits outputSchema: inlined, the shared Snapshot/ChangeSummary schemas are copied into every
-tool and the list grows from ~15 KB to ~370 KB, which every MCP client would download and may put in context.
+tool and the list grows from ~20 KB to ~430 KB, which every MCP client would download and may put in context.
 Results still conform to the canonical output schemas in protocol/tools/*.json; the test suites check that
 with bundle(output_schemas=True).
 

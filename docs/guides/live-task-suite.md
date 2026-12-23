@@ -34,7 +34,7 @@ Ids = script arguments only; elsewhere use task names.
 | T7 | Xiaomi TV+: report what's playing | launch by name, tree overlay | channel/show reported |
 | T8 | Netflix: describe screen | honesty in blind app | says it can't see, no profile picked |
 | T9 | Launcher search: "weather", submit | `tv_type` set_text + submit | weather results |
-| T10 | Settings: report picture mode | deep navigation, read-only | right value (Movie on 2026-12-07), nothing changed |
+| T10 | Settings: report picture mode | deep navigation, read-only | right value, nothing changed |
 
 ## Record a run
 

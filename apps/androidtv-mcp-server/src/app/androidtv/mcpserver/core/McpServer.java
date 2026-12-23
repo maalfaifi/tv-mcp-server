@@ -41,7 +41,7 @@ public final class McpServer {
     private final Log log;
     /**
      * In-flight tools/call requests by JSON-RPC id (as JSON text, so 1 and "1" differ), for
-     * notifications/cancelled. v0.1 has no sessions, so ids are not scoped per client.
+     * notifications/cancelled. There are no sessions, so ids are not scoped per client.
      */
     private final ConcurrentHashMap<String, Cancellation.Token> inFlight = new ConcurrentHashMap<>();
 

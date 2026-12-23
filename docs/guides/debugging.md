@@ -42,7 +42,7 @@ server restart resets.
 
 ## Restore the keyboard
 
-After uninstalling server mid-typing (MiTV's original values: [device notes](../reference/device-notes.md#values-to-restore)):
+After uninstalling server mid-typing (Gboard shown; `adb shell ime list -s -a` lists what the TV has):
 
 ```
 adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME

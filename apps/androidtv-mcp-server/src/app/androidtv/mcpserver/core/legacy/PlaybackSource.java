@@ -30,7 +30,7 @@ public final class PlaybackSource {
     private final Device device;
     private final Reading sessions = new Reading(SERVICE);
     private final Reading audio = new Reading(AUDIO_SERVICE);
-    /** How long the last dumpsys took (ms), for logs and the README's measurements. */
+    /** How long the last dumpsys took (ms), for logs and measurements. */
     public volatile long lastCostMs = -1;
 
     public PlaybackSource(LocalAdb adb, Device device) {

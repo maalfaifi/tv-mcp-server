@@ -1,6 +1,6 @@
 // Plans: Free has a daily number of relay calls, Pro has no limit. The only module that decides who has Pro: until
 // the later of `users.pro_until` (coupons, grants) and the paid time of a subscription (subscriptions.ts).
-// Design: docs/architecture/subscriptions-proposal.md.
+// Design: docs/architecture/plans-and-payments.md.
 import { couponCodeHash } from "./coupon-code";
 import { hit, rateLimit, rateWindow, type Subscription, type User } from "./db";
 import { now, randomToken } from "./util";

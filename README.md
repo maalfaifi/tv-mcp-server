@@ -30,11 +30,11 @@ Prefer to run everything yourself? [Deploy your own relay](docs/guides/deploy-re
 ## What it can do
 
 - See what's on screen: apps, menus, rows, focused item, playback.
-- Move, select, type, press any remote key, go back or home.
+- Move, select, type, press remote keys, go back or home.
 - Launch apps, open links, control playback and volume, take screenshots.
 
-Full list: 16 `tv_*` tools, [protocol](protocol/README.md). Works best on apps with a readable layout (most of them);
-[capabilities](docs/reference/capabilities.md) has the details.
+Full list: 16 `tv_*` tools, [protocol](protocol/README.md). Works best on apps with a readable layout; in others, such as
+YouTube, the AI works from screenshots. What needs USB debugging: [capabilities](docs/reference/capabilities.md).
 
 ## Safety and privacy
 
@@ -43,7 +43,7 @@ Full list: 16 `tv_*` tools, [protocol](protocol/README.md). Works best on apps w
 - **Your TV, your model.** The TV app only carries out commands; the AI runs in your own Claude, ChatGPT or Gemini.
 - Relay privacy: [privacy policy](https://askremote.app/privacy).
 
-Tested on one Android 10 TV (Xiaomi). Other Android TV / Google TV devices should work; reports welcome.
+Tested on a Xiaomi (Android 10) and a TCL (Android 12). Other Android TV / Google TV devices should work; reports welcome.
 
 ## How it works
 

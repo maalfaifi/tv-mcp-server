@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.3.0", "server": "<versionName>"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.0", "server": "0.4.0"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.3.0", "server": "0.3.0", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.0", "server": "0.4.0", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
@@ -91,11 +91,17 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
 contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tool `list_tvs`.
-Tool errors:
-- Offline TV: `tv-offline`.
+`guide` is answered by the relay itself, with its own
+section added, even when the TV is offline. `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
+version understands.
+
+Tool errors, besides the TV's own:
+- `tv-offline` (retryable): TV off, asleep, silent too long, or its connection dropped during the call (outcome unknown).
+- `timeout` (retryable): no answer in 30 s (`wait_for`: its `timeout_s` + 5 s); outcome unknown.
+- `unknown-tv`: no TV paired, no such name, or several TVs and no `tv`; `details.tvs` lists the names.
 - TV contract minor differs from relay's bundle: `contract-mismatch` (0.4 relay also serves 0.3 TVs).
 - Account over daily relay calls: `plan-limit`, not retryable, `details` = `{"limit": 100, "resets_at": "<ISO 8601>"}`;
-  call never reaches TV ([plans](../docs/architecture/subscriptions-proposal.md)).
+  call never reaches TV ([plans](../docs/architecture/plans-and-payments.md)).
 
 IR remotes: account that linked a Tuya (Smart Life) cloud project on account page also gets relay tools `ir_remotes`,
 `ir_send`, `ir_channel`, `ir_ac`. Relay runs them itself against Tuya's IR Control Hub API: never reach TV, work

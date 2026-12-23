@@ -1,6 +1,6 @@
 # Architecture overview
 
-TV executes, any MCP client is the agent. Why: [decisions](decisions.md). Old draft: [archive](archive/architecture-draft.md).
+TV executes, any MCP client is the agent. Why: [decisions](decisions.md).
 
 ## Shape
 
@@ -29,7 +29,7 @@ subscriptions, sign-in/out, account switches, settings changes) + client's own a
 
 - **Perception**: AccessibilityService reads every interactive window → snapshot with refs, rows, focus, perception
   grade. Every action returns change summary.
-- **Input**: TV's own `adbd` (`127.0.0.1:5555`) when link up, else accessibility + AudioManager:
+- **Input**: accessibility + AudioManager; with USB debugging on, the TV's own `adbd` adds what those lack:
   [input paths](input-paths.md).
 - **Navigation**: `tv_focus`/`tv_select` move focus on device (`ACTION_FOCUS`, else predicted D-pad path, else
   stepped presses). Model acts by ref, never counts arrows.
@@ -41,7 +41,6 @@ More: [server internals](../reference/server-internals.md), [tool contract](../.
 | Component | Where | Notes |
 |---|---|---|
 | Tool contract | [`protocol/`](../../protocol/README.md) | JSON Schema, language-neutral; [`VERSION`](../../protocol/VERSION) |
-| TV server | [`apps/androidtv-mcp-server/`](../../apps/androidtv-mcp-server/README.md) | all 16 tools |
-| Relay | [`apps/relay/`](../../apps/relay/README.md) | Cloudflare Worker |
-| Agent host (Python, CLI, LAN web chat, own LLM) | `apps/host/` | postponed, doesn't exist |
-| iOS app (host, Swift port) | `apps/ios/` | later, doesn't exist |
+| TV server | [`apps/androidtv-mcp-server/`](../../apps/androidtv-mcp-server/README.md) | Android app, Java |
+| Relay | [`apps/relay/`](../../apps/relay/README.md) | Cloudflare Worker, TypeScript |
+| Brand | [`design/`](../../design/) | colours and glass for both apps ([design language](../reference/design-language.md)) |

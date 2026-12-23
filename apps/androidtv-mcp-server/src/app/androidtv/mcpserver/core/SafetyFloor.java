@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  *
  * <p>Context (section 9.2): the target's label and detail, its row title, system dialog text and the window
  * title; on a profile or account picker ("Who's watching?") every element is an account switch. Two
- * server decisions, both documented in apps/androidtv-mcp-server/README.md:
+ * server decisions, both documented in docs/reference/server-internals.md:
  * <ul>
  * <li>Inside a system Settings package, menu entries are navigation ("plain menu navigation inside Settings is
  *     not flagged"): toggles, sliders, checkable items (and rows that contain one: Settings draws a row's
@@ -323,7 +323,7 @@ public final class SafetyFloor {
     private static final String[] DEBUGGING_WORDS = {"debugging", "تصحيح"};
 
     /**
-     * Granting a system prompt is a settings change (a server decision, documented in apps/androidtv-mcp-server/README.md):
+     * Granting a system prompt is a settings change (a server decision, documented in docs/reference/server-internals.md):
      * "Allow" (and its variants: "Always allow", "Allow only while using the app", "السماح") on a permission
      * prompt, and "Allow"/"OK"/"Always allow" on System UI's "Allow USB debugging?" prompt, which hands an ADB
      * key full control of the TV. "Deny" and "Cancel" are never flagged.

@@ -1,6 +1,6 @@
 # Documentation
 
-Docs say how things work.
+Docs say how things work today; history is in git. Each fact has one home, others link to it.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Docs say how things work.
 - [Model's guide](../protocol/guide.md): served to models as MCP instructions
 - [Capabilities](reference/capabilities.md): per tool, with/without USB debugging, per Android version
 - [Server internals](reference/server-internals.md): how server implements each area
-- [Device notes: Xiaomi MiTV, TCL](reference/device-notes.md): timings, quirks, values to restore
+- [Device notes: Xiaomi MiTV, TCL](reference/device-notes.md): timings, quirks
 - [Design language](reference/design-language.md): frosted glass, colour tokens
 
 ## Architecture
@@ -31,5 +31,4 @@ Docs say how things work.
 - [Decisions](architecture/decisions.md): what and why
 - [Input paths](architecture/input-paths.md): ADB vs accessibility
 - [Remote relay](architecture/remote-relay.md)
-- [Plans: Free / Pro](architecture/subscriptions-proposal.md): limit, coupons, PayPal
-- [Archived draft](architecture/archive/architecture-draft.md): superseded
+- [Plans and payments](architecture/plans-and-payments.md): limit, coupons, PayPal
