@@ -32,7 +32,7 @@ public class AppReleaseTest {
         T.eq("0.4.2", ask(HttpResponse.empty(200).header("X-App-Version", "0.4.2")));
         T.eq(1, seen.size());
         T.eq("HEAD", seen.get(0).method);
-        T.eq("/apk", seen.get(0).target);
+        T.eq("/askremote.apk", seen.get(0).target);
         T.eq("AskRemote", seen.get(0).header("user-agent"));
         T.eq(null, seen.get(0).header("authorization"));
     }

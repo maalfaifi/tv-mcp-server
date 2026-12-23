@@ -354,9 +354,9 @@ public class HomePageTest {
     }
 
     public void testUpdateWithoutTheDownloaderSaysWhatToDo() {
-        page.updatePressed("https://relay.test/apk", false);
-        T.eq("To update, install the Downloader app on this TV, then enter relay.test/apk in it.", page.updateNote());
-        page.updatePressed("https://relay.test/apk", true);
+        page.updatePressed("https://relay.test/askremote.apk", false);
+        T.eq("To update, install the Downloader app on this TV, then enter relay.test/askremote.apk in it.", page.updateNote());
+        page.updatePressed("https://relay.test/askremote.apk", true);
         T.eq(null, page.updateNote());
     }
 

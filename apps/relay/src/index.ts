@@ -55,6 +55,7 @@ const routes: Record<string, Partial<Record<"GET" | "HEAD" | "POST", Handler>>> 
   "/tv/connect": { GET: tvConnect },
   "/apk": { GET: apkDownload, HEAD: apkDownload },
   "/apk/": { GET: apkDownload, HEAD: apkDownload },
+  "/askremote.apk": { GET: apkDownload, HEAD: apkDownload },
 };
 
 // JSON endpoints called by the pages' script: same-origin only (CSRF).
