@@ -1,7 +1,7 @@
 {
   "name": "volume",
   "title": "Change volume",
-  "description": "Change the TV volume directly. Use key for navigating on-screen menus. Only set takes a level (0-100). Omitting it for set or sending it for another action returns bad-args. Returns the resulting volume with a null level if the TV cannot report it, for example with an HDMI soundbar. In that case set returns action-unsupported. Try up or down instead.",
+  "description": "Change the TV volume directly. Use key for navigating on-screen menus. Only set takes a level (0-100). Omitting it for set or sending it for another action returns bad-args. Returns the resulting volume, or an unknown level if the TV cannot report it, for example with an HDMI soundbar. In that case set returns action-unsupported. Try up or down instead.",
   "inputSchema": {
     "type": "object",
     "properties": {

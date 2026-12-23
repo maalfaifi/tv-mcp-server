@@ -9,8 +9,8 @@
       "keys": {"description": "Instead of key: up to 10 keys pressed in order in one call, with a short pause between them (no full settle per key). Repeat an item to press it again. At most one CENTER, and only as the last key; times and long_press do not apply.", "type": "array", "items": {"$ref": "../schemas/common.json#/$defs/Key"}, "minItems": 1, "maxItems": 10},
       "times": {"description": "With key only: number of presses, sent quickly in sequence.", "type": "integer", "minimum": 1, "maximum": 10, "default": 1},
       "long_press": {"description": "Hold the key (~1 s), e.g. CENTER to open a context menu. Requires times 1.", "type": "boolean", "default": false},
-      "confirmed": {"description": "Set to true ONLY when repeating a call that returned needs-confirmation, after the user explicitly said yes to that exact action. Never set it on your own.", "type": "boolean", "default": false},
-      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+      "confirmed": {"description": "True ONLY to repeat a call that returned needs-confirmation, after the user said yes to that exact action.", "type": "boolean", "default": false},
+      "screenshot": {"description": "Attach a screenshot taken after the action.", "type": "boolean", "default": false}
     },
     "required": [],
     "additionalProperties": false

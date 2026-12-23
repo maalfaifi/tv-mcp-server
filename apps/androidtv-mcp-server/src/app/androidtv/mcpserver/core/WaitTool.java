@@ -112,6 +112,6 @@ public final class WaitTool implements Tool {
         Map<String, Object> change = ChangeSummary.diff("Waited for " + condition, before, after, waited, true);
         Map<String, Object> sc = Json.obj("met", true, "waited_ms", waited, "change", change);
         if (after.epochId != before.epochId) sc.put("snapshot", after.json);
-        return ToolResult.ok(Render.change(change, after, null), sc);
+        return ToolResult.ok(Render.change(sc, after, null), sc);
     }
 }

@@ -24,6 +24,7 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
 
 ## Build, test, install
 - Tests: `scripts/test.sh` from repo root (protocol, design, Java, contract, relay).
+- Token cost: `scripts/count-tokens.py` (after the Java tests).
 - Live suite (uses TV): `scripts/live-suite.sh [T1 ...]`, docs/guides/live-task-suite.md.
 - Build: `apps/androidtv-mcp-server/build.sh`; `TVMCP_RELAY_URL=<relay>` for relay; `TVMCP_DEBUG=1` → debuggable APK.
   docs/guides/build-and-install.md.

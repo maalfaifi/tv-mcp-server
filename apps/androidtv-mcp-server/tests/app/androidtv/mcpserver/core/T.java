@@ -4,6 +4,9 @@ import java.util.Objects;
 
 /** Minimal assertions for the main-based test runner (no JUnit: nothing may be downloaded). */
 public final class T {
+    /** Put in a tools/call's params to get a success's structuredContent too (protocol/README.md section 7.2). */
+    public static final String DATA = "\"_meta\":{\"tvmcp/structured\":true},";
+
     private T() {}
 
     public static void check(boolean condition, String message) {

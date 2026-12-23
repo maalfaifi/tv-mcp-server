@@ -18,13 +18,11 @@ public final class InfoTool implements Tool {
     static final long INITIAL_EPOCH = 1;
 
     private final Bundle bundle;
-    private final ToolRegistry registry;
     private final Supplier<DeviceInfo> device;
     private final TvState tv;
 
-    public InfoTool(Bundle bundle, ToolRegistry registry, Supplier<DeviceInfo> device, TvState tv) {
+    public InfoTool(Bundle bundle, Supplier<DeviceInfo> device, TvState tv) {
         this.bundle = bundle;
-        this.registry = registry;
         this.device = device;
         this.tv = tv;
     }
@@ -108,9 +106,6 @@ public final class InfoTool implements Tool {
                 .append(", screenshot ").append(yes(works.screenshots))
                 .append(", events no.\n");
         for (String line : works.lines) sb.append(line).append('\n');
-        sb.append("Tools that work in this server build: ")
-                .append(String.join(", ", registry.implementedNames()))
-                .append(". Every other tool returns action-unsupported until the server on the TV is updated.\n");
         if (now != null) {
             sb.append("Foreground app: ").append(Render.appLine((Map<String, Object>) now.json.get("app")))
                     .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree).append(").");

@@ -20,7 +20,7 @@ public class TypeToolTest {
     }
 
     private Map<String, Object> call(String tool, String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\""
                 + tool + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
@@ -59,6 +59,7 @@ public class TypeToolTest {
         T.eq(Json.obj("ref", q, "value", "lofi", "method", "set_text"), field(r));
         String action = (String) map(sc(r).get("change")).get("action");
         T.eq("Typed 4 characters into [" + q + "] (set_text)", action);
+        T.contains((String) map(((List<?>) r.get("content")).get(0)).get("text"), "\nField [" + q + "] = \"lofi\"\n");
         T.eq("lofi", tv.values.get("q"));
         T.eq(LATIN_ONLY, tv.adb.ran); // the keyboard was never switched
     }
@@ -458,7 +459,7 @@ public class TypeToolTest {
     }
 
     private Map<String, Object> typeOn(McpServer s, String args) {
-        return map(s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"type\","
+        return map(s.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":\"type\","
                 + "\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8)).body.get("result"));
     }
 

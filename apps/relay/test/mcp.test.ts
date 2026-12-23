@@ -105,10 +105,11 @@ describe("/mcp tools/call", () => {
     await pairTv(user);
     const { access_token } = await getAccessToken(user);
     const { instructions } = (await rpc(await mcp(access_token, "initialize", { protocolVersion: "2025-06-18" }))).result;
+    expect(instructions.length).toBeLessThanOrEqual(4096); // Claude Code cuts the rest
     for (const args of [{}, { tv: "living_room" }]) {
       const { result } = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: args }));
       expect(result.content).toEqual([{ type: "text", text: instructions }]);
-      expect(result.structuredContent).toEqual({ guide: instructions, contract_version: bundle.contract_version });
+      expect(result.structuredContent).toBeUndefined(); // sent once
     }
     const bad = await rpc(await mcp(access_token, "tools/call", { name: "guide", arguments: { extra: true } }));
     expect(bad.result).toMatchObject({ isError: true, structuredContent: { error: { code: "bad-args" } } });
@@ -129,9 +130,9 @@ describe("/mcp tools/call", () => {
     expect(res).toEqual({ jsonrpc: "2.0", id: "abc-1", result: { content: [{ type: "text", text: "ok" }], structuredContent: { ok: true } } });
     expect(seen[0]).toEqual({ jsonrpc: "2.0", id: "abc-1", method: "tools/call", params: { name: "key", arguments: { key: "DOWN" } } });
     // No tv argument with one TV works too.
-    const res2 = await rpc(await mcp(access_token, "tools/call", { name: "snapshot", arguments: {} }, 42));
+    const res2 = await rpc(await mcp(access_token, "tools/call", { name: "snapshot", arguments: {}, _meta: { "tvmcp/structured": true } }, 42));
     expect(res2.id).toBe(42);
-    expect(seen[1]).toMatchObject({ id: 42, params: { name: "snapshot", arguments: {} } });
+    expect(seen[1]).toMatchObject({ id: 42, params: { name: "snapshot", arguments: {}, _meta: { "tvmcp/structured": true } } });
   });
 
   it("forwards media and volume as cmd for older TVs and rejects ambiguous arguments", async () => {

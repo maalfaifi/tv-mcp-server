@@ -12,7 +12,7 @@ public final class ServerFactory {
         tv.log = log;
         ToolRegistry registry = new ToolRegistry(bundle.tools);
         registry.implement("guide", new GuideTool(bundle));
-        registry.implement("info", new InfoTool(bundle, registry, info, tv));
+        registry.implement("info", new InfoTool(bundle, info, tv));
         registry.implement("snapshot", new SnapshotTool(tv));
         registry.implement("list_apps", new AppTools.ListApps(tv));
         registry.implement("launch", new AppTools.Launch(tv));

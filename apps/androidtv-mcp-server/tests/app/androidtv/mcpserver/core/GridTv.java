@@ -58,6 +58,20 @@ final class GridTv implements Device {
     static final String[] MENU = {"Open", "Move", "Remove from favorites"};
     /** ACTION_CLICK presses the node (else it is refused). */
     boolean clickWorks;
+    /**
+     * ACTION_CLICK is accepted and does nothing on an element without focus, or that got it less than 250 ms ago,
+     * like in TCL's Settings.
+     */
+    boolean clickNeedsFocus;
+    /** A first-row card shows one more text from when it first has focus. */
+    String grows;
+    private final Set<String> grown = new HashSet<>();
+    /** Node ids that took a click, and the items they showed at that moment. */
+    final List<String> clicked = new ArrayList<>();
+    final List<String> clickedItems = new ArrayList<>();
+    /** Items (by their name in the row) that show no text; and those that show none only while focused. */
+    final Set<String> blank = new HashSet<>();
+    final Set<String> blankFocused = new HashSet<>();
     /** Leanback rows remember their selection; false: nearest column. */
     boolean rememberRow = true;
     /** Drop every n-th key (0 = never), counted over all keys. */
@@ -240,9 +254,15 @@ final class GridTv implements Device {
                 int l = 108 + slot * CARD_STEP;
                 if (l >= 1920) break;
                 String id = r.fixed ? "p" + tab + "r" + i + "s" + slot : "p" + tab + "r" + i + "i" + j;
-                UiNode c = SnapshotTest.card(id, r.labels[j], l, top, l + CARD_W, top + 140);
-                c.focused = fr == i + 1 && r.sel == j;
+                boolean focused = fr == i + 1 && r.sel == j;
+                boolean silent = blank.contains(r.labels[j]) || focused && blankFocused.contains(r.labels[j]);
+                UiNode c = SnapshotTest.card(id, silent ? "" : r.labels[j], l, top, l + CARD_W, top + 140);
+                c.focused = focused;
                 c.actions |= UiNode.ACT_LONG_CLICK;
+                if (c.focused && i == 0) grown.add(id);
+                if (grows != null && grown.contains(id)) {
+                    c.children.add(SnapshotTest.text(id + "more", grows, l, top, l + CARD_W, top + 140));
+                }
                 list.children.add(c);
             }
             ch.children.add(list);
@@ -294,13 +314,19 @@ final class GridTv implements Device {
         return s;
     }
 
+    private boolean takesClick(Snapshot.Item it) {
+        return it.label.equals(focusedLabel()) && now - lastChange >= 250;
+    }
+
     @Override
     public boolean nodeAction(int windowId, String nodeId, int action) {
         nodeActions.add((action == UiNode.ACT_CLICK ? "click " : "focus ") + nodeId);
         if (action == UiNode.ACT_CLICK) {
             if (!clickWorks) return false;
+            clicked.add(nodeId);
+            clickedItems.add(itemAt(nodeId));
             for (Snapshot.Item it : SnapshotBuilder.build(capture(), new RefRegistry(), SnapshotTest.options()).items.values()) {
-                if (it.nodeId.equals(nodeId)) pressed.add(it.label);
+                if (it.nodeId.equals(nodeId) && (!clickNeedsFocus || takesClick(it))) pressed.add(it.label);
             }
             return true;
         }
@@ -311,12 +337,25 @@ final class GridTv implements Device {
             fr = 0;
             return true;
         }
-        int r = Integer.parseInt(nodeId.substring(nodeId.indexOf('r') + 1, nodeId.lastIndexOf(nodeId.contains("s") ? 's' : 'i')));
-        int j = Integer.parseInt(nodeId.substring(nodeId.lastIndexOf(nodeId.contains("s") ? 's' : 'i') + 1));
-        Row row = rows().get(r);
-        fr = r + 1;
-        row.sel = row.fixed ? row.sel + j : j;
+        int[] at = place(nodeId);
+        fr = at[0] + 1;
+        rows().get(at[0]).sel = at[1];
         return true;
+    }
+
+    /** Row and item index a card's node shows now. */
+    private int[] place(String nodeId) {
+        int split = nodeId.lastIndexOf(nodeId.contains("s") ? 's' : 'i');
+        int r = Integer.parseInt(nodeId.substring(nodeId.indexOf('r') + 1, split));
+        int j = Integer.parseInt(nodeId.substring(split + 1));
+        Row row = rows().get(r);
+        return new int[] {r, row.fixed ? row.sel + j : j};
+    }
+
+    private String itemAt(String nodeId) {
+        if (nodeId.startsWith("tab")) return nodeId;
+        int[] at = place(nodeId);
+        return rows().get(at[0]).labels[at[1]];
     }
 
     @Override public boolean accessibility() { return true; }

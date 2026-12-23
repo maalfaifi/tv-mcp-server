@@ -26,7 +26,7 @@ public class PlatformPathTest {
     }
 
     private Map<String, Object> call(String tool, String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":"
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":"
                 + "\"" + tool + "\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
@@ -295,7 +295,7 @@ public class PlatformPathTest {
         McpServer standard = RealContract.server(tv, Platforms.standard(input));
         for (String[] c : new String[][] {{"key", "{\"key\":\"MENU\"}"}, {"media", "{\"cmd\":\"seek_to\",\"seconds\":5}"}}) {
             Map<String, Object> r = map(standard.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
-                    + "\"params\":{\"name\":\"" + c[0] + "\",\"arguments\":" + c[1] + "}}")
+                    + "\"params\":{" + T.DATA + "\"name\":\"" + c[0] + "\",\"arguments\":" + c[1] + "}}")
                     .getBytes(StandardCharsets.UTF_8)).body.get("result"));
             Map<String, Object> e = error(r);
             T.eq("action-unsupported", e.get("code"));

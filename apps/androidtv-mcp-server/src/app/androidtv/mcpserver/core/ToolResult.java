@@ -4,8 +4,9 @@ import java.util.Map;
 
 /**
  * An MCP tools/call result: {@code content[0]} is a text block for models, {@code structuredContent} is the
- * contract's success shape or {@code ErrorResult}. Tool failures are results with isError, never JSON-RPC
- * errors (protocol/README.md section 10.1).
+ * contract's success shape or {@code ErrorResult}. A success sends it only when asked, because some clients then
+ * show the model that instead of the text (protocol/README.md section 7.2). Tool failures are results with isError,
+ * never JSON-RPC errors (section 10.1).
  */
 public final class ToolResult {
     public final String text;
@@ -59,10 +60,12 @@ public final class ToolResult {
         return images.size();
     }
 
-    public Map<String, Object> toJson() {
+    /** withData: the caller asked for the structuredContent of a success. */
+    public Map<String, Object> toJson(boolean withData) {
         java.util.List<Object> content = Json.arr(Json.obj("type", "text", "text", text));
         content.addAll(images);
-        Map<String, Object> out = Json.obj("content", content, "structuredContent", structured);
+        Map<String, Object> out = Json.obj("content", content);
+        if (isError || withData) out.put("structuredContent", structured);
         if (isError) out.put("isError", true);
         return out;
     }

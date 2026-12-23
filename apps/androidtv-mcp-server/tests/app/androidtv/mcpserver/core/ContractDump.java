@@ -231,6 +231,8 @@ public final class ContractDump {
     }
 
     private static void dump(McpHttpHandler handler, File dir, String name, String body) throws Exception {
+        // With the structuredContent of successes, so the contract's output schemas can be checked.
+        body = body.replace("{\"name\":\"", "{" + T.DATA + "\"name\":\"");
         Map<String, List<String>> headers = new LinkedHashMap<>();
         headers.put("authorization", new ArrayList<>(Arrays.asList("Bearer " + Fixtures.TOKEN)));
         headers.put("mcp-protocol-version", new ArrayList<>(Arrays.asList("2025-06-18")));

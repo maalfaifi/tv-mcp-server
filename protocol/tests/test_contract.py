@@ -441,7 +441,8 @@ class TestGuide(unittest.TestCase):
                       "prime video", "netflix", "xiaomi tv+", "settings", "needs-confirmation", "confirmed: true",
                       "profile", "tv_launch", "tv_list_apps", "tv_open_link", "untrusted"):
             self.assertIn(topic, g)
-        self.assertLessEqual(len(g), 12000)
+        # Claude Code cuts instructions at 4,096 characters; the relay adds its own section to these.
+        self.assertLessEqual(len(g), 3500)
 
     def test_guide_example_is_verbatim(self):
         ex = examples()["guide.output.json"]["payload"]

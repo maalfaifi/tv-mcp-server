@@ -15,6 +15,9 @@ public final class McpServer {
     public static final String FALLBACK = "2025-03-26";
     public static final List<String> PROTOCOL_VERSIONS = Collections.unmodifiableList(Arrays.asList(LATEST, FALLBACK));
 
+    /** The {@code _meta} key of a tools/call that wants a success's structuredContent too. */
+    static final String STRUCTURED = "tvmcp/structured";
+
     public static final int PARSE_ERROR = -32700;
     public static final int INVALID_REQUEST = -32600;
     public static final int METHOD_NOT_FOUND = -32601;
@@ -161,7 +164,13 @@ public final class McpServer {
             }
         }
         log.info("tools/call " + name + (r.isError ? " -> error" : " -> ok"));
-        return result(id, r.toJson());
+        return result(id, r.toJson(wantsData(p)));
+    }
+
+    /** True when a program asked for a success's structuredContent (protocol/README.md section 7.2). */
+    private static boolean wantsData(Map<String, Object> params) {
+        Object meta = params.get("_meta");
+        return meta instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) meta).get(STRUCTURED));
     }
 
     /** notifications/cancelled: flags the named in-flight tools/call; unknown or finished ids are ignored. */

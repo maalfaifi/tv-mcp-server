@@ -20,7 +20,7 @@ public class KeyToolTest {
     }
 
     private Map<String, Object> call(String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":"
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":"
                 + "\"key\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
@@ -203,7 +203,7 @@ public class KeyToolTest {
 
     public void testOpaqueHintNowSuggestsTvKey() {
         call("{\"key\":\"DOWN\"}");
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":"
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":"
                 + "\"launch\",\"arguments\":{\"app\":\"YouTube\"}}}").getBytes(StandardCharsets.UTF_8));
         Map<String, Object> snap = map(map(map(r.body.get("result")).get("structuredContent")).get("snapshot"));
         T.contains((String) map(snap.get("perception")).get("hint"), "navigate with tv_key");

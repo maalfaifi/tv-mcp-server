@@ -30,6 +30,8 @@ import java.util.Set;
  */
 public final class Navigator {
     public static final int MAX_PRESSES = 25;
+    /** {@link Result#failure}: accessibility focus did not get there and there are no arrow keys. */
+    static final String NO_KEYS = "no-keys";
     /** Accessibility focus is judged after this long. */
     static final long A11Y_VERIFY_MS = 150;
     static final long ARROW_QUIET_MS = 120;
@@ -76,7 +78,7 @@ public final class Navigator {
         /** The latest screen and the focused element on it (null if nothing has focus). */
         public Snapshot last;
         public Snapshot.Item focus;
-        /** Failure kind: no-keys, dead-end, loop, lost-focus, target-gone, screen-changed, limit. */
+        /** Failure kind: {@link #NO_KEYS}, dead-end, loop, lost-focus, target-gone, screen-changed, limit. */
         public String failure;
         /** Server-authored, refs only. */
         public String message;
@@ -118,6 +120,7 @@ public final class Navigator {
             if (t == null) return fail("stepped", "target-gone", null);
             start = s;
         }
+        Snapshot.Item first = t;
         if (onTarget(start, t)) return ok(res.closedIme ? "stepped" : "already");
 
         String skip = debugSkip;
@@ -128,7 +131,7 @@ public final class Navigator {
             Snapshot.Item here = relocate(res.last, target, t);
             if (here != null) t = here;
         }
-        if (!tv.keys()) return fail("accessibility", "no-keys", t);
+        if (!tv.keys()) return fail("accessibility", NO_KEYS, t);
 
         Snapshot s = res.last;
         if (s.focused() == null) {
@@ -136,7 +139,7 @@ public final class Navigator {
             send("DOWN");
             s = stepLook();
             if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
-            t = relocate(s, target, t);
+            t = track(start, first, s, t);
             if (t == null) return fail("stepped", "target-gone", null);
             if (onTarget(s, t)) return ok("stepped");
         }
@@ -150,7 +153,7 @@ public final class Navigator {
             tv.settle(ARROW_QUIET_MS + 30, ARROW_MAX_MS + 120L * path.size());
             s = look();
             if (s.epochId != start.epochId) return fail("predicted", "screen-changed", null);
-            Snapshot.Item tt = relocate(s, target, t);
+            Snapshot.Item tt = track(start, first, s, t);
             if (tt == null) return fail("predicted", "target-gone", null);
             t = tt;
             if (onTarget(s, t)) return ok("predicted");
@@ -181,7 +184,7 @@ public final class Navigator {
             // Same bounds and label: stuck. Same bounds, new label: a fixed-focus carousel scrolled.
             if (after != null && state(after).equals(state)) stuck.add(dir);
             else stuck.clear();
-            Snapshot.Item tt = relocate(s, target, t);
+            Snapshot.Item tt = track(start, first, s, t);
             if (tt == null) return fail("stepped", "target-gone", null);
             t = tt;
             if (onTarget(s, t)) return ok("stepped");
@@ -192,6 +195,15 @@ public final class Navigator {
     // ------------------------------------------------------------------------------------- keys and looks
 
     /**
+     * The target (first, on start) on a newer screen: the focused element if that certainly is it, even with
+     * another label now, else the one to go on toward, by label from where it was last seen.
+     */
+    private static Snapshot.Item track(Snapshot start, Snapshot.Item first, Snapshot now, Snapshot.Item lastSeen) {
+        Snapshot.Item same = SameElement.find(start, now, first);
+        return same != null && same == now.focused() ? same : relocate(now, first, lastSeen);
+    }
+
+    /**
      * ACTION_FOCUS on the target; the result when that settles it, null to go on with keys. Focus can land
      * on a neighbor of the target instead (seen in Google TV's top bar). Keys go on from there; without them the
      * target is asked for once more, now that focus is near it.
@@ -199,8 +211,9 @@ public final class Navigator {
     private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
             throws InterruptedException, TvState.Failure {
         Snapshot.Item before = start.focused();
+        Snapshot.Item ask = t;
         for (boolean again = false; ; again = true) {
-            if (!tv.focusNode(t)) {
+            if (!tv.focusNode(ask)) {
                 if (!again) res.accessibility = "refused";
                 return null;
             }
@@ -208,14 +221,15 @@ public final class Navigator {
             tv.settle(40, A11Y_VERIFY_MS);
             Snapshot s = look();
             if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
-            t = relocate(s, target, t);
-            if (t != null && onTarget(s, t)) {
+            ask = SameElement.find(start, s, t);
+            Snapshot.Item here = ask != null ? ask : relocate(s, target, t);
+            if (here != null && onTarget(s, here)) {
                 res.accessibility = "worked";
                 return ok("accessibility");
             }
             res.accessibility = "ignored";
             boolean moved = res.focus != null && (before == null || res.focus.ref != before.ref);
-            if (again || t == null || !moved || tv.keys()) return null;
+            if (again || ask == null || !moved || tv.keys()) return null;
         }
     }
 
@@ -282,7 +296,7 @@ public final class Navigator {
         String hint = otherRow ? " " + capital(target) + " is in another row: move to that row first (tv_focus on an "
                 + "element in it, or tv_key " + vertical(f, t) + "), or use tv_key." : " Try another route or use tv_key.";
         switch (kind) {
-            case "no-keys":
+            case NO_KEYS:
                 res.message = "The app ignored accessibility focus and key injection is not available, so focus could "
                         + "not be moved to " + target + "; " + at + ".";
                 break;

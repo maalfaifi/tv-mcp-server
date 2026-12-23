@@ -32,7 +32,7 @@ public class VolumeToolTest {
     }
 
     private Map<String, Object> call(String args) {
-        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":"
+        McpServer.Reply r = server.handle(("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{" + T.DATA + "\"name\":"
                 + "\"volume\",\"arguments\":" + args + "}}").getBytes(StandardCharsets.UTF_8));
         T.eq(200, r.httpStatus);
         return map(r.body.get("result"));
@@ -63,6 +63,7 @@ public class VolumeToolTest {
     public void testSetUsesTheMusicStream() {
         Map<String, Object> r = call("{\"action\":\"set\",\"level\":37}");
         T.eq(37, volume(r).get("level"));
+        T.contains((String) map(((java.util.List<?>) r.get("content")).get(0)).get("text"), "\nVolume: 37.\n");
         T.eq("shell:media volume --stream 3 --set 37", tv.adb.last());
         T.eq("Volume set to 37", map(map(r.get("structuredContent")).get("change")).get("action"));
     }

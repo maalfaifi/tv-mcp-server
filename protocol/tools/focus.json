@@ -6,8 +6,8 @@
     "type": "object",
     "properties": {
       "ref": {"description": "Element ref from the latest snapshot.", "$ref": "../schemas/common.json#/$defs/Ref"},
-      "epoch": {"description": "The snapshot epoch the ref came from. Always pass it: refs restart at 1 on every new screen, so an old ref could name a different element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
-      "screenshot": {"description": "Attach a screenshot taken after the action (useful in opaque apps such as YouTube).", "type": "boolean", "default": false}
+      "epoch": {"description": "Epoch of the snapshot the ref came from. Always pass it: on a new screen the same ref names another element.", "$ref": "../schemas/common.json#/$defs/EpochId"},
+      "screenshot": {"description": "Attach a screenshot taken after the action.", "type": "boolean", "default": false}
     },
     "required": ["ref"],
     "additionalProperties": false
