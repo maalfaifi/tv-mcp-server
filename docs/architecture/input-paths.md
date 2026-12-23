@@ -1,16 +1,16 @@
 # Input paths: with and without USB debugging
 
-Why two ways to press keys, read playback etc., and how code picks. Per tool: [capabilities](../reference/capabilities.md).
+Why two paths, and how code picks. Accessibility path = accessibility service + AudioManager, the default. ADB path = the server's own
+link to the TV's `adbd`, for owners who turn on USB debugging. Per tool: [capabilities](../reference/capabilities.md).
 
 ## The problem
 
 Without root or system signature, Android apps can't inject keys or read other apps' media sessions, nor capture the
 screen before Android 11.
 
-- **ADB**: server connects to TV's own `adbd` (`127.0.0.1:5555`) with own key, owner accepts once ("Allow USB debugging?",
-  "Always allow"). Needs Developer options + network debugging.
-- **Accessibility**: must also work with Developer options off (owner's decision). Left then: global actions (BACK, HOME;
-  D-pad from API 33), node actions (`ACTION_FOCUS`, `ACTION_CLICK`, `ACTION_SET_TEXT`), AudioManager (media keys, music
+- **ADB**: server connects to TV's own `adbd` (`127.0.0.1:5555`) with own key, owner accepts once. Needs Developer options
+  + USB debugging ([setup](../getting-started/tv-setup.md#3-optional-usb-debugging)).
+- **Accessibility**: works with Developer options off. It has: global actions (BACK, HOME; D-pad from API 33), node actions (`ACTION_FOCUS`, `ACTION_CLICK`, `ACTION_SET_TEXT`), AudioManager (media keys, music
   volume, whether audio plays), a field's enter action and screenshots (API 30+), an accessibility input method (API 33+).
 
 ## The pattern
@@ -26,8 +26,7 @@ screen before Android 11.
    never waited for. Exception: screenshots use the standard way wherever it works (API 30+), link or not: faster and
    one path to maintain; ADB only steps in when Android fails to take one ([timings](../reference/device-notes.md#measured-server-timings)).
    Same for the standard keyboard (API 33+): it never switches the user's keyboard.
-4. **One chooser**, `android/PlatformFactory`. Legacy around standard on **every** Android version; ADB only for owners
-   who turn USB debugging on (A28).
+4. **One chooser**, `android/PlatformFactory`. Legacy around standard on **every** Android version.
 5. **Tools never know the path.** Impossible = one error from the platform: what, why, whether anything was sent, what the
    user can do. Legacy words it as missing USB debugging (`permission-missing`, `details.permission: local_adb`), standard
    as `action-unsupported`.
@@ -42,5 +41,5 @@ Force a path: `DumpReceiver --es input_backend accessibility|adb|auto` ([debuggi
 ## Rejected: the Android TV Remote Service
 
 Google's remote protocol (phone remotes; pairing port 6467, session 6466) would give keys without Developer options.
-Tried, dropped: on MiTV (Android 10, service 7.00) port 6466 closes on-device peers (`127.0.0.1` or TV's own address) right
+Doesn't work here: on MiTV (Android 10, service 7.00) port 6466 closes on-device peers (`127.0.0.1` or TV's own address) right
 after TLS ClientHello. API 33+ doesn't need it: D-pad global actions.
