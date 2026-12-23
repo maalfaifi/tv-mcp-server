@@ -31,5 +31,4 @@ Docs say how things work.
 - [Decisions](architecture/decisions.md): what and why
 - [Input paths](architecture/input-paths.md): ADB vs accessibility
 - [Remote relay](architecture/remote-relay.md)
-- [Plans: Free / Pro](architecture/subscriptions-proposal.md): limit, coupons, PayPal
-- [Archived draft](architecture/archive/architecture-draft.md): superseded
+- [Plans: Free / Pro](architecture/plans-and-payments.md): limit, coupons, PayPal

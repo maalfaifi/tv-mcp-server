@@ -18,9 +18,7 @@ later Python host, Swift iOS app). Server and client written only from this dire
 advertised wire names. This README and `guide.md` use the `tv_` prefix a client may add (e.g. `tv_snapshot`).
 Use the names exposed by the client.
 
-Background: [`docs/architecture/decisions.md`](../docs/architecture/decisions.md) and
-[`docs/architecture/archive/architecture-draft.md`](../docs/architecture/archive/architecture-draft.md) sections 4-6.
-This file wins over the draft for the wire contract.
+Background: [decisions](../docs/architecture/decisions.md).
 
 ## 1. Roles
 

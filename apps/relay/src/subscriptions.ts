@@ -1,6 +1,6 @@
 // Pro bought through PayPal. PayPal is the source of truth: `syncSubscription` copies one subscription's state into D1,
 // and the webhook, the return page, cancelling and the daily job all go through it, so the order and number of messages
-// do not matter. What it gives the user: plans.ts. Design: docs/architecture/subscriptions-proposal.md#payments.
+// do not matter. What it gives the user: plans.ts. Design: docs/architecture/plans-and-payments.md#payments.
 import type { Subscription, User } from "./db";
 import type { Env } from "./env";
 import { PRICES, SALES, type Plan } from "./pages/brand";

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Owner tool for Pro plans: mint, list and revoke coupons, list users, grant Pro. Talks to D1 through
-// `wrangler d1 execute`; nothing here is reachable from the web. Design: docs/architecture/subscriptions-proposal.md.
+// `wrangler d1 execute`; nothing here is reachable from the web. Design: docs/architecture/plans-and-payments.md.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";

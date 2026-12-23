@@ -18,7 +18,7 @@ Migrations additive: old code runs on new schema, new code may not run on old. P
 
 ## Paid Pro (PayPal)
 
-How it works: [payments](../architecture/subscriptions-proposal.md#payments). Blank settings = not on sale.
+How it works: [payments](../architecture/plans-and-payments.md#payments). Blank settings = not on sale.
 
 ### Try it in the sandbox
 

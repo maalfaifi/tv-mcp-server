@@ -1,6 +1,6 @@
 # Architecture decisions
 
-What owner agreed, and why. Wins over [archived draft](archive/architecture-draft.md). Product as built:
+What owner agreed, and why. Product as built:
 [overview](overview.md). Live/pending: [AGENTS.md](../../AGENTS.md#current-state).
 
 Add one only if hard to reverse + surprising later + real trade-off. Say why. Ids (`A1`...) only for source comments;

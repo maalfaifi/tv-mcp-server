@@ -54,7 +54,7 @@ Sign-up: first account ever may register; after that only with `ALLOW_SIGNUP` = 
 
 ## Plans and coupons
 
-Free: daily relay-call limit (`FREE_CALLS_PER_DAY`, `src/plans.ts`); Pro: none. Rules: [plans](../../docs/architecture/subscriptions-proposal.md). Owner tool works on D1 via wrangler; needs Node 24.2+, always `--local` or `--remote`:
+Free: daily relay-call limit (`FREE_CALLS_PER_DAY`, `src/plans.ts`); Pro: none. Rules: [plans](../../docs/architecture/plans-and-payments.md). Owner tool works on D1 via wrangler; needs Node 24.2+, always `--local` or `--remote`:
 
 ```
 node scripts/coupons.mjs mint --days 30 --uses 1 --count 5 --redeem-by 2027-01-31 --label "reddit" --local

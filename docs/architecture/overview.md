@@ -1,6 +1,6 @@
 # Architecture overview
 
-TV executes, any MCP client is the agent. Why: [decisions](decisions.md). Old draft: [archive](archive/architecture-draft.md).
+TV executes, any MCP client is the agent. Why: [decisions](decisions.md).
 
 ## Shape
 

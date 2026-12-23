@@ -1,4 +1,4 @@
--- Pro bought through PayPal (docs/architecture/subscriptions-proposal.md#payments). A copy of what PayPal says, written
+-- Pro bought through PayPal (docs/architecture/plans-and-payments.md#payments). A copy of what PayPal says, written
 -- only by src/subscriptions.ts. Times are epoch milliseconds.
 
 CREATE TABLE subscriptions (

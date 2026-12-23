@@ -95,7 +95,7 @@ Tool errors:
 - Offline TV: `tv-offline`.
 - TV contract minor differs from relay's bundle: `contract-mismatch` (0.4 relay also serves 0.3 TVs).
 - Account over daily relay calls: `plan-limit`, not retryable, `details` = `{"limit": 100, "resets_at": "<ISO 8601>"}`;
-  call never reaches TV ([plans](../docs/architecture/subscriptions-proposal.md)).
+  call never reaches TV ([plans](../docs/architecture/plans-and-payments.md)).
 
 IR remotes: account that linked a Tuya (Smart Life) cloud project on account page also gets relay tools `ir_remotes`,
 `ir_send`, `ir_channel`, `ir_ac`. Relay runs them itself against Tuya's IR Control Hub API: never reach TV, work
