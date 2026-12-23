@@ -329,4 +329,32 @@ public class HomePageTest {
         button(Role.RISKY, "Unpair", r.unpair);
         T.eq(0L, http.count("/tv/init")); // the look at a paired TV used up the one by itself
     }
+
+    // The link's state changes between the look and the press.
+
+    public void testNewCodeRightAfterPairingDoesNothing() throws Exception {
+        RelayLink link = link();
+        store.saveCredentials(FakeRelayHttp.credentials()); // approved; the status does not say so yet
+        page.remotePressed(link);
+        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
+        T.check(!look(link).detail.contains("Could not"), "no error shown");
+    }
+
+    public void testTurningOnOrOffRightAfterUnpairingDoesNothing() throws Exception {
+        RelayLink off = off();
+        store.deleteCredentials();
+        page.remotePressed(off);
+        T.eq(RelayStatus.State.OFF, off.status().state);
+        RelayLink on = offline();
+        store.deleteCredentials();
+        page.remotePressed(on);
+        T.eq(RelayStatus.State.OFFLINE, on.status().state);
+        on.stop();
+    }
+
+    public void testPairingByItselfRightAfterPairingDoesNothing() throws Exception {
+        RelayLink link = link();
+        store.saveCredentials(FakeRelayHttp.credentials());
+        T.check(!look(link).detail.contains("Could not"), "no error shown");
+    }
 }

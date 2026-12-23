@@ -253,6 +253,8 @@ public final class HomePage {
                 link.enable();
             }
             remoteNote = null;
+        } catch (IllegalStateException e) {
+            remoteNote = null; // paired or unpaired since the look above: the next look shows it
         } catch (IOException e) {
             remoteNote = "Could not change remote control: " + e.getMessage();
         }
@@ -285,6 +287,8 @@ public final class HomePage {
                 try {
                     link.pair();
                     s = link.status();
+                } catch (IllegalStateException e) {
+                    s = link.status(); // paired since the look above
                 } catch (IOException e) {
                     remoteNote = "Could not start pairing: " + e.getMessage();
                 }
