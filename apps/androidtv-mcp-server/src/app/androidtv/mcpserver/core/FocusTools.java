@@ -234,13 +234,16 @@ public final class FocusTools {
 
         @Override
         void check() throws ToolFailure {
-            target = ref != 0 ? pressable() : before.focused(); // null in opaque apps or with nothing focused: not classified
+            // Without a ref nothing looks again before the press (act() does for a ref), and focus may have moved while
+            // before's playback was read.
+            Snapshot now = ref != 0 ? before : tv.look(false);
+            target = ref != 0 ? pressable() : now.focused(); // null in opaque apps or with nothing focused: not classified
             Snapshot.Item t = target;
             if (t == null) return;
             String retry = ref != 0
                     ? retryRef(ref, before.epochId)
                     : "call tv_select again without ref and with confirmed: true while [" + t.ref + "] has focus";
-            ToolFailure.throwIf(tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", before, t, confirmed,
+            ToolFailure.throwIf(tv.confirmations.gate("select", ref != 0 ? "ref " + ref : "focus", now, t, confirmed,
                     "Select [" + t.ref + "]", retry, tv.device.uptimeMs()));
         }
 

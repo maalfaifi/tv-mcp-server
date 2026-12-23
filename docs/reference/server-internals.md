@@ -58,8 +58,8 @@ perception and for floor; rendering adds position hint.
   start → `input keyevent` (one command per call, `times` batched, `--longpress`).
 - Settle: arrows 120 ms quiet (max 0.8 s), HOME until launcher, others 300 ms (max 3 s).
 - `committed` = key may have been sent.
-- CENTER: one press per call (`times` 1); focused element passes safety floor check (`needs-confirmation`, nothing
-  pressed).
+- CENTER: one press per call (`times` 1); focused element passes safety floor check on a fresh look right before the
+  press (`needs-confirmation`, nothing pressed).
 - `keys`: ≤10 keys per call for transient overlays; one helper command per key, 100 ms quiet (max 300 ms) between; last
   key's usual settle; one change summary (`Pressed DOWN, RIGHT x2, CENTER`). CENTER only last, classified on fresh look
   right before it; refusal stops there: `needs-confirmation`, `committed: true`, change of earlier keys.
@@ -100,7 +100,8 @@ after `ACTION_FOCUS` and settling (300 ms quiet, 1.5 s at most); app ignores foc
 `SameElement` is certain, else `target-stale`: same node and label (unlabeled: only with focus on it, or focus not
 moved); or same node, focused, texts only added or removed; or focused in same row under same label, unique there before
 and after (row scrolled). Not certain → nothing pressed, `committed: true` if focus moved. Safety floor runs again on
-what is there now: new flag, or changed label with a flag → `needs-confirmation` for the new ref.
+what is there now: new flag, or changed label with a flag → `needs-confirmation` for the new ref. Without `ref`: checked
+as `tv_key` CENTER.
 `FocusTools.CLICK_PACKAGES` = per-app quirk list, empty. Launcher card menu appears with Open focused → `tv_select`
 presses CENTER once more, says so in `change.action`; `tv_key` stays raw.
 
@@ -146,7 +147,8 @@ before-snapshot. Snapshot lists no windows; `Action.screenshot` and `tv_screensh
   before anything happens.
 - `submit`: safety floor first (`classifySubmit`, confirmation bound to exact text), then editor action through the
   `Keyboard`, else field's own enter action (`ACTION_IME_ENTER`, API 30+, only while it offers it), else ENTER on
-  focused target.
+  focused target. Focus must still be on the field; server keyboard (`ime` rung): only refused when focus moved to
+  something the floor flags (`not-actionable`, `committed: true`).
 - Typed text never goes over ADB, into logs or `change.action`.
 
 ### Playback without ADB

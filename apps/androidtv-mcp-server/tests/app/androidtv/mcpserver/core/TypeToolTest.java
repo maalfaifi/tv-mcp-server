@@ -331,6 +331,26 @@ public class TypeToolTest {
         T.check(!type("{\"text\":\"D\",\"ref\":" + name + "}").containsKey("isError"), "plain typing");
     }
 
+    public void testTheKeyboardNeverSubmitsSomethingRiskyFocusMovedTo() {
+        tv.ignoreSetText = true;
+        tv.nameHint = "Promo code to subscribe";
+        tv.focusJumpsAfterTyping = "name";
+        int q = ref("q");
+        Map<String, Object> r = type("{\"text\":\"lofi\",\"ref\":" + q + ",\"submit\":true}");
+        T.eq("not-actionable", code(r));
+        Map<String, Object> e = map(sc(r).get("error"));
+        T.eq(true, e.get("committed"));
+        T.contains((String) e.get("message"), "looks like a subscription or trial, so it was not submitted");
+        T.check(tv.submitted.isEmpty(), "nothing submitted");
+        T.eq(FieldTv.LATIN, tv.defaultIme);
+        // Text the user typed about a purchase is no reason to refuse, nor is a harmless field.
+        tv.focusJumpsAfterTyping = null;
+        T.eq("rent a car", field(type("{\"text\":\"rent a car\",\"ref\":" + q + ",\"submit\":true}")).get("value"));
+        tv.nameHint = "Your name";
+        tv.focusJumpsAfterTyping = "name";
+        T.check(!type("{\"text\":\"lofi\",\"ref\":" + ref("q") + ",\"submit\":true}").containsKey("isError"), "harmless");
+    }
+
     public void testAConfirmationCoversOnlyTheTextTheUserApproved() {
         tv.nameHint = "Promo code to subscribe";
         int name = ref("name");
