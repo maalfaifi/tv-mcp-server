@@ -1,6 +1,6 @@
 # tv-mcp-server: context for coding agents
 
-Be extremely concise in all messages and commits. Use subagents for coding tasks by default.
+Be extremely concise in all messages and commits. Use subagents only when the user asks.
 
 ## What this is
 LLM agent operates Android TV, style of Z.ai's Open-AutoGLM. Monorepo. Sideloaded MCP server on TV executes every `tv_*`
@@ -8,6 +8,7 @@ tool; agent = any MCP client (Claude Code on LAN; Claude, ChatGPT, Gemini throug
 
 ## Where things are
 - Docs index: docs/README.md. Overview: docs/architecture/overview.md. Decisions: docs/architecture/decisions.md.
+- Words: "accessibility path" (default) and "ADB path" (needs USB debugging); "TV server" = the app; "relay".
 - `protocol/`: `tv_*` contract: JSON Schema tools, spec protocol/README.md, relay wire protocol/relay.md. Wire names bare
   (`snapshot`); text for models/humans says `tv_snapshot`. `protocol/guide.md` = prompt served to models (keep path).
   `python3 protocol/bundle.py` emits served tools/list.
@@ -45,8 +46,9 @@ untested, next steps) goes only there; replace old status, don't append.
 - No-Gradle `build.sh`: JDK 17, Android build-tools 34, platform 34 `android.jar` (paths: `build.sh` header).
 - Never reinstall toolchains that already exist.
 - Docs: each fact in one place (docs/README.md index); link, don't copy. Fragments over sentences, no filler, plain
-  words. Decision ids only in decisions.md, finding ids only in security review, task ids only in live suite guide.
-  Exceptions, full wording: `protocol/guide.md` (prompt; change = behaviour change), `docs/legal/`.
+  words. Describe only today's state: no history, no finished plans (git has them). Decision ids only in decisions.md,
+  task ids only in live suite guide. Exception, full wording: `protocol/guide.md` (prompt; change = behaviour change).
+  `docs/legal/`, `docs/reports/` are local only: never link or commit them.
 
 ## Releases
 - Version V from `protocol/VERSION`. Run `scripts/test.sh`, build the signed release with

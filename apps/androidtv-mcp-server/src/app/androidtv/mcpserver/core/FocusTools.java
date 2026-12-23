@@ -12,7 +12,7 @@ import java.util.Set;
  * flagged tv_select does not move focus before it asks (protocol/README.md section 9.2).
  *
  * <p>Keys go through {@link Keys}, resolved once per call. Pressing is CENTER by default: Leanback and Compose views often ignore
- * ACTION_CLICK (decision recorded in apps/androidtv-mcp-server/README.md). {@link #CLICK_PACKAGES} lists apps where an
+ * ACTION_CLICK (see docs/reference/server-internals.md). {@link #CLICK_PACKAGES} lists apps where an
  * accessibility click works better (none so far). Without a real CENTER, elements are focused, then clicked; those that
  * cannot take focus are only clicked.
  */

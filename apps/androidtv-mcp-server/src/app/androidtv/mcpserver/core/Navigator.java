@@ -20,7 +20,7 @@ import java.util.Set;
  * <li><b>predicted</b>: a D-pad path computed from the row structure, row first (vertical moves to the target's
  *     row, then sideways along it), each leg sent as one batch of keys and verified with one look. A leg that
  *     ends anywhere unexpected hands over to the next rung from where focus is.</li>
- * <li><b>stepped</b>: one key at a time, reading the screen after each, with the rules the prototype learned on
+ * <li><b>stepped</b>: one key at a time, reading the screen after each, with the rules learned on
  *     the real TV: row first (RIGHT on the top tab bar switches tabs), a carousel is "stuck" only if both the
  *     focused bounds and label are unchanged (fixed-focus carousels scroll items under a fixed slot), relocate
  *     the target by label preferring focusable matches, a visit-count loop guard, dead-end detection, and at

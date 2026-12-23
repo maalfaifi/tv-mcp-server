@@ -6,7 +6,7 @@ package app.androidtv.mcpserver.core;
  *   <li>{@code /.well-known/*} and any path other than the endpoint: 404 (no OAuth; nothing else served).</li>
  *   <li>An {@code Origin} header: 403 (DNS-rebinding guard; no browser talks to the server).</li>
  *   <li>Missing or wrong bearer token: 401 with {@code WWW-Authenticate}, empty body.</li>
- *   <li>Any method but POST: 405 (no server-to-client stream, no sessions to DELETE in v0.1).</li>
+ *   <li>Any method but POST: 405 (no server-to-client stream, no sessions to DELETE).</li>
  *   <li>Unsupported {@code MCP-Protocol-Version}: 400.</li>
  *   <li>The JSON-RPC message: 200 with a JSON body, 202 for notifications, 400 for unparseable bodies.</li>
  * </ol>

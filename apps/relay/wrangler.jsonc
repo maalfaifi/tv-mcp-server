@@ -1,5 +1,5 @@
 // tvmcp relay: Cloudflare Worker between Claude (MCP + OAuth 2.1) and paired Android TVs (A25).
-// Setup: README.md.
+// Setup: docs/guides/deploy-relay.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tvmcp-relay",

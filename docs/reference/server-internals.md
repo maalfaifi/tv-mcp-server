@@ -116,7 +116,8 @@ presses CENTER once more, says so in `change.action`; `tv_key` stays raw.
 - Context: row title, system dialogs, window titles, profile pickers.
 - Settings packages: toggles, sliders, checkables, rows containing a switch (`Item.control`, e.g. System sounds) =
   `settings`; destructive words anywhere; other categories only when label starts with them (menu entries only opening
-  sub-pages, e.g. Accounts & Sign In, pass); OK/Yes/Continue read the page.
+  sub-pages, e.g. Accounts & Sign In, pass); OK/Yes/Continue read the page. Opening
+  Settings from the launcher is not flagged; links that open Settings are.
 - Allow on permission prompts and USB-debugging prompt = `settings`. Bare Continue/OK/متابعة outside Settings asks only
   when page shows price, plan, trial or sign-in. Split 4-6 box PIN fields sensitive. Opaque and blind trees never
   classified.
