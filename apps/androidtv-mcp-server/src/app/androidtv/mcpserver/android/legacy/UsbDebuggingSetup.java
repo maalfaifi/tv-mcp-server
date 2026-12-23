@@ -10,11 +10,7 @@ import app.androidtv.mcpserver.core.legacy.LocalAdb;
 
 /** {@link AdbSetup} on the server's own screen, with the TV's switches and Settings pages. */
 public final class UsbDebuggingSetup implements PlatformSetup {
-    private final AdbSetup setup;
-
-    public UsbDebuggingSetup(boolean offered) {
-        setup = new AdbSetup(offered);
-    }
+    private final AdbSetup setup = new AdbSetup();
 
     /** The link to set up; null when the server stops. */
     public void use(LocalAdb link) {
@@ -34,11 +30,6 @@ public final class UsbDebuggingSetup implements PlatformSetup {
     @Override
     public void refresh(Context context) {
         setup.refresh(on(context, Settings.Global.ADB_ENABLED));
-    }
-
-    @Override
-    public boolean offered() {
-        return setup.offered;
     }
 
     @Override

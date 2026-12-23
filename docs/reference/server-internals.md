@@ -78,9 +78,9 @@ Measured timings: [device notes](device-notes.md).
 On `MainActivity`. The owner does every step in Settings; the server presses nothing. Not an MCP tool; MCP and relay can't reach it.
 
 - **Turn on accessibility**, any Android version, on the home page while the service is not running: opens `ACTION_ACCESSIBILITY_SETTINGS`. Back on the screen with it still off: a note covers "already on" (off, then on: TCL after an update) and "not listed" (Accessibility shortcut: Skyworth).
-- **USB debugging**, below Android 13, always under **More options** (`core/legacy/AdbSetup`, `android/legacy/UsbDebuggingSetup`): a page with the steps left, or that it is connected, and a button to the next one's Settings page: About (`ACTION_DEVICE_INFO_SETTINGS`) until Developer options are unlocked, then `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`.
+- **USB debugging**, any Android version, always under **More options** (`core/legacy/AdbSetup`, `android/legacy/UsbDebuggingSetup`): a page with the steps left, or that it is connected, and a button to the next one's Settings page: About (`ACTION_DEVICE_INFO_SETTINGS`) until Developer options are unlocked, then `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`.
 
-With USB debugging on, the screen in front connects the link, so "Allow USB debugging?" shows when the owner comes back; after a visit to Settings from here also right after a refusal. It tries until the link has an answer, then not again on that visit. USB debugging off, or Android 13+: the screen never connects.
+With USB debugging on, the screen in front connects the link, so "Allow USB debugging?" shows when the owner comes back; after a visit to Settings from here also right after a refusal. It tries until the link has an answer, then not again on that visit. USB debugging off: the screen never connects.
 
 `android/SettingsPage`: TV without the page (no activity, or Android TV's stub): opens the main Settings with the way there as a toast and on the screen; no Settings either: says so.
 

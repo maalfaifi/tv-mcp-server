@@ -26,9 +26,8 @@ and action tools answer `permission-missing`.
 
 Per tool and Android version: [capabilities](../reference/capabilities.md).
 
-Below Android 13: app → **More options** → **USB debugging** says what is left and opens the matching Settings page
-([how](../reference/server-internals.md#setup-on-the-servers-screen)). From Android 13 the app does not offer it; a link
-made earlier keeps working. Steps:
+App → **More options** → **USB debugging** says what is left and opens the matching Settings page
+([how](../reference/server-internals.md#setup-on-the-servers-screen)). Steps:
 
 1. Settings → About → press **Build** 7 times.
 2. Settings → Device Preferences → Developer options → **USB debugging** on (Android debugging; network debugging must
@@ -46,4 +45,4 @@ Top: pairing code + QR, or **Ready** with example prompt once paired. Buttons:
 - **Turn on/off remote control** (paired)
 - **Turn on accessibility** (while it is off)
 - **More options**: server status, LAN URL, token + `claude mcp add` line, **Stop server**, **New token**,
-  **USB debugging** (below Android 13), **Unpair** (New token and Unpair: press twice)
+  **USB debugging**, **Unpair** (New token and Unpair: press twice)

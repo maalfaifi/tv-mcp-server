@@ -16,9 +16,6 @@ public interface PlatformSetup {
     /** Once a second while it is in front: picks up what the owner did, or an earlier setup. */
     void refresh(Context context);
 
-    /** Whether this TV has it at all. */
-    boolean offered();
-
     /** Its name: the button that opens its page, and the page's title. */
     String title();
 

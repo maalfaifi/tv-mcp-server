@@ -55,9 +55,10 @@ docs use plain words. Never reuse an id.
 
 **TV server**
 - No ADB is the default. Tools depend on one interface, `core/Platform`; all ADB code sits in `legacy/` packages and
-  wraps the standard platform, so it can be deleted without touching a tool. Android 13+ will never use or ask for ADB;
-  older TVs keep it. **Not on yet**: every TV still gets the legacy platform, until a real 13+ TV
-  passes. Screenshots, typing and submit work without ADB; playback as far as A30 allows. [Input paths](input-paths.md). (A28, 2026-12-22)
+  wraps the standard platform, so it can be deleted without touching a tool. Screenshots, typing and submit work without
+  ADB; playback as far as A30 allows. ADB stays optional on every Android version, so TVs that use it lose nothing.
+  Rejected: no ADB at all on Android 13+ (planned at first): its owners would lose seeking and playback details.
+  [Input paths](input-paths.md). (A28, 2026-12-23)
 - Edge glow follows tool calls: on while one runs, off 30 s after the last. No client action, no id, nothing in the
   contract. Rejected: `task_start` / `task_heartbeat` / `task_end` (0.3.2-0.3.5): at least two extra calls per request
   plus heartbeats, against Free's daily limit too, and models forgot them. (A29, 2026-12-22)

@@ -36,8 +36,8 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  * open. Paired: the link's state and an example prompt. Then the buttons: "New code" (pairs, or a fresh code while
  * pairing; turns remote control on/off once paired), "Turn on accessibility" while the service is off (everything needs
  * it; opens the TV's Accessibility settings) and "More options". That reveals the options: server status, LAN URL, the
- * pairing token, the exact {@code claude mcp add} line, Refresh / Start-Stop / New token, the platform's own setup where
- * it has one ({@link PlatformSetup}, on a page of its own), and Unpair. No relay URL: the options start open. "New
+ * pairing token, the exact {@code claude mcp add} line, Refresh / Start-Stop / New token, the platform's own setup
+ * ({@link PlatformSetup}, on a page of its own), and Unpair. No relay URL: the options start open. "New
  * token" replaces the pairing token (protocol/README.md section 5) after a second press, then restarts a running
  * server so the old token stops working at once and every client must register again. Unpair (second press within 5
  * s) deletes the pairing.
@@ -295,10 +295,8 @@ public final class MainActivity extends Activity {
     private View buildOptions() {
         LinearLayout section = ui.column();
         section.addView(buildLocalNetwork(), ui.below(0));
-        if (setup.offered()) {
-            setupButton = ui.button(setup.title(), TvUi.Role.PLAIN, v -> showSetup(true));
-            section.addView(optionCard("Optional: more control over this TV.", setupButton), ui.below(16));
-        }
+        setupButton = ui.button(setup.title(), TvUi.Role.PLAIN, v -> showSetup(true));
+        section.addView(optionCard("Optional: more control over this TV.", setupButton), ui.below(16));
         unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
         unpairCard = optionCard("Unpair: your AI can no longer reach this TV.", unpairButton);
         section.addView(unpairCard, ui.below(16));
