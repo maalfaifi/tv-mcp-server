@@ -1,13 +1,11 @@
 package app.androidtv.mcpserver.core;
 
 import java.io.IOException;
-import java.util.Map;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /**
- * State shared by the tools: the device, the ref registry, the one-action-at-a-time gate (section 10.4), and
- * the common action flow (before snapshot, act, settle, after snapshot, change summary).
+ * What the tools share: the TV as the platform in use shows it (snapshots, screenshots, a still screen), its refs, the
+ * one-action gate and the pending confirmations. An {@link Action} acts on it.
  */
 public final class TvState {
     /**
@@ -28,9 +26,6 @@ public final class TvState {
     public final ActionGate gate = new ActionGate();
     /** The safety floor's pending confirmations (tv_select, tv_key CENTER, tv_open_link). */
     public final Confirmations confirmations = new Confirmations();
-    /** The last navigation's outcome (rung, presses, timing), for logs and tests. */
-    public volatile Navigator.Result lastNavigation;
-
     /** How old a playback reading a snapshot may reuse (ms). */
     public static final long PLAYBACK_TTL_MS = 1000;
 
@@ -95,11 +90,6 @@ public final class TvState {
         return s;
     }
 
-    /** A snapshot with a playback reading taken now. */
-    public Snapshot snapshotFresh() throws ToolFailure {
-        return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, 0);
-    }
-
     /** A snapshot without playback: intermediate looks that never reach a result. */
     public Snapshot look() throws ToolFailure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
@@ -149,116 +139,8 @@ public final class TvState {
         return !ScreenStill.MOVING.equals(r) || Playback.isVideoPlaying(platform.media().playback(PLAYBACK_TTL_MS));
     }
 
-    /** The side effect of an action. Returns false when it could not be performed (nothing happened). */
-    public interface Act {
-        boolean run() throws Exception;
-    }
-
-    /** Builds the extra success fields of an action result (e.g. package, handled_by). */
-    public interface Extra {
-        void add(Map<String, Object> structured);
-    }
-
-    /** One action in progress: the state before it, and its server-authored description (may be updated). */
-    public static final class Run {
-        public Snapshot before;
-        public String action;
-        /** May run while the server's own screen is in front ({@link OwnScreen}); refused there by default. */
-        boolean ownScreenOk;
-
-        public Run(String action) {
-            this.action = action;
-        }
-
-        /** For actions that leave the server's own screen or press nothing on it. */
-        public Run allowOnOwnScreen() {
-            ownScreenOk = true;
-            return this;
-        }
-    }
-
-    /** Checks before any side effect (target resolution, the safety floor): an error result, or null to go on. */
-    public interface Check {
-        ToolResult check(Run run) throws Exception;
-    }
-
-    /** The side effect, with the state before it. Returns false when it could not be performed. */
-    public interface Step {
-        boolean run(Run run) throws Exception;
-    }
-
-    /**
-     * The common action flow. notDone is the error when act returns false (not committed). The result carries
-     * change, the snapshot if and only if the epoch changed, and capture if a screenshot was requested.
-     */
-    public ToolResult action(String action, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
-            Extra extra) throws Exception {
-        return action(new Run(action), act, settle, screenshot, notDone, extra);
-    }
-
-    public ToolResult action(Run run, Act act, Settle settle, boolean screenshot, Supplier<ToolResult> notDone,
-            Extra extra) throws Exception {
-        return action(run, null, r -> act.run(), settle, screenshot, notDone, extra);
-    }
-
-    /**
-     * The action flow with a check that runs inside the one-action gate on the fresh before-state, so what was
-     * checked is what is acted on. A {@link ToolFailure} thrown by act with {@code observe} set (keys were sent)
-     * comes back with the change summary of what happened. While the server's own screen is in front, a run not
-     * marked {@link Run#allowOnOwnScreen()} is refused before anything else ({@link OwnScreen}).
-     */
-    public ToolResult action(Run run, Check pre, Step act, Settle settle, boolean screenshot,
-            Supplier<ToolResult> notDone, Extra extra) throws Exception {
-        if (!device.accessibility()) return permissionMissing();
-        if (!gate.enter()) {
-            return ToolResult.error(ErrorCode.DEVICE_BUSY, "Another action is running. Wait for it, then retry.");
-        }
-        try {
-            if (!run.ownScreenOk && device.ownScreen() != null) return OwnScreen.refused();
-            run.before = snapshot();
-            Snapshot before = run.before;
-            if (pre != null) {
-                ToolResult refused = pre.check(run);
-                if (refused != null) return refused;
-            }
-            // Last point where notifications/cancelled can stop the call: from here a side effect may happen.
-            if (Cancellation.requested()) return Cancellation.result();
-            Cancellation.commit();
-            long started = device.uptimeMs();
-            boolean done;
-            try {
-                done = act.run(run);
-            } catch (ToolFailure f) {
-                if (!f.observe) return f.result;
-                return observed(f.result, run, started);
-            }
-            if (!done) return notDone.get();
-            boolean settled = screen.settle(settle, started, before.packageName);
-            if (settled && settle.watchScreen) settled = settledOnScreen();
-            long elapsed = device.uptimeMs() - started;
-            // The screenshot is taken first, so the after-snapshot records its status for the right epoch.
-            ScreenCapture.Shot shot = screenshot ? shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
-            Snapshot after;
-            try {
-                after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status,
-                        settle.freshPlayback ? 0 : PLAYBACK_TTL_MS);
-            } catch (ToolFailure f) {
-                return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
-                        + "look before retrying.", false, true);
-            }
-            Map<String, Object> change = ChangeSummary.diff(run.action, before, after, elapsed, settled);
-            Map<String, Object> sc = Json.obj("change", change);
-            if (after.epochId != before.epochId) sc.put("snapshot", after.json);
-            if (shot != null) sc.put("capture", shot.json());
-            if (extra != null) extra.add(sc);
-            return attach(ToolResult.ok(Render.change(sc, after, shot), sc), shot);
-        } finally {
-            gate.leave();
-        }
-    }
-
     /** After the tree settled: on a screen the tree cannot describe, false while the pixels keep changing. */
-    private boolean settledOnScreen() throws InterruptedException {
+    boolean settledOnScreen() throws InterruptedException {
         Snapshot s;
         try {
             // A throwaway registry: this look must not take the new epoch from the after-snapshot.
@@ -267,17 +149,5 @@ public final class TvState {
             return true; // the after-snapshot reports it
         }
         return !needsSight(s) || stillScreen(device.uptimeMs() + STILL_MAX_MS);
-    }
-
-    /** A committed error with the change summary of what the action did (ErrorResult.change). */
-    private ToolResult observed(ToolResult error, Run run, long started) {
-        Snapshot after;
-        try {
-            after = snapshot();
-        } catch (ToolFailure f) {
-            return error;
-        }
-        Map<String, Object> change = ChangeSummary.diff(run.action, run.before, after, device.uptimeMs() - started, true);
-        return error.withChange(change, Render.change(Json.obj("change", change), after, null));
     }
 }

@@ -16,4 +16,9 @@ public final class ToolFailure extends Exception {
         this.result = result;
         this.observe = observe;
     }
+
+    /** Throws refusal unless it is null (nothing against it). */
+    static void throwIf(ToolResult refusal) throws ToolFailure {
+        if (refusal != null) throw new ToolFailure(refusal);
+    }
 }

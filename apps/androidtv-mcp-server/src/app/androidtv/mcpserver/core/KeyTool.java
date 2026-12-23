@@ -118,32 +118,54 @@ public final class KeyTool implements Tool {
                     + "on. Call tv_key with key CENTER once per press, looking at the result in between");
         }
         Keys keys = tv.platform.keys();
-        if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
-        String action = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
-        TvState.Check floor = !"CENTER".equals(key) ? null : run -> {
-            Snapshot.Item focused = run.before.focused();
-            if (focused == null) return null; // nothing readable has focus: not classified
+        if (sequence != null) return new Sequence(tv, keys, sequence, confirmed).screenshot(screenshot).run();
+        return new Press(tv, keys, key, times, longPress, confirmed).screenshot(screenshot).run();
+    }
+
+    /** One key, pressed times times or long. */
+    private static final class Press extends Action {
+        private final Keys keys;
+        private final String key;
+        private final int times;
+        private final boolean longPress;
+        private final boolean confirmed;
+
+        Press(TvState tv, Keys keys, String key, int times, boolean longPress, boolean confirmed) {
+            super(tv, "Tried to press " + key + (times > 1 ? " x" + times : ""),
+                    KeyTool.settle(key, tv.device.launcherPackage()));
+            this.keys = keys;
+            this.key = key;
+            this.times = times;
+            this.longPress = longPress;
+            this.confirmed = confirmed;
+            if (OwnScreen.allows(Collections.singletonList(key))) allowOnOwnScreen();
+        }
+
+        @Override
+        void check() throws ToolFailure {
+            if (!"CENTER".equals(key)) return;
+            Snapshot.Item focused = before.focused();
+            if (focused == null) return; // nothing readable has focus: not classified
             // The approval covers one kind of press: a long press (often a different action, such as a card
             // menu) is asked about on its own.
             String kind = longPress ? "long" : "short";
-            return tv.confirmations.gate("key", "focus " + kind, run.before, focused, confirmed,
+            ToolFailure.throwIf(tv.confirmations.gate("key", "focus " + kind, before, focused, confirmed,
                     (longPress ? "Long-press" : "Press") + " CENTER on [" + focused.ref + "]", "call tv_key again with "
                             + "key CENTER, times 1, " + (longPress ? "long_press: true" : "no long_press")
-                            + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs());
-        };
-        TvState.Run run0 = new TvState.Run("Tried to press " + key + (times > 1 ? " x" + times : ""));
-        if (OwnScreen.allows(Collections.singletonList(key))) run0.allowOnOwnScreen();
-        return tv.action(run0, floor, run -> {
+                            + " and confirmed: true while [" + focused.ref + "] still has focus", tv.device.uptimeMs()));
+        }
+
+        @Override
+        void act() throws ToolFailure {
             try {
                 keys.send(KEYCODES.get(key), times, longPress);
             } catch (IOException e) {
                 int pressed = e instanceof Refusal ? ((Refusal) e).pressed : 0;
-                if (pressed > 0) run.action = "Pressed " + key + " " + pressed + " of " + times + " times, then stopped";
+                if (pressed > 0) description = "Pressed " + key + " " + pressed + " of " + times + " times, then stopped";
                 throw tv.platform.failure(e, "the key", false);
             }
-            run.action = action;
-            return true;
-        }, settle(key, tv.device.launcherPackage()), screenshot, null, null);
+            description = (longPress ? "Long-pressed " : "Pressed ") + key + (times > 1 ? " x" + times : "");
+        }
     }
 
     /**
@@ -174,37 +196,46 @@ public final class KeyTool implements Tool {
      * summary for all of them. A final CENTER is classified by the safety floor against a fresh look at the
      * screen right before it; needs-confirmation stops the sequence there (the earlier keys were pressed).
      */
-    private ToolResult sequence(Keys sender, List<String> keys, boolean confirmed, boolean screenshot)
-            throws Exception {
-        String last = keys.get(keys.size() - 1);
-        TvState.Run run0 = new TvState.Run("Pressed " + Navigator.runs(keys));
-        if (OwnScreen.allows(keys)) run0.allowOnOwnScreen(); // else refused whole: nothing is pressed
-        return tv.action(run0, null, run -> {
-            List<String> done = new ArrayList<>();
-            for (int i = 0; i < keys.size(); i++) {
-                String k = keys.get(i);
-                run.action = done.isEmpty() ? "Tried to press " + k // until k went through
+    private static final class Sequence extends Action {
+        private final Keys sender;
+        private final List<String> keys;
+        private final boolean confirmed;
+        private final List<String> done = new ArrayList<>();
+
+        Sequence(TvState tv, Keys sender, List<String> keys, boolean confirmed) {
+            super(tv, "Pressed " + Navigator.runs(keys),
+                    KeyTool.settle(keys.get(keys.size() - 1), tv.device.launcherPackage()));
+            this.sender = sender;
+            this.keys = keys;
+            this.confirmed = confirmed;
+            if (OwnScreen.allows(keys)) allowOnOwnScreen(); // else refused whole: nothing is pressed
+        }
+
+        @Override
+        void act() throws Exception {
+            for (String k : keys) {
+                description = done.isEmpty() ? "Tried to press " + k // until k went through
                         : "Pressed " + Navigator.runs(done) + ", then stopped at " + k;
-                if (i > 0) tv.screen.settle(new Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null));
-                if ("CENTER".equals(k)) {
-                    Snapshot now = tv.look(true); // CENTER is never the first key
-                    Snapshot.Item focused = now.focused();
-                    ToolResult refused = focused == null ? null : tv.confirmations.gate("key", "focus short", now,
-                            focused, confirmed, "Press CENTER on [" + focused.ref + "]", "repeat this call with "
-                                    + "confirmed: true (the keys before CENTER are pressed again, so they must lead to ["
-                                    + focused.ref + "] again), or call tv_key with key CENTER and confirmed: true while ["
-                                    + focused.ref + "] still has focus", tv.device.uptimeMs());
-                    if (refused != null) {
-                        run.action = "Pressed " + Navigator.runs(done) + ", then stopped before CENTER";
-                        throw new ToolFailure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
-                    }
-                }
+                if (!done.isEmpty()) tv.screen.settle(new Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null));
+                if ("CENTER".equals(k)) checkCenter();
                 send(tv, sender, k, 1, false, "the key", !done.isEmpty());
                 done.add(k);
             }
-            run.action = "Pressed " + Navigator.runs(keys);
-            return true;
-        }, settle(last, tv.device.launcherPackage()), screenshot, null, null);
+            description = "Pressed " + Navigator.runs(keys);
+        }
+
+        private void checkCenter() throws ToolFailure {
+            Snapshot now = tv.look(true); // CENTER is never the first key
+            Snapshot.Item focused = now.focused();
+            ToolResult refused = focused == null ? null : tv.confirmations.gate("key", "focus short", now,
+                    focused, confirmed, "Press CENTER on [" + focused.ref + "]", "repeat this call with "
+                            + "confirmed: true (the keys before CENTER are pressed again, so they must lead to ["
+                            + focused.ref + "] again), or call tv_key with key CENTER and confirmed: true while ["
+                            + focused.ref + "] still has focus", tv.device.uptimeMs());
+            if (refused == null) return;
+            description = "Pressed " + Navigator.runs(done) + ", then stopped before CENTER";
+            throw new ToolFailure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
+        }
     }
 
     /** Sends one key command, mapping failures while doing what; committedBefore: earlier keys of this call were sent. */

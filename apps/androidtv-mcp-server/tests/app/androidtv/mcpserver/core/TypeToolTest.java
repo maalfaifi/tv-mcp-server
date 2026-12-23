@@ -428,17 +428,17 @@ public class TypeToolTest {
             }
             release.countDown();
         }).start();
-        ToolResult r = state.action("Pressed BACK", () -> true, new Settle(0, 0, null), false, null, null);
+        ToolResult r = Actions.run(state, "Pressed BACK", () -> true);
         T.check(!r.isError, "the action ran once housekeeping was done: " + r.structured);
         house.join();
         // Another action holding the gate is still refused at once, and housekeeping skips it.
         final ToolResult[] inner = {null};
         final boolean[] idle = {true};
-        state.action("Pressed BACK", () -> {
-            inner[0] = state.action("Pressed HOME", () -> true, new Settle(0, 0, null), false, null, null);
+        Actions.run(state, "Pressed BACK", () -> {
+            inner[0] = Actions.run(state, "Pressed HOME", () -> true);
             idle[0] = state.gate.whenIdle(() -> {});
             return true;
-        }, new Settle(0, 0, null), false, null, null);
+        });
         T.eq("device-busy", map(inner[0].structured.get("error")).get("code"));
         T.eq(false, idle[0]);
     }

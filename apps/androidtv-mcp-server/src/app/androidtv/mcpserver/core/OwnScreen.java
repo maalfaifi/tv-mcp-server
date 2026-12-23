@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * The server's own screen ({@link Device#ownScreen()}: token, pairing, setup) is never an agent's to
  * act on (protocol/README.md section 9.1). Its windows are not captured, so nothing there could be classified.
- * {@link TvState#action} refuses every action on it unless its {@link TvState.Run} is marked allowed: leaving it
+ * Every {@link Action} is refused on it unless marked {@link Action#allowOnOwnScreen()}: leaving it
  * (back, home, launch, open_link) or not pressing anything there (volume, media, the keys below).
  */
 public final class OwnScreen {

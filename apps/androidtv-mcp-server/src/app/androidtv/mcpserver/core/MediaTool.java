@@ -41,28 +41,46 @@ public final class MediaTool implements Tool {
         if (seek && seconds == null) throw a.bad(cmd + " needs seconds");
         if (cmd.equals("seek_to") && seconds < 0) throw a.bad("seek_to needs seconds of 0 or more");
         if (!seek && seconds != null) throw a.bad("seconds only goes with seek_relative or seek_to");
-        Media media = tv.platform.media();
-        String action = "Media " + cmd + (seconds != null ? " " + seconds + " s" : "");
-        final Media.Sent[] sent = new Media.Sent[1];
-        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> {
+        return new Command(tv, cmd, seconds).allowOnOwnScreen().run();
+    }
+
+    private static final class Command extends Action {
+        private final Media media;
+        private final String cmd;
+        private final Integer seconds;
+        private Media.Sent sent;
+
+        Command(TvState tv, String cmd, Integer seconds) {
+            super(tv, "Media " + cmd + (seconds != null ? " " + seconds + " s" : ""),
+                    new Settle(300, 2000, null).freshPlayback());
+            media = tv.platform.media();
+            this.cmd = cmd;
+            this.seconds = seconds;
+        }
+
+        @Override
+        void check() throws ToolFailure {
             try {
-                return media.check(cmd, seconds);
+                ToolFailure.throwIf(media.check(cmd, seconds));
             } catch (IOException e) {
                 throw tv.platform.failure(e, "the media command", false);
             }
-        }, run -> {
-            Playback.State before = run.before.playback == null ? null : run.before.playback.state;
+        }
+
+        @Override
+        void act() throws Exception {
             try {
-                sent[0] = media.send(cmd, seconds, before);
+                sent = media.send(cmd, seconds, before.playback == null ? null : before.playback.state);
             } catch (IOException e) {
                 throw tv.platform.failure(e, "the media command", false);
             }
-            run.action = action + " (" + sent[0].how + ")";
-            return true;
-        }, new Settle(300, 2000, null).freshPlayback(), false, null, sc -> {
-            Object change = sc.get("change");
-            sc.put("playback", ((Map<?, ?>) change).get("playback"));
-            sc.put("via", sent[0].via);
-        });
+            description += " (" + sent.how + ")";
+        }
+
+        @Override
+        void addTo(Map<String, Object> structured) {
+            structured.put("playback", ((Map<?, ?>) structured.get("change")).get("playback"));
+            structured.put("via", sent.via);
+        }
     }
 }
