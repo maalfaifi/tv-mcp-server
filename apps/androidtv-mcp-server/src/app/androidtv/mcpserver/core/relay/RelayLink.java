@@ -17,8 +17,8 @@ import app.androidtv.mcpserver.core.Log;
  * <li><b>Pairing</b> ({@link #pair}): an action the owner takes on the server's screen, never state. One code
  * ({@link RelayPairing}), polled until approved, refused or expired; never stored, resumed or retried by itself.
  * Approval stores the credentials and turns remote control on.</li>
- * <li><b>Remote control</b> ({@link #enable}, {@link #disable}): for a paired TV only. While on (a stored flag, so it
- * survives restarts), keeps one WebSocket to {@code <relay>/tv/connect} open, reconnecting with backoff 1, 2, 4 … 60
+ * <li><b>Remote control</b> ({@link #enable}, {@link #disable}): turned on for a paired TV only. While on (a stored flag,
+ * so it survives restarts), keeps one WebSocket to {@code <relay>/tv/connect} open, reconnecting with backoff 1, 2, 4 … 60
  * s (±25% jitter). Incoming JSON-RPC goes to the same {@link Dispatcher} as the LAN {@code /mcp}, so the safety
  * floor is the same. A 401 at connect, close code 4401 or {@code {"type":"unpaired"}} deletes the credentials and
  * turns remote control off ("Not paired").</li>
@@ -105,11 +105,16 @@ public final class RelayLink {
         start(this::connect);
     }
 
-    /** "Turn off" for a paired TV: persists the flag and disconnects; the credentials stay. */
+    /** "Turn off": persists the flag and disconnects, whatever the state; the credentials stay. */
     public synchronized void disable() throws IOException {
-        if (store.credentials() == null) throw new IllegalStateException("not paired");
         store.setEnabled(false);
         stop();
+    }
+
+    /** Starts over from what is stored, when the status turned out not to match it. */
+    public synchronized void resync() throws IOException {
+        stop();
+        startIfEnabled();
     }
 
     /** Disconnects without changing the flag (the service stops). */

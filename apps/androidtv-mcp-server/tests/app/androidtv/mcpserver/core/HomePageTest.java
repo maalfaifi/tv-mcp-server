@@ -330,31 +330,47 @@ public class HomePageTest {
         T.eq(0L, http.count("/tv/init")); // the look at a paired TV used up the one by itself
     }
 
-    // The link's state changes between the look and the press.
+    // The link's state is not what is stored: it changed between the look and the press, or storage failed.
 
-    public void testNewCodeRightAfterPairingDoesNothing() throws Exception {
-        RelayLink link = link();
-        store.saveCredentials(FakeRelayHttp.credentials()); // approved; the status does not say so yet
-        page.remotePressed(link);
-        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
-        T.check(!look(link).detail.contains("Could not"), "no error shown");
-    }
-
-    public void testTurningOnOrOffRightAfterUnpairingDoesNothing() throws Exception {
-        RelayLink off = off();
-        store.deleteCredentials();
-        page.remotePressed(off);
-        T.eq(RelayStatus.State.OFF, off.status().state);
-        RelayLink on = offline();
-        store.deleteCredentials();
-        page.remotePressed(on);
-        T.eq(RelayStatus.State.OFFLINE, on.status().state);
-        on.stop();
-    }
-
-    public void testPairingByItselfRightAfterPairingDoesNothing() throws Exception {
+    public void testNewCodeOnAPairedTvShowsThePairing() throws Exception {
         RelayLink link = link();
         store.saveCredentials(FakeRelayHttp.credentials());
-        T.check(!look(link).detail.contains("Could not"), "no error shown");
+        page.remotePressed(link);
+        T.eq(RelayStatus.State.OFF, link.status().state);
+        button(Role.MAIN, "Turn on remote control", look(link).button);
+    }
+
+    public void testNewCodeRightAfterPairingConnects() throws Exception {
+        RelayLink link = link();
+        store.saveCredentials(FakeRelayHttp.credentials());
+        store.setEnabled(true);
+        page.remotePressed(link);
+        await(link, s -> s.state == RelayStatus.State.OFFLINE); // tried to connect
+        T.eq(true, store.enabled());
+        link.stop();
+    }
+
+    public void testTurnOffWorksWithoutCredentials() throws Exception {
+        RelayLink link = offline();
+        store.deleteCredentials();
+        page.remotePressed(link);
+        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
+        T.eq(false, store.enabled());
+        button(Role.MAIN, "New code", look(link).button);
+        link.stop();
+    }
+
+    public void testTurnOnWithoutCredentialsShowsNotPaired() throws Exception {
+        RelayLink link = off();
+        store.deleteCredentials();
+        page.remotePressed(link);
+        T.eq(RelayStatus.State.NOT_PAIRED, link.status().state);
+        T.eq(false, store.enabled());
+    }
+
+    public void testPairingByItselfOnAPairedTvShowsThePairing() throws Exception {
+        RelayLink link = link();
+        store.saveCredentials(FakeRelayHttp.credentials());
+        button(Role.MAIN, "Turn on remote control", look(link).button);
     }
 }
