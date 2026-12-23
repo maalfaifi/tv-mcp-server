@@ -40,6 +40,15 @@ Force a path: `DumpReceiver --es input_backend accessibility|adb|auto` ([debuggi
 
 ## Rejected: the Android TV Remote Service
 
-Google's remote protocol (phone remotes; pairing port 6467, session 6466) would give keys without Developer options.
-Doesn't work here: on MiTV (Android 10, service 7.00) port 6466 closes on-device peers (`127.0.0.1` or TV's own address) right
-after TLS ClientHello. API 33+ doesn't need it: D-pad global actions.
+Google's remote protocol v2 (phone remotes; pairing port 6467, session 6466) would give keys without Developer options.
+Works only from another device: 6466 closes on-device peers right after TLS ClientHello, before any certificate check, so
+pairing doesn't help. 6467 accepts them: a self-pairing could look fine, yet never press a key.
+
+| Seen on | Connection from | Addresses closed |
+|---|---|---|
+| Skyworth SWTV, Android 9, service 7.00 | installed app | `127.0.0.1`, `::1`, Wi-Fi IPv4, every own IPv6 |
+| Xiaomi MiTV, Android 10, service 7.00 | adb shell, `adb forward` | `127.0.0.1`, Wi-Fi IPv4 |
+| Google TV emulator, Android 16, service 6.6 ([beam-tv](https://github.com/eyadsibai/beam-tv/pull/74)) | `adb forward` | loopback |
+
+From a computer on the same LAN: 6466 answers `certificate_unknown` when unpaired, takes keys when paired. API 33+
+doesn't need it: D-pad global actions.
