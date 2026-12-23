@@ -26,7 +26,7 @@ LAN mode unchanged. Relay = second way in, off until TV paired.
 ```
 
 - **Worker** (`apps/relay/`, TypeScript, wrangler): `workers-oauth-provider` does OAuth 2.1, PKCE, dynamic client registration, `/token`, refresh (what Claude connectors expect). `/mcp` handler: access token → user, picks TV, forwards to that TV's Durable Object.
-- **TvLink Durable Object**, one per TV (id = `tv_id`): accepts TV WebSocket (hibernation API), matches requests/responses by id, answers `tv-offline` at once when no socket open.
+- **TvLink Durable Object**, one per TV (id = `tv_id`): accepts TV WebSocket (hibernation API), matches requests/responses by id, answers `tv-offline` at once when no socket open or TV silent too long ([keepalive](../../protocol/relay.md#messages)).
 - **TV side**: relay client in server app opens `wss://<relay>/tv/connect`, authenticates with device secret, runs each incoming JSON-RPC through same dispatcher as LAN `/mcp`. Safety floor, refs, epochs, confirmations unchanged. No third-party libraries: small RFC 6455 client over `SSLSocket`, as HTTP server is hand-written over `ServerSocket`.
 
 ## Why not Upstash Pub/Sub + BLPOP (the first sketch)
@@ -64,7 +64,7 @@ Relay pages (account, `/pair`, `/authorize`) sign in with WebAuthn passkeys (Fac
 
 1. Claude: `tools/call` `screenshot` `{ "tv": "living_room" }` with bearer token.
 2. Worker: token → user → `tv_id` (user's only TV if `tv` absent; error listing names if ambiguous) → `TvLink(tv_id)`.
-3. Durable Object: no socket → `tv-offline` error at once ("TV is off or asleep"). Else sends `{ "id": "req_777", "rpc": <JSON-RPC with "tv" removed> }`, awaits reply with per-tool timeout.
+3. Durable Object: no live socket → `tv-offline` error at once ("TV is off or asleep"). Else sends `{ "id": "req_777", "rpc": <JSON-RPC with "tv" removed> }`, awaits reply with per-tool timeout.
 4. TV dispatches locally (local ADB screencap, ~1.0-1.4 s), replies `{ "id": "req_777", "rpc": <result> }`.
 5. Worker returns TV's JSON-RPC result unchanged (image content included).
 

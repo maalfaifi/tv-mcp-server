@@ -82,7 +82,8 @@ requests concurrently, any order.
 Relay → TV: `{"type": "unpaired"}` then close 4401 (user unpaired TV on relay).
 
 Keepalive: TV sends text frame `ping` every 30 s; relay answers `pong` (Durable Object auto-response, no wake-up). No
-`pong` within 60 s → TV closes and reconnects.
+`pong` within 60 s → TV closes and reconnects. Relay hears nothing (`ping` or message) for 90 s → TV counts as offline;
+relay closes with 4001 at the next call or status check, TV reconnects if alive.
 
 Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 
