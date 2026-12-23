@@ -1,5 +1,7 @@
 package app.androidtv.mcpserver.core;
 
+import app.androidtv.mcpserver.core.Snapshot.Orientation;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -48,7 +50,7 @@ public final class Navigator {
     /** What navigation needs from the TV. */
     public interface Tv {
         /** A fresh snapshot (refs stay stable within the epoch). */
-        Snapshot look() throws TvState.Failure;
+        Snapshot look() throws ToolFailure;
 
         /** ACTION_FOCUS on the target's node; false if refused or unsupported. */
         boolean focusNode(Snapshot.Item target);
@@ -57,7 +59,7 @@ public final class Navigator {
         boolean keys();
 
         /** Sends these keys (UP/DOWN/LEFT/RIGHT, BACK) in order, as fast as the TV takes them. */
-        void press(List<String> keys) throws TvState.Failure;
+        void press(List<String> keys) throws ToolFailure;
 
         /** Waits until the screen is quiet for quietMs (at most maxMs). */
         void settle(long quietMs, long maxMs) throws InterruptedException;
@@ -100,7 +102,7 @@ public final class Navigator {
     }
 
     /** Moves focus to target, found in start (the screen the ref came from). */
-    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, TvState.Failure {
+    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, ToolFailure {
         res = new Result();
         started = tv.now();
         res.last = start;
@@ -209,7 +211,7 @@ public final class Navigator {
      * target is asked for once more, now that focus is near it.
      */
     private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
-            throws InterruptedException, TvState.Failure {
+            throws InterruptedException, ToolFailure {
         Snapshot.Item before = start.focused();
         Snapshot.Item ask = t;
         for (boolean again = false; ; again = true) {
@@ -233,18 +235,18 @@ public final class Navigator {
         }
     }
 
-    private void send(String key) throws TvState.Failure {
+    private void send(String key) throws ToolFailure {
         sendAll(Collections.singletonList(key));
     }
 
-    private void sendAll(List<String> keys) throws TvState.Failure {
+    private void sendAll(List<String> keys) throws ToolFailure {
         res.committed = true; // from here a key may have been sent, whatever happens
         tv.press(keys);
         res.presses += keys.size();
         sent.addAll(keys);
     }
 
-    private Snapshot look() throws TvState.Failure {
+    private Snapshot look() throws ToolFailure {
         Snapshot s = tv.look();
         res.looks++;
         res.last = s;
@@ -252,7 +254,7 @@ public final class Navigator {
         return s;
     }
 
-    private Snapshot stepLook() throws TvState.Failure, InterruptedException {
+    private Snapshot stepLook() throws ToolFailure, InterruptedException {
         tv.settle(ARROW_QUIET_MS, ARROW_MAX_MS);
         return look();
     }
@@ -402,11 +404,11 @@ public final class Navigator {
         boolean xOverlap = t.bounds[0] < f.bounds[2] && t.bounds[2] > f.bounds[0];
         boolean yOverlap = t.bounds[1] < f.bounds[3] && t.bounds[3] > f.bounds[1];
         if (f.rowKey != null && f.rowKey.equals(t.rowKey)) {
-            if ("horizontal".equals(f.rowOrientation)) {
+            if (f.rowOrientation == Orientation.HORIZONTAL) {
                 out.add(h);
                 return out;
             }
-            if ("vertical".equals(f.rowOrientation)) {
+            if (f.rowOrientation == Orientation.VERTICAL) {
                 out.add(v);
                 return out;
             }
@@ -445,7 +447,7 @@ public final class Navigator {
         if (f == null || f.rowKey == null || t.rowKey == null || !t.focusable) return null;
         if (f.rowKey.equals(t.rowKey)) {
             Snapshot.RowInfo row = row(s, f.rowKey);
-            if (row == null || "grid".equals(row.orientation)) return null;
+            if (row == null || row.orientation == Orientation.GRID) return null;
             List<Integer> focusables = new ArrayList<>();
             for (int r : row.refs) {
                 Snapshot.Item it = s.items.get(r);
@@ -454,11 +456,11 @@ public final class Navigator {
             int a = focusables.indexOf(f.ref);
             int b = focusables.indexOf(t.ref);
             if (a < 0 || b < 0 || a == b) return null;
-            boolean horizontal = "horizontal".equals(row.orientation);
+            boolean horizontal = row.orientation == Orientation.HORIZONTAL;
             String key = horizontal ? (b > a ? "RIGHT" : "LEFT") : (b > a ? "DOWN" : "UP");
             return Collections.nCopies(Math.abs(b - a), key);
         }
-        if (!"horizontal".equals(f.rowOrientation) || !"horizontal".equals(t.rowOrientation)) return null;
+        if (f.rowOrientation != Orientation.HORIZONTAL || t.rowOrientation != Orientation.HORIZONTAL) return null;
         // Row bands strictly between focus and target, top to bottom.
         int top = Math.min(f.centerY(), t.centerY());
         int bottom = Math.max(f.centerY(), t.centerY());
@@ -471,7 +473,7 @@ public final class Navigator {
             }
             if (it.rowKey.equals(f.rowKey) || it.rowKey.equals(t.rowKey)) continue;
             if (it.centerY() <= top || it.centerY() >= bottom) continue;
-            if (!"horizontal".equals(it.rowOrientation)) return null;
+            if (it.rowOrientation != Orientation.HORIZONTAL) return null;
             boolean merged = false;
             for (int[] band : bands) {
                 if (it.centerY() >= band[0] && it.centerY() <= band[1]) {

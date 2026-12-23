@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -21,15 +22,15 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import app.androidtv.mcpserver.core.HomePage;
 import app.androidtv.mcpserver.core.Pairing;
 import app.androidtv.mcpserver.core.Secrets;
 import app.androidtv.mcpserver.core.relay.QrCode;
 import app.androidtv.mcpserver.core.relay.RelayLink;
-import app.androidtv.mcpserver.core.relay.RelayPairing;
-import app.androidtv.mcpserver.core.relay.RelayStatus;
 
 /**
- * The server's own screen, branded "AskRemote": state and actions; {@link TvUi} has the look. Starts the service.
+ * The server's own screen, branded "AskRemote": {@link HomePage} decides what it shows, this class draws that
+ * and forwards presses, {@link TvUi} has the look. Starts the service.
  *
  * <p>Home page, remote control first (A25). Not paired: three steps, the pairing code (its last 4 letters stand out:
  * the website asks for them after a scan) and the QR code; with a relay URL and no pairing, pairing starts once on
@@ -47,12 +48,8 @@ import app.androidtv.mcpserver.core.relay.RelayStatus;
  */
 public final class MainActivity extends Activity {
     private static final int REFRESH_MS = 1000;
-    /** The second press of "New token" or "Unpair" must come within this. */
-    private static final int CONFIRM_MS = 5000;
     private static final int RESTART_DELAY_MS = 500;
     private static final int QR_MODULE_DP = 7;
-    /** What the website asks for after a scan (relay pages/pair.ts). */
-    private static final int CODE_TAIL = 4;
 
     /** True between onResume and onPause: this screen is in front (read by the server's threads). */
     private static volatile boolean resumed;
@@ -60,9 +57,6 @@ public final class MainActivity extends Activity {
     static boolean inFront() {
         return resumed;
     }
-
-    private static final String TURN_ON_ACCESSIBILITY = "Turn on AskRemote under Accessibility. Already on? Turn it "
-            + "off, then on. Not listed? Choose it under Accessibility shortcut, then hold Down and Back.";
 
     private final PlatformSetup setup = PlatformFactory.setup();
 
@@ -75,13 +69,13 @@ public final class MainActivity extends Activity {
         }
     };
 
+    /** What to show; this class draws it. */
+    private HomePage page;
     private TvUi ui;
     private ScrollView scroll;
     private TvUi.SignView pillSign;
     private TextView pillText;
 
-    /** The platform setup's page is open, instead of the home page. */
-    private boolean setupOpen;
     private View home;
     private View buttons;
     private Button remoteButton;
@@ -89,9 +83,6 @@ public final class MainActivity extends Activity {
     private Button moreButton;
     /** What to do in Settings, after the accessibility button opened it. */
     private TextView accessibilityNoteView;
-    private String accessibilityNote;
-    /** The note on screen, to scroll to a new one. */
-    private String shownNote;
 
     /** The relay base URL; null hides remote control. */
     private String relayUrl;
@@ -105,13 +96,8 @@ public final class MainActivity extends Activity {
     private TextView linkTitleView;
     private TextView linkDetailView;
     private View promptCard;
-    private volatile String remoteNote;
-    /** Pairing starts by itself at most once per screen. */
-    private boolean autoPairTried;
     /** The verification URI the QR code shows, to redraw only when the code changes. */
     private String shownQr;
-    /** Whether the TV was paired at the last refresh, to move the focus when that changes; null until known. */
-    private Boolean shownPaired;
 
     private View options;
     private TextView statusView;
@@ -121,20 +107,14 @@ public final class MainActivity extends Activity {
     private Button refreshButton;
     private Button toggleButton;
     private Button tokenButton;
-    /** Uptime until which a press of "New token" replaces it; 0 when not armed. */
-    private long tokenArmedUntil;
-    private String tokenNote;
     private View unpairCard;
     private Button unpairButton;
-    private long unpairArmedUntil;
 
     /** Opens the platform setup's page. */
     private Button setupButton;
     private View setupPage;
     private TextView setupTextView;
     private Button setupOpenButton;
-    /** Why its Settings page did not open, or null. */
-    private String setupNote;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -146,12 +126,12 @@ public final class MainActivity extends Activity {
         } catch (IOException e) {
             relayUrl = null;
         }
+        page = new HomePage(relayUrl != null);
         ui = new TvUi(this);
         getWindow().setBackgroundDrawable(Glass.backdrop(getResources())); // the window's: content scrolls over it
         setContentView(buildLayout());
-        showOptions(relayUrl == null);
-        // With remote control, until the link's state is known: see refreshRemote.
-        (relayUrl == null ? refreshButton : moreButton).requestFocus();
+        showOptions();
+        focus(page.firstFocus());
     }
 
     @Override
@@ -213,10 +193,10 @@ public final class MainActivity extends Activity {
         col.addView(linkPanel, ui.below(0));
 
         LinearLayout row = ui.row();
-        remoteButton = ui.button("New code", TvUi.Role.MAIN, v -> remoteAction());
+        remoteButton = ui.button("New code", HomePage.Role.MAIN, v -> remoteAction());
         remoteButton.setVisibility(View.GONE);
-        accessibilityButton = ui.button("Turn on accessibility", TvUi.Role.PLAIN, v -> openAccessibility());
-        moreButton = ui.button("", TvUi.Role.PLAIN, v -> toggleMore());
+        accessibilityButton = ui.button("Turn on accessibility", HomePage.Role.PLAIN, v -> openAccessibility());
+        moreButton = ui.button("", HomePage.Role.PLAIN, v -> toggleMore());
         for (Button b : new Button[] {remoteButton, accessibilityButton, moreButton}) row.addView(b, buttonGap());
         buttons = row;
         col.addView(buttons, ui.below(20));
@@ -295,9 +275,9 @@ public final class MainActivity extends Activity {
     private View buildOptions() {
         LinearLayout section = ui.column();
         section.addView(buildLocalNetwork(), ui.below(0));
-        setupButton = ui.button(setup.title(), TvUi.Role.PLAIN, v -> showSetup(true));
+        setupButton = ui.button(setup.title(), HomePage.Role.PLAIN, v -> showSetup(true));
         section.addView(optionCard("Optional: more control over this TV.", setupButton), ui.below(16));
-        unpairButton = ui.button("", TvUi.Role.RISKY, v -> unpair());
+        unpairButton = ui.button("", HomePage.Role.RISKY, v -> unpair());
         unpairCard = optionCard("Unpair: your AI can no longer reach this TV.", unpairButton);
         section.addView(unpairCard, ui.below(16));
         return section;
@@ -323,13 +303,13 @@ public final class MainActivity extends Activity {
         commandView = detail(card, "Command", TvUi.MONO, 18);
 
         LinearLayout row = ui.row();
-        refreshButton = ui.button("Refresh", TvUi.Role.PLAIN, v -> refresh());
-        toggleButton = ui.button("", TvUi.Role.PLAIN, v -> {
+        refreshButton = ui.button("Refresh", HomePage.Role.PLAIN, v -> refresh());
+        toggleButton = ui.button("", HomePage.Role.PLAIN, v -> {
             if (McpServerService.status().running) McpServerService.stop(this);
             else McpServerService.start(this);
             handler.postDelayed(this::refresh, 300);
         });
-        tokenButton = ui.button("", TvUi.Role.RISKY, v -> newToken());
+        tokenButton = ui.button("", HomePage.Role.RISKY, v -> newToken());
         for (Button b : new Button[] {refreshButton, toggleButton, tokenButton}) row.addView(b, buttonGap());
         card.addView(row, ui.below(16));
         return card;
@@ -355,12 +335,12 @@ public final class MainActivity extends Activity {
         card.addView(setupTextView, ui.below(12));
 
         LinearLayout choices = ui.row();
-        setupOpenButton = ui.button("", TvUi.Role.MAIN, v -> {
-            setupNote = setup.open(this);
+        setupOpenButton = ui.button("", HomePage.Role.MAIN, v -> {
+            page.setupOpened(setup.open(this));
             refresh();
         });
         choices.addView(setupOpenButton, buttonGap());
-        choices.addView(ui.button("Back", TvUi.Role.PLAIN, v -> showSetup(false)));
+        choices.addView(ui.button("Back", HomePage.Role.PLAIN, v -> showSetup(false)));
         card.addView(choices, ui.below(28));
         return card;
     }
@@ -368,236 +348,162 @@ public final class MainActivity extends Activity {
     // More options.
 
     private void toggleMore() {
-        boolean show = options.getVisibility() != View.VISIBLE;
-        showOptions(show);
+        page.toggleOptions();
+        showOptions();
+        boolean show = page.optionsOpen();
         // The buttons stay in view at the top, with the focus on "Fewer options".
         scroll.post(() -> scroll.smoothScrollTo(0, show ? home.getTop() + buttons.getTop() - ui.dp(TvUi.SAFE_Y) : 0));
     }
 
-    private void showOptions(boolean show) {
-        options.setVisibility(show ? View.VISIBLE : View.GONE);
-        moreButton.setText(show ? "Fewer options" : "More options");
+    private void showOptions() {
+        show(options, page.optionsOpen());
+        moreButton.setText(page.optionsButton());
+    }
+
+    // Drawing what the page says.
+
+    private static void show(View v, boolean visible) {
+        v.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void show(Button b, HomePage.Button as) {
+        b.setText(as.text);
+        ui.setRole(b, as.role);
+    }
+
+    private void show(HomePage.Pill pill) {
+        pillSign.show(pill.sign);
+        pillText.setText(pill.text);
+    }
+
+    /** to: null leaves the focus. */
+    private void focus(HomePage.Focus to) {
+        if (to == null) return;
+        switch (to) {
+            case REMOTE:
+                remoteButton.requestFocus();
+                break;
+            case ACCESSIBILITY:
+                accessibilityButton.requestFocus();
+                break;
+            case MORE:
+                moreButton.requestFocus();
+                break;
+            default:
+                refreshButton.requestFocus();
+        }
     }
 
     // Accessibility.
 
-    private static boolean accessibilityOn() {
-        return TvAccessibilityService.get() != null;
-    }
-
     private void openAccessibility() {
         String problem = SettingsPage.open(this, Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility");
-        accessibilityNote = problem == null ? TURN_ON_ACCESSIBILITY : problem + "\n" + TURN_ON_ACCESSIBILITY;
+        page.accessibilityOpened(problem);
         refresh();
     }
 
     private void refreshAccessibility() {
-        boolean on = accessibilityOn();
-        if (on) accessibilityNote = null;
-        if (on && accessibilityButton.hasFocus()) moreButton.requestFocus();
-        accessibilityButton.setVisibility(on ? View.GONE : View.VISIBLE);
-
-        accessibilityNoteView.setText(accessibilityNote);
-        accessibilityNoteView.setVisibility(accessibilityNote == null ? View.GONE : View.VISIBLE);
-        if (accessibilityNote != null && !accessibilityNote.equals(shownNote)) {
+        HomePage.Accessibility a = page.accessibility(TvAccessibilityService.get() != null,
+                accessibilityButton.hasFocus());
+        focus(a.focus);
+        show(accessibilityButton, a.button);
+        accessibilityNoteView.setText(a.note);
+        show(accessibilityNoteView, a.note != null);
+        if (a.newNote) {
             scroll.post(() -> accessibilityNoteView.requestRectangleOnScreen(
                     new Rect(0, 0, accessibilityNoteView.getWidth(), accessibilityNoteView.getHeight())));
         }
-        shownNote = accessibilityNote;
-    }
-
-    /** What is left to do once remote control works: accessibility, else nothing that changes anything. */
-    private Button optionalAction() {
-        return accessibilityButton.getVisibility() == View.VISIBLE ? accessibilityButton : moreButton;
     }
 
     // The platform's setup.
 
     @Override
     public void onBackPressed() {
-        if (setupOpen) showSetup(false);
+        if (page.setupOpen()) showSetup(false);
         else super.onBackPressed();
     }
 
     /** Opens or closes its page. */
     private void showSetup(boolean open) {
-        setupOpen = open;
-        setupNote = null;
-        home.setVisibility(open ? View.GONE : View.VISIBLE);
-        setupPage.setVisibility(open ? View.VISIBLE : View.GONE);
+        page.showSetup(open);
+        show(home, !open);
+        show(setupPage, open);
         refresh();
         (open ? setupOpenButton : setupButton).requestFocus();
     }
 
     private void refreshSetup() {
         setup.refresh(this);
-        if (!setupOpen) return;
-        setupTextView.setText(setup.explanation(this) + (setupNote == null ? "" : "\n" + setupNote));
+        if (!page.setupOpen()) return;
+        setupTextView.setText(page.setupText(setup.explanation(this)));
         setupOpenButton.setText(setup.openAction(this));
     }
 
     // Remote control.
 
-    /** The primary button. Not paired: New code (a fresh one replaces one on screen). Paired: turn remote control on or off. */
     private void remoteAction() {
         RelayLink link = McpServerService.relay();
         if (link == null) return;
-        RelayStatus s = link.status();
-        try {
-            if (s.name == null) {
-                link.pair();
-            } else if (remoteOn(s)) {
-                link.disable();
-            } else {
-                link.enable();
-            }
-            remoteNote = null;
-        } catch (IOException e) {
-            remoteNote = "Could not change remote control: " + e.getMessage();
-        }
+        page.remotePressed(link);
         shownQr = null;
         refresh();
     }
 
-    /** First press arms, a second press within {@link #CONFIRM_MS} unpairs (off the main thread: it calls the relay). */
     private void unpair() {
         RelayLink link = McpServerService.relay();
-        long now = android.os.SystemClock.uptimeMillis();
         if (link == null) return;
-        if (now > unpairArmedUntil) {
-            unpairArmedUntil = now + CONFIRM_MS;
+        if (!page.unpairPressed(SystemClock.uptimeMillis())) {
             refresh();
             return;
         }
-        unpairArmedUntil = 0;
         new Thread(() -> {
-            try {
-                link.unpair();
-                remoteNote = "Unpaired. Press New code to pair again.";
-            } catch (IOException e) {
-                remoteNote = "Could not unpair: " + e.getMessage();
-            }
+            page.unpair(link);
             handler.post(this::refresh);
         }, "tvmcp-unpair").start();
     }
 
-    private static boolean remoteOn(RelayStatus s) {
-        return s.state != RelayStatus.State.OFF && s.state != RelayStatus.State.NOT_PAIRED;
-    }
-
     private void refreshRemote() {
         if (relayUrl == null) {
-            boolean running = McpServerService.status().running;
-            setPill(running ? TvUi.Sign.READY : TvUi.Sign.OFF, running ? "On your local network" : "Server not running");
+            show(page.localPill(McpServerService.status().running));
             return;
         }
-        RelayLink link = McpServerService.relay();
-        RelayStatus s = link == null ? null : link.status();
-        // Opening the screen on a TV that is not paired shows one code; while it stays open, only New code makes more.
-        if (!autoPairTried && s != null) {
-            autoPairTried = true;
-            if (s.state == RelayStatus.State.NOT_PAIRED) {
-                try {
-                    link.pair();
-                    s = link.status();
-                } catch (IOException e) {
-                    remoteNote = "Could not start pairing: " + e.getMessage();
-                }
-            }
-        }
-        boolean paired = s != null && s.name != null;
-        String note = remoteNote == null ? "" : "\n" + remoteNote;
-        pairingPanel.setVisibility(s != null && !paired ? View.VISIBLE : View.GONE);
-        linkPanel.setVisibility(s == null || paired ? View.VISIBLE : View.GONE);
-        if (s == null) {
-            showLink(TvUi.Sign.OFF, "Server not running", "Server not running",
-                    "Remote control needs it: More options, then Start server." + note);
-        } else if (paired) {
-            showPaired(s, note);
+        HomePage.Remote r = page.remote(McpServerService.relay(), SystemClock.uptimeMillis());
+        show(r.pill);
+        show(pairingPanel, r.pairing);
+        show(linkPanel, !r.pairing);
+        if (r.pairing) {
+            codeHeadView.setText(r.codeHead);
+            codeTailView.setText(r.codeTail);
+            pairingDetailView.setText(r.detail);
+            showQr(r.qr);
         } else {
-            showPairing(s, note);
+            linkSign.show(r.pill.sign);
+            linkTitleView.setText(r.title);
+            linkDetailView.setText(r.detail);
+            show(promptCard, r.pill.sign == HomePage.Sign.READY);
         }
-
-        remoteButton.setVisibility(s == null ? View.GONE : View.VISIBLE);
-        if (s != null) {
-            boolean turnsOff = paired && remoteOn(s);
-            remoteButton.setText(!paired ? "New code" : turnsOff ? "Turn off remote control" : "Turn on remote control");
-            ui.setRole(remoteButton, turnsOff ? TvUi.Role.PLAIN : TvUi.Role.MAIN);
-            // First look, or just paired: the main action, never "Turn off" under a thumb about to press OK.
-            if (!setupOpen && (shownPaired == null || (paired != shownPaired && remoteButton.hasFocus()))) {
-                (turnsOff ? optionalAction() : remoteButton).requestFocus();
-            }
-            if (!setupOpen) shownPaired = paired;
-        }
-        unpairCard.setVisibility(paired ? View.VISIBLE : View.GONE);
-        boolean armed = android.os.SystemClock.uptimeMillis() <= unpairArmedUntil;
-        unpairButton.setText(armed ? "Press again: unpair this TV" : "Unpair");
-        ui.setRole(unpairButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
+        show(remoteButton, r.button != null);
+        if (r.button != null) show(remoteButton, r.button);
+        focus(page.remoteFocus(r, remoteButton.hasFocus()));
+        show(unpairCard, r.paired);
+        show(unpairButton, r.unpair);
     }
 
-    private void showPaired(RelayStatus s, String note) {
-        String detail = s.text() + note;
-        switch (s.state) {
-            case CONNECTED:
-                showLink(TvUi.Sign.READY, "Ready", s.name + " is ready", detail);
-                break;
-            case CONNECTING:
-                showLink(TvUi.Sign.WAITING, "Connecting", "Connecting\u2026", detail);
-                break;
-            case OFF:
-                showLink(TvUi.Sign.OFF, "Remote control off", "Remote control is off", detail);
-                break;
-            default:
-                showLink(TvUi.Sign.PROBLEM, "Offline", s.name + " is offline", detail);
-        }
-    }
-
-    private void showLink(TvUi.Sign sign, String pill, String title, String detail) {
-        setPill(sign, pill);
-        linkSign.show(sign);
-        linkTitleView.setText(title);
-        linkDetailView.setText(detail);
-        promptCard.setVisibility(sign == TvUi.Sign.READY ? View.VISIBLE : View.GONE);
-    }
-
-    private void showPairing(RelayStatus s, String note) {
-        RelayPairing.Code code = s.code;
-        if (s.state == RelayStatus.State.PAIRING) {
-            setPill(TvUi.Sign.WAITING, code == null ? "Getting a code" : "Waiting for your phone");
-        } else {
-            setPill(TvUi.Sign.OFF, "Not paired");
-        }
-        String letters = code == null ? "····-····" : code.userCode;
-        int tail = Math.max(0, letters.length() - CODE_TAIL);
-        codeHeadView.setText(letters.substring(0, tail));
-        codeTailView.setText(letters.substring(tail));
-        pairingDetailView.setText((code != null ? "Or open " + host(code.verificationUri) + " and type the whole code."
-                : s.state == RelayStatus.State.NOT_PAIRED ? s.text() + ". Press New code for a code."
-                : s.text()) + note);
-        if (code == null) {
+    /** Drawn only when it changes. */
+    private void showQr(String text) {
+        if (text == null) {
             shownQr = null;
             qrView.setVisibility(View.GONE);
             return;
         }
-        if (code.verificationUriComplete.equals(shownQr)) return;
-        shownQr = code.verificationUriComplete;
+        if (text.equals(shownQr)) return;
+        shownQr = text;
         try {
-            qrView.setImageBitmap(qrBitmap(code.verificationUriComplete, ui.dp(QR_MODULE_DP)));
+            qrView.setImageBitmap(qrBitmap(text, ui.dp(QR_MODULE_DP)));
             qrView.setVisibility(View.VISIBLE);
         } catch (IllegalArgumentException e) {
             qrView.setVisibility(View.GONE); // too long for a QR code: the typed code still works
         }
-    }
-
-    private void setPill(TvUi.Sign sign, String text) {
-        pillSign.show(sign);
-        pillText.setText(text);
-    }
-
-    /** "https://host/path" -> "host/path" for the screen. */
-    private static String host(String url) {
-        String h = url.replaceFirst("^https?://", "");
-        return h.endsWith("/") ? h.substring(0, h.length() - 1) : h;
     }
 
     /** Dark modules on white with the 4-module quiet zone, {@code px} pixels per module. */
@@ -618,21 +524,10 @@ public final class MainActivity extends Activity {
 
     // Local network.
 
-    /** First press arms, a second press within {@link #CONFIRM_MS} replaces the token and restarts the server. */
     private void newToken() {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now > tokenArmedUntil) {
-            tokenArmedUntil = now + CONFIRM_MS;
-            tokenNote = null;
+        if (!page.newToken(getFilesDir(), SystemClock.uptimeMillis())) {
             refresh();
             return;
-        }
-        tokenArmedUntil = 0;
-        try {
-            Secrets.regenerateToken(getFilesDir());
-            tokenNote = "New token created. Register every client again.";
-        } catch (IOException e) {
-            tokenNote = "Could not replace the token: " + e.getMessage();
         }
         // The running server checks the token it started with: restart it so only the new one works.
         if (McpServerService.status().running) {
@@ -653,18 +548,12 @@ public final class MainActivity extends Activity {
         } catch (IOException e) {
             token = "(cannot read the token: " + e.getMessage() + ")";
         }
-        String state = s.running ? "Running" : s.error != null ? "Failed: " + s.error : "Stopped";
-        String platform = setup.status();
-        statusView.setText(state + (ip == null ? " (no network)" : "")
-                + (platform == null ? "" : " · " + platform)
-                + (tokenNote == null ? "" : "\n" + tokenNote));
+        statusView.setText(page.serverStatus(s.running, s.error, ip, setup.status()));
         urlView.setText(Pairing.url(host, McpServerService.PORT));
         tokenView.setText(token);
         commandView.setText(Pairing.claudeCommand(host, McpServerService.PORT, token));
-        toggleButton.setText(s.running ? "Stop server" : "Start server");
-        boolean armed = android.os.SystemClock.uptimeMillis() <= tokenArmedUntil;
-        tokenButton.setText(armed ? "Press again: all clients lose access" : "New token");
-        ui.setRole(tokenButton, armed ? TvUi.Role.ARMED : TvUi.Role.RISKY);
+        toggleButton.setText(page.serverButton(s.running));
+        show(tokenButton, page.tokenButton(SystemClock.uptimeMillis()));
         refreshAccessibility();
         refreshSetup();
         refreshRemote();

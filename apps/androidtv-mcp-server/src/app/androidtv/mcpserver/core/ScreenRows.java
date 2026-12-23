@@ -3,6 +3,7 @@ package app.androidtv.mcpserver.core;
 import app.androidtv.mcpserver.core.ScreenTree.Element;
 import app.androidtv.mcpserver.core.ScreenTree.Row;
 import app.androidtv.mcpserver.core.ScreenTree.TextBlock;
+import app.androidtv.mcpserver.core.Snapshot.Orientation;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,7 +53,7 @@ final class ScreenRows {
             for (List<Element> band : splitIntoBands(entry.getValue())) {
                 if (band.size() < 2) continue;
                 Row r = new Row(entry.getKey().window.id + "|band" + i++, null);
-                r.orientation = "horizontal";
+                r.orientation = Orientation.HORIZONTAL;
                 r.elements.addAll(band);
                 r.elements.sort(LEFT_FIRST);
                 for (Element e : band) e.row = r;
@@ -96,17 +97,17 @@ final class ScreenRows {
     /** Direction, element order and heading of a container's row. */
     private void arrange(Row r) {
         r.orientation = orientation(r);
-        r.elements.sort("horizontal".equals(r.orientation) ? LEFT_FIRST : TOP_FIRST);
+        r.elements.sort(r.orientation == Orientation.HORIZONTAL ? LEFT_FIRST : TOP_FIRST);
         String title = title(r);
         r.title = title == null ? null : Text.clip(title, Snapshot.LABEL_MAX);
     }
 
-    private static String orientation(Row r) {
+    private static Orientation orientation(Row r) {
         UiNode n = r.node;
-        if (n.collectionRows == 1 && n.collectionCols > 1) return "horizontal";
-        if (n.collectionCols == 1 && n.collectionRows > 1) return "vertical";
-        if (n.collectionRows > 1 && n.collectionCols > 1) return "grid";
-        if (r.elements.size() < 2) return n.width() >= n.height() ? "horizontal" : "vertical";
+        if (n.collectionRows == 1 && n.collectionCols > 1) return Orientation.HORIZONTAL;
+        if (n.collectionCols == 1 && n.collectionRows > 1) return Orientation.VERTICAL;
+        if (n.collectionRows > 1 && n.collectionCols > 1) return Orientation.GRID;
+        if (r.elements.size() < 2) return n.width() >= n.height() ? Orientation.HORIZONTAL : Orientation.VERTICAL;
         boolean sameY = true;
         boolean sameX = true;
         int[] first = r.elements.get(0).node.bounds;
@@ -114,9 +115,9 @@ final class ScreenRows {
             if (!sameBand(first, e.node.bounds, 1)) sameY = false;
             if (!sameBand(first, e.node.bounds, 0)) sameX = false;
         }
-        if (sameY) return "horizontal";
-        if (sameX) return "vertical";
-        return "grid";
+        if (sameY) return Orientation.HORIZONTAL;
+        if (sameX) return Orientation.VERTICAL;
+        return Orientation.GRID;
     }
 
     /**

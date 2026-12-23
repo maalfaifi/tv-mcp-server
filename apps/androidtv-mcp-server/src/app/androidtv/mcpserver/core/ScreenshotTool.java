@@ -18,16 +18,10 @@ public final class ScreenshotTool implements Tool {
     }
 
     @Override
-    public ToolResult call(Map<String, Object> arguments) {
-        final int maxSide;
-        final boolean png;
-        try {
-            Args a = new Args("screenshot", arguments, "max_side", "format");
-            maxSide = a.integer("max_side", MAX_SIDE_DEFAULT, 320, InfoTool.SCREENSHOT_MAX_SIDE);
-            png = "png".equals(a.oneOf("format", "jpeg", Arrays.asList("jpeg", "png"), false));
-        } catch (TvState.Failure f) {
-            return f.result;
-        }
+    public ToolResult call(Map<String, Object> arguments) throws ToolFailure {
+        Args a = new Args("screenshot", arguments, "max_side", "format");
+        int maxSide = a.integer("max_side", MAX_SIDE_DEFAULT, 320, InfoTool.SCREENSHOT_MAX_SIDE);
+        boolean png = "png".equals(a.oneOf("format", "jpeg", Arrays.asList("jpeg", "png"), false));
         if (tv.device.ownScreen() != null) {
             // A secure window (FLAG_SECURE) anyway; not even captured, so no image of it is ever sent.
             return ToolResult.error(ErrorCode.CAPTURE_BLOCKED, "No screenshot: " + OwnScreen.MESSAGE);
@@ -45,7 +39,7 @@ public final class ScreenshotTool implements Tool {
         if (tv.device.accessibility()) {
             try {
                 now = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot.status);
-            } catch (TvState.Failure f) {
+            } catch (ToolFailure f) {
                 now = null;
             }
         }

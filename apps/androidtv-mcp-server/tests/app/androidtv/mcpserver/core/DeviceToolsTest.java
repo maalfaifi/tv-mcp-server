@@ -307,14 +307,13 @@ public class DeviceToolsTest {
     }
 
     public void testCancelBeforeAndAfterTheCommitPoint() throws Exception {
-        TvState state = new TvState(tv, Platforms.standard(null));
-        TvState.Settle settle = new TvState.Settle(0, 0, null);
+        TvState state = new TvState(tv, Platforms.standard(null), Log.NONE);
         Cancellation.Token token = new Cancellation.Token();
         token.cancel();
         boolean[] sent = {false};
         Cancellation.bind(token);
         try {
-            ToolResult r = state.action("Pressed", () -> sent[0] = true, settle, false, null, null);
+            ToolResult r = Actions.run(state, "Pressed", () -> sent[0] = true);
             T.eq(true, r.isError);
             T.eq("cancelled", map(r.structured.get("error")).get("code"));
             T.check(!sent[0], "nothing sent");
@@ -324,10 +323,10 @@ public class DeviceToolsTest {
         Cancellation.Token late = new Cancellation.Token();
         Cancellation.bind(late);
         try {
-            ToolResult r = state.action("Pressed", () -> {
+            ToolResult r = Actions.run(state, "Pressed", () -> {
                 late.cancel(); // arrives after the commit point: ignored, the real result comes back
                 return sent[0] = true;
-            }, settle, false, null, null);
+            });
             T.check(!r.isError, "committed call finishes");
             T.check(!Cancellation.requested(), "ignored once committed");
         } finally {

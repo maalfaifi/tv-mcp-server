@@ -15,11 +15,11 @@ import java.util.Map;
  * </ul>
  */
 final class StandardKeys implements Keys {
-    private final TvState tv;
+    private final ScreenReader screen;
     private final InputBackend input;
 
-    StandardKeys(TvState tv, InputBackend input) {
-        this.tv = tv;
+    StandardKeys(ScreenReader screen, InputBackend input) {
+        this.screen = screen;
         this.input = input;
     }
 
@@ -102,7 +102,7 @@ final class StandardKeys implements Keys {
 
     private void global(int action, String key, int pressed) throws Refusal {
         if (input.globalAction(action)) return;
-        if (!tv.device.accessibility()) throw accessibilityOff(pressed);
+        if (!screen.device.accessibility()) throw accessibilityOff(pressed);
         throw failed("The accessibility service refused " + key + ".", pressed);
     }
 
@@ -110,11 +110,11 @@ final class StandardKeys implements Keys {
     private Snapshot.Item focused(String key, int pressed, Snapshot[] out) throws Refusal {
         Snapshot s;
         try {
-            s = tv.look();
-        } catch (TvState.Failure e) {
+            s = screen.elements();
+        } catch (ToolFailure e) {
             throw accessibilityOff(pressed);
         }
-        if (FocusTools.opaque(s)) throw new Unsupported(key, "this app exposes no usable accessibility tree", pressed);
+        if (!s.tree.readable()) throw new Unsupported(key, "this app exposes no usable accessibility tree", pressed);
         Snapshot.Item f = s.focused();
         if (f == null) throw new Unsupported(key, "nothing readable has input focus", pressed);
         out[0] = s;
@@ -123,7 +123,7 @@ final class StandardKeys implements Keys {
 
     private void clickFocused(String key, int pressed) throws Refusal {
         Snapshot.Item f = focused(key, pressed, new Snapshot[1]);
-        if (!tv.device.nodeAction(f.windowId, f.nodeId, UiNode.ACT_CLICK)) {
+        if (!screen.device.nodeAction(f.windowId, f.nodeId, UiNode.ACT_CLICK)) {
             throw new Unsupported(key, "the app refused a click on the focused element [" + f.ref + "]", pressed);
         }
     }
@@ -133,7 +133,7 @@ final class StandardKeys implements Keys {
         Snapshot.Item f = focused(key, pressed, s);
         Snapshot.Item t = neighbor(s[0], f, keycode);
         if (t == null) throw new Unsupported(key, "no focusable element that way in the accessibility tree", pressed);
-        if (!tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
+        if (!screen.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
             throw new Unsupported(key, "the app refused to move focus to [" + t.ref + "]", pressed);
         }
     }
@@ -141,7 +141,7 @@ final class StandardKeys implements Keys {
     /** Between repeated arrows: let focus land before the next look. */
     private void pause() throws IOException {
         try {
-            tv.settle(new TvState.Settle(Navigator.ARROW_QUIET_MS, Navigator.ARROW_MAX_MS, null), tv.device.uptimeMs());
+            screen.settle(new Settle(Navigator.ARROW_QUIET_MS, Navigator.ARROW_MAX_MS, null));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted");

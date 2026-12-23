@@ -9,6 +9,35 @@ import java.util.Set;
  * facts that change summaries and tv_wait_for need.
  */
 public final class Snapshot {
+    /** How well the accessibility tree describes the screen ({@link Perception}). */
+    public enum Tree {
+        GOOD("good"), PARTIAL("partial"), OPAQUE("opaque"), NONE("none");
+
+        /** In the contract. */
+        public final String wire;
+
+        Tree(String wire) {
+            this.wire = wire;
+        }
+
+        /** Its elements can be told apart; else refs are not meaningful targets and the screen has to be seen. */
+        boolean readable() {
+            return this != OPAQUE && this != NONE;
+        }
+    }
+
+    /** How a row's elements are laid out. */
+    public enum Orientation {
+        HORIZONTAL("horizontal"), VERTICAL("vertical"), GRID("grid");
+
+        /** In the contract. */
+        public final String wire;
+
+        Orientation(String wire) {
+            this.wire = wire;
+        }
+    }
+
     /** Longest label, title or field hint, in code points. */
     static final int LABEL_MAX = 120;
 
@@ -31,7 +60,7 @@ public final class Snapshot {
     public final boolean imeVisible;
     /** Every label and text on screen, lower-cased (UNTRUSTED), for tv_wait_for text conditions. */
     public final List<String> searchable = new java.util.ArrayList<>();
-    public final String tree;
+    public final Tree tree;
     /** Every element on screen (IME keys excluded) by ref, untruncated: what navigation and the floor need. */
     public final Map<Integer, Item> items = new java.util.LinkedHashMap<>();
     /** Rows in reading order, untruncated, IME keys excluded. */
@@ -44,13 +73,13 @@ public final class Snapshot {
     public final List<String> texts = new java.util.ArrayList<>();
     /** Title of the foreground app window, or null (UNTRUSTED). */
     public String windowTitle;
-    /** $defs/Playback or null (title and subtitle UNTRUSTED). */
-    public Map<String, Object> playback;
+    /** What plays, or null. */
+    public Playback playback;
 
     /** Sets playback here and in the JSON. */
-    void setPlayback(Map<String, Object> p) {
+    void setPlayback(Playback p) {
         playback = p;
-        json.put("playback", p);
+        json.put("playback", Playback.json(p));
     }
 
     /** One element's facts, before truncation. Screen-derived strings are UNTRUSTED. */
@@ -65,7 +94,7 @@ public final class Snapshot {
         /** Row key (unique within the snapshot), or null when the element is in no row. */
         public String rowKey;
         public String rowTitle;
-        public String rowOrientation;
+        public Orientation rowOrientation;
         public int windowId;
         /** Contract window type: app, ime, system_dialog, system, overlay. */
         public String windowType;
@@ -116,7 +145,7 @@ public final class Snapshot {
     /** One row: its key, orientation, title and element refs in row order. */
     public static final class RowInfo {
         public String key;
-        public String orientation;
+        public Orientation orientation;
         public String title;
         public final List<Integer> refs = new java.util.ArrayList<>();
         /** JSON index in Snapshot.rows, or -1 when the row was cut. */
@@ -136,7 +165,7 @@ public final class Snapshot {
 
     /** The rest is filled in by {@link SnapshotFacts}. */
     Snapshot(Map<String, Object> json, long id, long epochId, String packageName, String activity,
-            Map<String, Object> focus, Map<Integer, Map<String, Object>> windows, boolean imeVisible, String tree) {
+            Map<String, Object> focus, Map<Integer, Map<String, Object>> windows, boolean imeVisible, Tree tree) {
         this.json = json;
         this.id = id;
         this.epochId = epochId;

@@ -153,6 +153,8 @@ public final class McpServer {
             glow.callStarted();
             try {
                 r = tools.get((String) name).call(a);
+            } catch (ToolFailure f) {
+                r = f.result;
             } catch (Exception | LinkageError e) {
                 log.warn("tool " + name + " failed", e);
                 r = ToolResult.error(ErrorCode.INTERNAL, "The server failed internally (" + e.getClass().getSimpleName()

@@ -12,17 +12,23 @@ public final class ToolResult {
     public final String text;
     public final Map<String, Object> structured;
     public final boolean isError;
+    /** An error's code; null for a success. */
+    private final ErrorCode code;
+    /** The {@code error} object in {@link #structured}; null for a success. */
+    private final Map<String, Object> error;
     /** MCP image content blocks that follow the text block (screenshots; never in structuredContent). */
     private final java.util.List<Map<String, Object>> images = new java.util.ArrayList<>();
 
-    private ToolResult(String text, Map<String, Object> structured, boolean isError) {
+    private ToolResult(String text, Map<String, Object> structured, ErrorCode code, Map<String, Object> error) {
         this.text = text;
         this.structured = structured;
-        this.isError = isError;
+        this.isError = error != null;
+        this.code = code;
+        this.error = error;
     }
 
     public static ToolResult ok(String text, Map<String, Object> structured) {
-        return new ToolResult(text, structured, false);
+        return new ToolResult(text, structured, null, null);
     }
 
     /** An error with the code's default retryable flag and committed = false. */
@@ -41,12 +47,37 @@ public final class ToolResult {
         }
         Map<String, Object> error = Json.obj("code", code.wire, "message", message,
                 "retryable", retryable, "committed", committed);
-        return new ToolResult(text, Json.obj("error", error), true);
+        return new ToolResult(text, Json.obj("error", error), code, error);
     }
 
-    /** The same result with another text block (images are not carried over). */
-    public ToolResult withText(String newText) {
-        return new ToolResult(newText, structured, isError);
+    /** An error's {@code message}. */
+    public String message() {
+        return (String) error.get("message");
+    }
+
+    /** Sets an error's {@code details}. */
+    public ToolResult withDetails(Map<String, Object> details) {
+        error.put("details", details);
+        return this;
+    }
+
+    /** This error with another message, which is its text too. */
+    ToolResult withMessage(String message) {
+        error.put("message", message);
+        return new ToolResult(message, structured, code, error);
+    }
+
+    /** This error with the change summary of what the action did, and its rendering after the text. */
+    ToolResult withChange(Map<String, Object> change, String rendered) {
+        structured.put("change", change);
+        return new ToolResult(text + "\n" + rendered, structured, code, error);
+    }
+
+    /** This error, details included, for a call whose earlier steps went through. */
+    ToolResult committed(String message, String text) {
+        ToolResult r = error(code, message, false, true, text);
+        if (error.containsKey("details")) r.error.put("details", error.get("details"));
+        return r;
     }
 
     /** Attaches an image after the text block. */

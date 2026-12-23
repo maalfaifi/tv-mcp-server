@@ -22,7 +22,7 @@ public final class SnapshotBuilder {
         /** Launcher label of a package (UNTRUSTED), or null. */
         public Function<String, String> appLabel = p -> null;
         /** What works now where the tree does not help: hints only suggest that. */
-        Sight sight = new Sight(false, false);
+        Sight sight = Sight.NONE;
         /** The server's package, whose IME is the server keyboard; null if unknown. */
         public String ownPackage;
         /** Status of a screenshot taken with this snapshot, recorded as the epoch's capture; null if none. */

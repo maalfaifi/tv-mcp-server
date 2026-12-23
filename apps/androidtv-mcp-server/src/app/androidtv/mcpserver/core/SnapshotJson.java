@@ -94,7 +94,7 @@ final class SnapshotJson {
         int index = rows.size();
         rowIndex.put(r, index);
         if (cut) rowsTruncated.add(index);
-        rows.add(Json.obj("index", index, "title", r.title, "orientation", r.orientation, "refs", refs,
+        rows.add(Json.obj("index", index, "title", r.title, "orientation", r.orientation.wire, "refs", refs,
                 "more_before", r.canScroll(UiNode.ACT_SCROLL_BACKWARD),
                 "more_after", r.canScroll(UiNode.ACT_SCROLL_FORWARD)));
     }

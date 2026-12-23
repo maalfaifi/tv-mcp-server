@@ -11,7 +11,7 @@ final class Args {
     private final String tool;
     private final Map<String, Object> args;
 
-    Args(String tool, Map<String, Object> args, String... allowed) throws TvState.Failure {
+    Args(String tool, Map<String, Object> args, String... allowed) throws ToolFailure {
         this.tool = tool;
         this.args = args;
         Set<String> ok = new HashSet<>(Arrays.asList(allowed));
@@ -23,18 +23,18 @@ final class Args {
         }
     }
 
-    TvState.Failure bad(String why) {
-        return new TvState.Failure(ToolResult.error(ErrorCode.BAD_ARGS, tool + ": " + why + "."));
+    ToolFailure bad(String why) {
+        return new ToolFailure(ToolResult.error(ErrorCode.BAD_ARGS, tool + ": " + why + "."));
     }
 
-    boolean bool(String key, boolean dflt) throws TvState.Failure {
+    boolean bool(String key, boolean dflt) throws ToolFailure {
         Object v = args.get(key);
         if (v == null && !args.containsKey(key)) return dflt;
         if (!(v instanceof Boolean)) throw bad(key + " must be true or false");
         return (Boolean) v;
     }
 
-    int integer(String key, int dflt, int min, int max) throws TvState.Failure {
+    int integer(String key, int dflt, int min, int max) throws ToolFailure {
         Object v = args.get(key);
         if (v == null && !args.containsKey(key)) return dflt;
         if (!(v instanceof Long || v instanceof Integer)) throw bad(key + " must be an integer");
@@ -44,7 +44,7 @@ final class Args {
     }
 
     /** A string of 1..maxLen code points, or null when absent and not required. */
-    String string(String key, boolean required, int maxLen) throws TvState.Failure {
+    String string(String key, boolean required, int maxLen) throws ToolFailure {
         Object v = args.get(key);
         if (v == null && !args.containsKey(key)) {
             if (required) throw bad(key + " is required");
@@ -58,12 +58,12 @@ final class Args {
     }
 
     /** Media and volume still accept cmd from clients with the old tool schema. */
-    String action(List<String> values) throws TvState.Failure {
+    String action(List<String> values) throws ToolFailure {
         if (args.containsKey("cmd") && args.containsKey("action")) throw bad("supply only action or cmd");
         return oneOf(args.containsKey("cmd") ? "cmd" : "action", null, values, true);
     }
 
-    String oneOf(String key, String dflt, List<String> values, boolean required) throws TvState.Failure {
+    String oneOf(String key, String dflt, List<String> values, boolean required) throws ToolFailure {
         Object v = args.get(key);
         if (v == null && !args.containsKey(key)) {
             if (required) throw bad(key + " is required (" + String.join(", ", values) + ")");

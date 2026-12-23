@@ -31,44 +31,56 @@ public final class MediaTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String cmd;
-        final Integer seconds;
-        try {
-            Args a = new Args("media", arguments, "action", "cmd", "seconds");
-            cmd = a.action(Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
-                    "fast_forward", "rewind", "seek_relative", "seek_to"));
-            boolean has = arguments.containsKey("seconds");
-            int s = a.integer("seconds", 0, -86400, 86400);
-            seconds = has ? s : null;
-            boolean seek = cmd.startsWith("seek_");
-            if (seek && seconds == null) throw a.bad(cmd + " needs seconds");
-            if (cmd.equals("seek_to") && seconds < 0) throw a.bad("seek_to needs seconds of 0 or more");
-            if (!seek && seconds != null) throw a.bad("seconds only goes with seek_relative or seek_to");
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("media", arguments, "action", "cmd", "seconds");
+        String cmd = a.action(Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
+                "fast_forward", "rewind", "seek_relative", "seek_to"));
+        boolean has = arguments.containsKey("seconds");
+        int s = a.integer("seconds", 0, -86400, 86400);
+        Integer seconds = has ? s : null;
+        boolean seek = cmd.startsWith("seek_");
+        if (seek && seconds == null) throw a.bad(cmd + " needs seconds");
+        if (cmd.equals("seek_to") && seconds < 0) throw a.bad("seek_to needs seconds of 0 or more");
+        if (!seek && seconds != null) throw a.bad("seconds only goes with seek_relative or seek_to");
+        return new Command(tv, cmd, seconds).allowOnOwnScreen().run();
+    }
+
+    private static final class Command extends Action {
+        private final Media media;
+        private final String cmd;
+        private final Integer seconds;
+        private Media.Sent sent;
+
+        Command(TvState tv, String cmd, Integer seconds) {
+            super(tv, "Media " + cmd + (seconds != null ? " " + seconds + " s" : ""),
+                    new Settle(300, 2000, null).freshPlayback());
+            media = tv.platform.media();
+            this.cmd = cmd;
+            this.seconds = seconds;
         }
-        Media media = tv.platform.media();
-        String action = "Media " + cmd + (seconds != null ? " " + seconds + " s" : "");
-        final Media.Sent[] sent = new Media.Sent[1];
-        return tv.action(new TvState.Run(action).allowOnOwnScreen(), run -> {
+
+        @Override
+        void check() throws ToolFailure {
             try {
-                return media.check(cmd, seconds);
-            } catch (IOException e) {
-                return tv.platform.failure(e, "the media command", false).result;
-            }
-        }, run -> {
-            String before = run.before.playback == null ? null : (String) run.before.playback.get("state");
-            try {
-                sent[0] = media.send(cmd, seconds, before);
+                ToolFailure.throwIf(media.check(cmd, seconds));
             } catch (IOException e) {
                 throw tv.platform.failure(e, "the media command", false);
             }
-            run.action = action + " (" + sent[0].how + ")";
-            return true;
-        }, new TvState.Settle(300, 2000, null).freshPlayback(), false, null, sc -> {
-            Object change = sc.get("change");
-            sc.put("playback", ((Map<?, ?>) change).get("playback"));
-            sc.put("via", sent[0].via);
-        });
+        }
+
+        @Override
+        void act() throws Exception {
+            try {
+                sent = media.send(cmd, seconds, before.playback == null ? null : before.playback.state);
+            } catch (IOException e) {
+                throw tv.platform.failure(e, "the media command", false);
+            }
+            description += " (" + sent.how + ")";
+        }
+
+        @Override
+        void addTo(Map<String, Object> structured) {
+            structured.put("playback", ((Map<?, ?>) structured.get("change")).get("playback"));
+            structured.put("via", sent.via);
+        }
     }
 }

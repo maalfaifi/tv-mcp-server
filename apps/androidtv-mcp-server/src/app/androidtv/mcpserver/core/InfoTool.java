@@ -37,7 +37,7 @@ public final class InfoTool implements Tool {
         Platform.Status works = tv.platform.status();
         // A crash mid-typing must not leave the user on the server keyboard; while tv_type runs it is ours on
         // purpose, so recover only when no action holds the gate.
-        if (works.keyboard) tv.whenIdle(tv.platform.keyboard()::recover);
+        if (works.keyboard) tv.gate.whenIdle(tv.platform.keyboard()::recover);
         // The current epoch and app come from a fresh (cheap) snapshot when the tree is readable.
         long epoch = INITIAL_EPOCH;
         Map<String, Object> app = Json.obj("package", "", "activity", null, "label", null);
@@ -47,7 +47,7 @@ public final class InfoTool implements Tool {
                 now = tv.snapshot();
                 epoch = now.epochId;
                 app = (Map<String, Object>) now.json.get("app");
-            } catch (TvState.Failure f) {
+            } catch (ToolFailure f) {
                 accessibility = false;
             }
         }
@@ -108,7 +108,7 @@ public final class InfoTool implements Tool {
         for (String line : works.lines) sb.append(line).append('\n');
         if (now != null) {
             sb.append("Foreground app: ").append(Render.appLine((Map<String, Object>) now.json.get("app")))
-                    .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree).append(").");
+                    .append(" (epoch ").append(now.epochId).append(", tree ").append(now.tree.wire).append(").");
         } else {
             sb.append("Foreground app: unknown. The AskRemote accessibility service is off: tell the user to enable it "
                     + "on the TV (Settings > Device Preferences > Accessibility > AskRemote).");

@@ -186,7 +186,7 @@ public final class Render {
                 String where = e == null ? null : place(e, s);
                 if (where != null && refs.size() > 1) {
                     where += ", " + ordinal(i + 1) + " of " + refs.size()
-                            + ("vertical".equals(r.get("orientation")) ? " from top" : " from left");
+                            + (Snapshot.Orientation.VERTICAL.wire.equals(r.get("orientation")) ? " from top" : " from left");
                 }
                 parts.add(element(e, where));
             }
@@ -209,7 +209,7 @@ public final class Render {
     private static String more(Map<String, Object> r) {
         boolean before = Boolean.TRUE.equals(r.get("more_before"));
         boolean after = Boolean.TRUE.equals(r.get("more_after"));
-        boolean vertical = "vertical".equals(r.get("orientation"));
+        boolean vertical = Snapshot.Orientation.VERTICAL.wire.equals(r.get("orientation"));
         if (before && after) return vertical ? "more ↑↓" : "more ←→";
         if (before) return vertical ? "more ↑" : "more ←";
         if (after) return vertical ? "more ↓" : "more →";

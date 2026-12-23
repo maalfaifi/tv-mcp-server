@@ -111,7 +111,7 @@ final class ElementNamer {
                 || idHas(tree.parent(n), "tab")) return "tab";
         if (cls.contains("menuitem") || idHas(n, "menu_item")) return "menu_item";
         if (cls.contains("button")) return "button";
-        if (e.row != null && e.row.node != null) return "vertical".equals(e.row.orientation) ? "list_item" : "card";
+        if (e.row != null && e.row.node != null) return e.row.orientation == Snapshot.Orientation.VERTICAL ? "list_item" : "card";
         if (cls.contains("image")) return n.clickable || n.focusable ? "button" : "image";
         if (n.clickable) return "button";
         return "view";

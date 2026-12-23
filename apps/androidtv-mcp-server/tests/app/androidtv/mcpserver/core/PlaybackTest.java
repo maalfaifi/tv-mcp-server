@@ -10,6 +10,7 @@ import java.util.Map;
 import app.androidtv.mcpserver.core.legacy.LocalAdb;
 import app.androidtv.mcpserver.core.legacy.MediaDump;
 import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+import app.androidtv.mcpserver.core.legacy.PlaybackSource;
 
 /** Playback in snapshots, change summaries and tv_wait_for, from real media_session dumps on the fake TV. */
 public class PlaybackTest {
@@ -89,14 +90,14 @@ public class PlaybackTest {
     }
 
     public void testPlaybackChangeIsSummarized() throws Exception {
-        TvState plain = new TvState(tv, Platforms.standard(null));
+        TvState plain = new TvState(tv, Platforms.standard(null), Log.NONE);
         Snapshot a = plain.snapshot();
         Snapshot b = plain.snapshot();
         T.eq(false, ChangeSummary.diff("x", a, b, 1, true).get("playback_changed"));
         b.setPlayback(MediaDump.playback(MediaDumpTest.dump("media_session.playing"), 0));
         Map<String, Object> c = ChangeSummary.diff("x", a, b, 1, true);
         T.eq(true, c.get("playback_changed"));
-        Map<String, Object> moved = MediaDump.playback(MediaDumpTest.dump("media_session.playing"), 260721399L + 5000);
+        Playback moved = MediaDump.playback(MediaDumpTest.dump("media_session.playing"), 260721399L + 5000);
         a.setPlayback(MediaDump.playback(MediaDumpTest.dump("media_session.playing"), 0));
         b.setPlayback(moved);
         T.eq(false, ChangeSummary.diff("x", a, b, 1, true).get("playback_changed")); // position only
@@ -127,8 +128,8 @@ public class PlaybackTest {
         T.eq(null, pb.get("position_ms"));
         T.eq(0, ((List<?>) pb.get("actions")).size());
         T.contains(text(r), "Playback: playing in " + PRIME + " · actions none · from its audio only");
-        T.check(TvState.videoPlaying(pb), "the app in front: counts as video playing");
-        T.check(!TvState.videoPlaying(Media.audioOnly("playing", null)), "an unknown app does not");
+        T.check(Playback.isVideoPlaying(new PlaybackSource(tv.adb, tv).get(0)), "the app in front: counts as video playing");
+        T.check(!Playback.isVideoPlaying(Playback.audioOnly(Playback.State.PLAYING, null)), "an unknown app does not");
     }
 
     public void testSessionPlaybackSaysItsSource() {
@@ -190,7 +191,7 @@ public class PlaybackTest {
         input.audioPlaying = true;
         Map<String, Object> r = standard("snapshot", "{}");
         Map<String, Object> pb = map(map(sc(r).get("snapshot")).get("playback"));
-        T.eq(Media.audioOnly("playing", null), pb); // the app is never guessed from the one in front
+        T.eq(Playback.audioOnly(Playback.State.PLAYING, null).json(), pb); // the app is never guessed from the one in front
         T.contains(text(r), "Playback: playing somewhere (app unknown)");
         T.eq(true, sc(standard("wait_for", "{\"condition\":\"playing\",\"timeout_s\":2}")).get("met"));
         Map<String, Object> e = error(standard("wait_for", "{\"condition\":\"paused\"}"));

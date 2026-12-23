@@ -2,11 +2,10 @@ package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.Device;
-import app.androidtv.mcpserver.core.Media;
+import app.androidtv.mcpserver.core.Playback;
 
 /**
  * The active MediaSession, read with {@code dumpsys media_session} over the server's local ADB link (about
@@ -38,18 +37,18 @@ public final class PlaybackSource {
         this.device = device;
     }
 
-    /** $defs/Playback or null, from a reading at most maxAgeMs old (0: read now). A fresh map every call. */
-    public Map<String, Object> get(long maxAgeMs) {
+    /** What plays, or null, from a reading at most maxAgeMs old (0: read now). */
+    public Playback get(long maxAgeMs) {
         String d = sessions.read(maxAgeMs);
-        Map<String, Object> p = d == null ? null : MediaDump.playback(d, device.elapsedRealtimeMs());
+        Playback p = d == null ? null : MediaDump.playback(d, device.elapsedRealtimeMs());
         if (d == null) return p; // no link: no fallback either
-        if (p != null && "playing".equals(p.get("state"))) return p;
+        if (p != null && p.state == Playback.State.PLAYING) return p;
         String fg = device.foregroundPackage();
-        if (fg == null || fg.equals(device.launcherPackage()) || (p != null && fg.equals(p.get("package")))) return p;
+        if (fg == null || fg.equals(device.launcherPackage()) || (p != null && fg.equals(p.packageName))) return p;
         int uid = device.uidOf(fg);
         if (uid < 0) return p;
-        String state = AudioDump.playerState(audio.read(maxAgeMs), uid);
-        return state == null ? p : Media.audioOnly(state, fg);
+        Playback.State state = AudioDump.playerState(audio.read(maxAgeMs), uid);
+        return state == null ? p : Playback.audioOnly(state, fg);
     }
 
     /** The picked session (package, actions) from a reading at most maxAgeMs old, or null. */

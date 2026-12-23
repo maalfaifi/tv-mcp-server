@@ -24,27 +24,19 @@ public final class LinkTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String uri;
-        final String pkg;
-        final boolean confirmed;
-        final boolean screenshot;
-        try {
-            Args a = new Args("open_link", arguments, "uri", "package", "confirmed", "screenshot");
-            uri = a.string("uri", true, 2048);
-            pkg = a.string("package", false, 200);
-            confirmed = a.bool("confirmed", false);
-            screenshot = a.bool("screenshot", false);
-            int colon = uri.indexOf(':');
-            if (colon < 1 || !uri.substring(0, colon).matches("[A-Za-z][A-Za-z0-9+.-]*")) {
-                throw a.bad("uri needs a scheme, e.g. https://www.youtube.com/results?search_query=lofi");
-            }
-            String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
-            if (!SCHEMES.contains(scheme)) {
-                throw a.bad("the \"" + Text.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
-                        + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
-            }
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("open_link", arguments, "uri", "package", "confirmed", "screenshot");
+        String uri = a.string("uri", true, 2048);
+        String pkg = a.string("package", false, 200);
+        boolean confirmed = a.bool("confirmed", false);
+        boolean screenshot = a.bool("screenshot", false);
+        int colon = uri.indexOf(':');
+        if (colon < 1 || !uri.substring(0, colon).matches("[A-Za-z][A-Za-z0-9+.-]*")) {
+            throw a.bad("uri needs a scheme, e.g. https://www.youtube.com/results?search_query=lofi");
+        }
+        String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
+        if (!SCHEMES.contains(scheme)) {
+            throw a.bad("the \"" + Text.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
+                    + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
         }
         if (!tv.device.accessibility()) return TvState.permissionMissing();
         final String handler = tv.device.resolveLink(uri, pkg);
@@ -53,50 +45,77 @@ public final class LinkTool implements Tool {
                     ? "No app on the TV opens this link. Check the URI, or call tv_list_apps and tv_launch instead."
                     : "That package does not open this link (or is not installed). Try without package.");
         }
-        final LinkSafety.Flag flag = LinkSafety.classify(uri, handler);
-        final String key = "open_link|" + uri + "\n" + (pkg == null ? "" : pkg);
-        // Inside the one-action gate: a confirmation is consumed only by the call that goes on to open the link
-        // (a device-busy refusal leaves it for the retry).
-        TvState.Check gate = flag == null ? null : run -> {
+        return new Opening(tv, uri, pkg, handler, confirmed).screenshot(screenshot).allowOnOwnScreen().run();
+    }
+
+    private static final class Opening extends Action {
+        private final String uri;
+        /** Asked for, or null. */
+        private final String pkg;
+        /** The app that opens it. */
+        private final String handler;
+        private final boolean confirmed;
+
+        Opening(TvState tv, String uri, String pkg, String handler, boolean confirmed) {
+            super(tv, "Opened link in " + handler, new Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler)
+                    .acceptHandover().watchScreen());
+            this.uri = uri;
+            this.pkg = pkg;
+            this.handler = handler;
+            this.confirmed = confirmed;
+        }
+
+        /**
+         * Inside the one-action gate: a confirmation is consumed only by the call that goes on to open the link (a
+         * device-busy refusal leaves it for the retry).
+         */
+        @Override
+        void check() throws ToolFailure {
+            LinkSafety.Flag flag = LinkSafety.classify(uri, handler);
+            if (flag == null) return;
+            String key = "open_link|" + uri + "\n" + (pkg == null ? "" : pkg);
             long now = tv.device.uptimeMs();
             // The link's flag depends on the URI and its handler only, not on the screen; so the retry is
             // re-checked against the handler the user was told about (an app installed or removed since
             // would open it elsewhere).
             Confirmations.Pending p = confirmed ? tv.confirmations.take(key, now) : null;
             if (p != null) {
-                if (p.pkg.equals(handler)) return null;
-                return ToolResult.error(ErrorCode.TARGET_STALE, "Another app would open this link now than the "
-                        + "one the user approved. Nothing was opened. If it is still wanted, ask the user again.");
+                if (p.pkg.equals(handler)) return;
+                throw new ToolFailure(ToolResult.error(ErrorCode.TARGET_STALE, "Another app would open this link now than the "
+                        + "one the user approved. Nothing was opened. If it is still wanted, ask the user again."));
             }
-            long epoch = Math.max(1, run.before.epochId);
+            long epoch = Math.max(1, before.epochId);
             tv.confirmations.issue(key, new Confirmations.Pending(epoch, 0, uri, handler, now));
-            return needsConfirmation(flag, handler, epoch);
-        };
-        return tv.action(new TvState.Run("Opened link in " + handler).allowOnOwnScreen(), gate, run -> {
+            throw new ToolFailure(needsConfirmation(flag, epoch));
+        }
+
+        @Override
+        void act() throws Exception {
             tv.device.openLink(uri, handler);
-            return true;
-        }, new TvState.Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler).acceptHandover().watchScreen(),
-                screenshot, null, sc -> sc.put("handled_by", Text.clip(handler, 200)));
+        }
+
+        @Override
+        void addTo(Map<String, Object> structured) {
+            structured.put("handled_by", Text.clip(handler, 200));
+        }
+
+        private ToolResult needsConfirmation(LinkSafety.Flag flag, long epoch) {
+            String what = describe(flag.category);
+            ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, "This link " + what + ". Show the user "
+                    + "details.confirmation.summary and ask. Only if they say yes to this exact link, call tv_open_link "
+                    + "again with the same uri and package and confirmed: true (within " + SafetyFloor.EXPIRES_S + " s).");
+            java.util.List<Object> matched = new ArrayList<>();
+            for (String m : flag.matched) matched.add(Text.clip(m, 80));
+            String summary = "Would open a link in " + handler + ": it " + what + " (matched: \""
+                    + String.join("\", \"", flag.matched) + "\")";
+            Map<String, Object> confirmation = Json.obj("category", flag.category, "action", "Open link",
+                    "summary", Text.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
+                    "package", Text.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
+            return r.withDetails(Json.obj("confirmation", confirmation));
+        }
     }
 
     static String describe(String category) {
         return "settings".equals(category) ? "opens Settings" : SafetyFloor.describe(category);
-    }
-
-    @SuppressWarnings("unchecked")
-    private ToolResult needsConfirmation(LinkSafety.Flag flag, String handler, long epoch) {
-        String what = describe(flag.category);
-        ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, "This link " + what + ". Show the user "
-                + "details.confirmation.summary and ask. Only if they say yes to this exact link, call tv_open_link "
-                + "again with the same uri and package and confirmed: true (within " + SafetyFloor.EXPIRES_S + " s).");
-        java.util.List<Object> matched = new ArrayList<>();
-        for (String m : flag.matched) matched.add(Text.clip(m, 80));
-        String summary = "Would open a link in " + handler + ": it " + what + " (matched: \""
-                + String.join("\", \"", flag.matched) + "\")";
-        Map<String, Object> confirmation = Json.obj("category", flag.category, "action", "Open link",
-                "summary", Text.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
-                "package", Text.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
-        ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("confirmation", confirmation));
-        return r;
     }
 }

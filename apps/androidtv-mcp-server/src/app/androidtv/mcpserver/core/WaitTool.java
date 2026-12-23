@@ -21,33 +21,22 @@ public final class WaitTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        String condition;
-        String value;
-        int timeoutS;
-        try {
-            Args a = new Args("wait_for", arguments, "condition", "value", "timeout_s");
-            condition = a.oneOf("condition", null, Arrays.asList("settled", "app", "text", "text_gone", "playing",
-                    "paused", "ime_shown", "ime_hidden"), true);
-            value = a.string("value", false, 200);
-            timeoutS = a.integer("timeout_s", 10, 1, InfoTool.WAIT_TIMEOUT_MAX_S);
-            if (value == null && (condition.equals("app") || condition.startsWith("text"))) {
-                throw a.bad("condition " + condition + " needs value");
-            }
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("wait_for", arguments, "condition", "value", "timeout_s");
+        String condition = a.oneOf("condition", null, Arrays.asList("settled", "app", "text", "text_gone", "playing",
+                "paused", "ime_shown", "ime_hidden"), true);
+        String value = a.string("value", false, 200);
+        int timeoutS = a.integer("timeout_s", 10, 1, InfoTool.WAIT_TIMEOUT_MAX_S);
+        if (value == null && (condition.equals("app") || condition.startsWith("text"))) {
+            throw a.bad("condition " + condition + " needs value");
         }
-        boolean media = condition.equals("playing") || condition.equals("paused");
-        if (media && !tv.platform.media().tells(condition)) {
+        Playback.State playback = condition.equals("playing") ? Playback.State.PLAYING
+                : condition.equals("paused") ? Playback.State.PAUSED : null;
+        if (playback != null && !tv.platform.media().tells(playback)) {
             return ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, tv.platform.why(Platform.Gap.PLAYBACK_STATE)
                     + " Use tv_wait_for settled or app" + (tv.platform.screenshots().available() ? ", or a screenshot." : "."));
         }
-        long maxAge = media ? 0 : TvState.PLAYBACK_TTL_MS;
-        Snapshot before;
-        try {
-            before = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
-        } catch (TvState.Failure f) {
-            return f.result;
-        }
+        long maxAge = playback != null ? 0 : TvState.PLAYBACK_TTL_MS;
+        Snapshot before = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         long start = tv.device.uptimeMs();
         long deadline = start + timeoutS * 1000L;
         Snapshot now = before;
@@ -81,10 +70,8 @@ public final class WaitTool implements Tool {
                     met = now.imeVisible;
                     break;
                 case "playing":
-                    met = now.playback != null && "playing".equals(now.playback.get("state"));
-                    break;
                 case "paused":
-                    met = now.playback != null && "paused".equals(now.playback.get("state"));
+                    met = now.playback != null && now.playback.state == playback;
                     break;
                 default:
                     met = !now.imeVisible;
@@ -96,19 +83,10 @@ public final class WaitTool implements Tool {
                         + timeoutS + " s. Call tv_snapshot to see the screen, then decide whether to wait again.");
             }
             tv.device.sleep(Math.min(POLL_MS, Math.max(1, deadline - t)));
-            try {
-                now = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
+            now = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         }
         long waited = tv.device.uptimeMs() - start;
-        Snapshot after;
-        try {
-            after = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
-        } catch (TvState.Failure f) {
-            return f.result;
-        }
+        Snapshot after = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, maxAge);
         Map<String, Object> change = ChangeSummary.diff("Waited for " + condition, before, after, waited, true);
         Map<String, Object> sc = Json.obj("met", true, "waited_ms", waited, "change", change);
         if (after.epochId != before.epochId) sc.put("snapshot", after.json);

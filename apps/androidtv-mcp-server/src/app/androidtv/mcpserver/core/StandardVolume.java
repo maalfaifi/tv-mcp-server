@@ -27,7 +27,7 @@ final class StandardVolume implements Volume {
             default: ok = input.setVolume(index);
         }
         if (!ok) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The TV refused the volume change. "
+            throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The TV refused the volume change. "
                     + "Nothing was changed."));
         }
         return action + " (AudioManager)";

@@ -11,7 +11,7 @@ import java.util.List;
 public interface Platform {
     /** Builds the platform for a server; called once, by {@link TvState}'s constructor. */
     interface Factory {
-        Platform create(TvState tv);
+        Platform create(ScreenReader screen, ActionGate gate, Log log);
     }
 
     /** What a platform may lack; {@link #why} words the reason. */
@@ -80,7 +80,7 @@ public interface Platform {
      * Maps what a capability threw while doing what (e.g. "the key") to the tool failure; committedBefore: earlier
      * sends of this call went through.
      */
-    TvState.Failure failure(IOException e, String what, boolean committedBefore);
+    ToolFailure failure(IOException e, String what, boolean committedBefore);
 
     /** Like {@link #failure} for a read with no side effect (what: e.g. "the screen capture"). */
     ToolResult readFailure(IOException e, String what);

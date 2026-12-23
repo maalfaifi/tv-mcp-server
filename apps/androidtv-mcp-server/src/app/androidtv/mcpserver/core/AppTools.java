@@ -28,12 +28,8 @@ public final class AppTools {
         }
 
         @Override
-        public ToolResult call(Map<String, Object> arguments) {
-            try {
-                new Args("list_apps", arguments);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
+        public ToolResult call(Map<String, Object> arguments) throws Exception {
+            new Args("list_apps", arguments);
             List<Device.App> apps = sorted(tv.device);
             if (apps.size() > 300) apps = apps.subList(0, 300);
             List<Object> json = new ArrayList<>();
@@ -43,7 +39,7 @@ public final class AppTools {
                 json.add(Json.obj("package", Text.clip(a.packageName, 200), "label", label, "system", a.system));
                 inner.append('"').append(label).append("\" ").append(a.packageName).append(a.system ? " (system)" : "").append('\n');
             }
-            String fg = tv.foregroundPackage();
+            String fg = tv.screen.foregroundPackage();
             String foreground = fg == null ? "" : Text.clip(fg, 200);
             String text = apps.size() + " launcher apps. Foreground: " + (foreground.isEmpty() ? "unknown" : foreground)
                     + ". Launch one with tv_launch(app=<package>).\n" + Render.wrap(inner.toString().trim());
@@ -61,15 +57,9 @@ public final class AppTools {
 
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
-            final String query;
-            final boolean screenshot;
-            try {
-                Args a = new Args("launch", arguments, "app", "screenshot");
-                query = a.string("app", true, 200).trim();
-                screenshot = a.bool("screenshot", false);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
+            Args args = new Args("launch", arguments, "app", "screenshot");
+            String query = args.string("app", true, 200).trim();
+            boolean screenshot = args.bool("screenshot", false);
             List<Device.App> apps = sorted(tv.device);
             String pkg = null;
             for (Device.App a : apps) if (a.packageName.equals(query)) pkg = a.packageName;
@@ -96,23 +86,37 @@ public final class AppTools {
                         + "Call tv_list_apps and use an exact package; never guess package names.");
                 return similar.isEmpty() ? r : withCandidates(r, similar);
             }
-            final String target = pkg;
-            return tv.action(new TvState.Run("Launched " + target).allowOnOwnScreen(), () -> tv.device.launch(target),
-                    new TvState.Settle(LAUNCH_QUIET_MS, LAUNCH_MAX_MS, target).acceptHandover().watchScreen(), screenshot,
-                    () -> ToolResult.error(ErrorCode.APP_NOT_INSTALLED, "That app has no launcher activity, so it "
-                            + "cannot be opened with tv_launch. Call tv_list_apps for apps that can."),
-                    sc -> sc.put("package", target));
+            return new Launching(tv, pkg).screenshot(screenshot).allowOnOwnScreen().run();
         }
     }
 
-    @SuppressWarnings("unchecked")
+    private static final class Launching extends Action {
+        private final String pkg;
+
+        Launching(TvState tv, String pkg) {
+            super(tv, "Launched " + pkg, new Settle(LAUNCH_QUIET_MS, LAUNCH_MAX_MS, pkg).acceptHandover().watchScreen());
+            this.pkg = pkg;
+        }
+
+        @Override
+        void act() throws Exception {
+            if (tv.device.launch(pkg)) return;
+            throw new ToolFailure(ToolResult.error(ErrorCode.APP_NOT_INSTALLED, "That app has no launcher activity, so it "
+                    + "cannot be opened with tv_launch. Call tv_list_apps for apps that can."));
+        }
+
+        @Override
+        void addTo(Map<String, Object> structured) {
+            structured.put("package", pkg);
+        }
+    }
+
     static ToolResult withCandidates(ToolResult r, List<String> packages) {
         List<Object> c = new ArrayList<>();
         for (String p : packages) {
             if (c.size() == 10) break;
             c.add(Text.clip(p, 200));
         }
-        ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("candidates", c));
-        return r;
+        return r.withDetails(Json.obj("candidates", c));
     }
 }

@@ -123,18 +123,11 @@ public final class Confirmations {
     }
 
     /** The refusal as a committed one: what was done before it goes first. */
-    @SuppressWarnings("unchecked")
     private static ToolResult after(ToolResult refused, String done, String notPressed) {
-        Map<String, Object> e = (Map<String, Object>) refused.structured.get("error");
-        String message = Text.clip(done + ((String) e.get("message")).replace(NOTHING_PRESSED, notPressed), 500);
-        String text = done + refused.text.replace(NOTHING_PRESSED, notPressed);
-        ToolResult r = ToolResult.error(ErrorCode.fromWire((String) e.get("code")), message, false, true, text);
-        Object details = e.get("details");
-        if (details != null) ((Map<String, Object>) r.structured.get("error")).put("details", details);
-        return r;
+        return refused.committed(Text.clip(done + refused.message().replace(NOTHING_PRESSED, notPressed), 500),
+                done + refused.text.replace(NOTHING_PRESSED, notPressed));
     }
 
-    @SuppressWarnings("unchecked")
     static ToolResult needsConfirmation(SafetyFloor.Flag flag, Snapshot now, Snapshot.Item target, String action,
             String retry) {
         String what = SafetyFloor.describe(flag.category);
@@ -154,10 +147,8 @@ public final class Confirmations {
                 "package", Text.clip(now.packageName, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
         String text = message + "\nCategory: " + flag.category + ". Expires in " + SafetyFloor.EXPIRES_S + " s.\n"
                 + Render.wrap("Summary: " + Text.clip(summary, 300));
-        ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, message, false, false, text);
-        ((Map<String, Object>) r.structured.get("error")).put("details",
-                Json.obj("epoch", epoch, "confirmation", confirmation));
-        return r;
+        return ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, message, false, false, text)
+                .withDetails(Json.obj("epoch", epoch, "confirmation", confirmation));
     }
 
     private static String source(String s) {

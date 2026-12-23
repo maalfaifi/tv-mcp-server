@@ -70,8 +70,7 @@ final class ScreenWindows {
         UiScreen.Window any = null;
         for (UiScreen.Window w : windows) {
             if (!"app".equals(w.type) || w.packageName == null || DIALOG_PACKAGES.contains(w.packageName)) continue;
-            long area = (long) Math.max(0, w.bounds[2] - w.bounds[0]) * Math.max(0, w.bounds[3] - w.bounds[1]);
-            if (area * 2 >= screenArea) return w;
+            if (w.area() * 2 >= screenArea) return w;
             if (any == null) any = w;
         }
         if (any != null) return any;

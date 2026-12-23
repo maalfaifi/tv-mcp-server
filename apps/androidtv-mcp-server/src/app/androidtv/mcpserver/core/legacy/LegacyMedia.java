@@ -1,14 +1,13 @@
 package app.androidtv.mcpserver.core.legacy;
 
-import java.util.Map;
-
 import app.androidtv.mcpserver.core.Device;
 import app.androidtv.mcpserver.core.ErrorCode;
 import app.androidtv.mcpserver.core.Keys;
 import app.androidtv.mcpserver.core.Media;
 import app.androidtv.mcpserver.core.MediaTool;
+import app.androidtv.mcpserver.core.Playback;
+import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
@@ -43,7 +42,7 @@ final class LegacyMedia implements Media {
     }
 
     @Override
-    public Map<String, Object> playback(long maxAgeMs) {
+    public Playback playback(long maxAgeMs) {
         return playback.get(maxAgeMs);
     }
 
@@ -63,7 +62,7 @@ final class LegacyMedia implements Media {
     }
 
     @Override
-    public Sent send(String cmd, Integer seconds, String stateBefore) throws Exception {
+    public Sent send(String cmd, Integer seconds, Playback.State stateBefore) throws Exception {
         boolean seek = cmd.startsWith("seek_");
         Sent sent = null;
         if (session != null && helper != null) {
@@ -71,7 +70,7 @@ final class LegacyMedia implements Media {
             if ("ok".equals(reply)) {
                 sent = new Media.Sent("session", "media session of " + session.packageName);
             } else if (seek) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "The media session "
+                throw new ToolFailure(ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "The media session "
                         + "refused the seek (" + (reply == null ? "helper not running" : reply) + "). Nothing was "
                         + "sent. Use tv_media fast_forward / rewind or tv_key."));
             }
@@ -96,17 +95,17 @@ final class LegacyMedia implements Media {
     }
 
     /** Polls playback briefly until the command shows (apps update their session asynchronously). */
-    private void await(String cmd, String before) throws InterruptedException {
+    private void await(String cmd, Playback.State before) throws InterruptedException {
         long deadline = device.uptimeMs() + STATE_WAIT_MS;
         while (device.uptimeMs() < deadline) {
-            Map<String, Object> p = playback.get(0);
-            String st = p == null ? null : (String) p.get("state");
+            Playback p = playback.get(0);
+            Playback.State st = p == null ? null : p.state;
             boolean done;
             switch (cmd) {
-                case "play": done = "playing".equals(st); break;
-                case "pause": done = "paused".equals(st); break;
-                case "stop": done = st == null || "stopped".equals(st); break;
-                case "toggle": done = st != null && !st.equals(before) && !"buffering".equals(st); break;
+                case "play": done = st == Playback.State.PLAYING; break;
+                case "pause": done = st == Playback.State.PAUSED; break;
+                case "stop": done = st == null || st == Playback.State.STOPPED; break;
+                case "toggle": done = st != null && st != before && st != Playback.State.BUFFERING; break;
                 default: return; // next/previous/seek/ff/rew: the settle is enough
             }
             if (done) return;

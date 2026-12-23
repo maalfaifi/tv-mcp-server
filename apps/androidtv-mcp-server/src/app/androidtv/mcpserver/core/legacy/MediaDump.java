@@ -2,12 +2,11 @@ package app.androidtv.mcpserver.core.legacy;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import app.androidtv.mcpserver.core.Text;
-import app.androidtv.mcpserver.core.Json;
+import app.androidtv.mcpserver.core.Playback;
+import app.androidtv.mcpserver.core.Playback.State;
 
 /**
  * Parses {@code dumpsys media_session} (Android 10's MediaSessionService dump) into the contract's
@@ -148,33 +147,33 @@ public final class MediaDump {
         for (Session s : p.sessions) if (s.active && s.state > STATE_NONE) c.add(s);
         if (c.isEmpty()) return null;
         for (Session s : c) {
-            String st = state(s.state);
-            if ("playing".equals(st) || "buffering".equals(st) || "connecting".equals(st)) return s;
+            State st = state(s.state);
+            if (st == State.PLAYING || st == State.BUFFERING || st == State.CONNECTING) return s;
         }
         for (Session s : c) if (s.packageName.equals(p.mediaButtonPackage)) return s;
         return c.get(0);
     }
 
     /** Contract state for a PlaybackState state (null for NONE / unknown). */
-    static String state(int s) {
+    static State state(int s) {
         switch (s) {
             case STATE_PLAYING:
             case STATE_FAST_FORWARDING:
             case STATE_REWINDING:
-                return "playing";
+                return State.PLAYING;
             case STATE_PAUSED:
-                return "paused";
+                return State.PAUSED;
             case STATE_STOPPED:
-                return "stopped";
+                return State.STOPPED;
             case STATE_BUFFERING:
             case 9: // SKIPPING_TO_PREVIOUS
             case 10: // SKIPPING_TO_NEXT
             case 11: // SKIPPING_TO_QUEUE_ITEM
-                return "buffering";
+                return State.BUFFERING;
             case STATE_ERROR:
-                return "error";
+                return State.ERROR;
             case STATE_CONNECTING:
-                return "connecting";
+                return State.CONNECTING;
             default:
                 return null;
         }
@@ -198,24 +197,17 @@ public final class MediaDump {
     static Long position(Session s, long elapsedNowMs) {
         if (s.positionMs < 0) return null;
         long pos = s.positionMs;
-        if ("playing".equals(state(s.state)) && s.speed != 0 && elapsedNowMs > s.updatedMs && s.updatedMs > 0) {
+        if (state(s.state) == State.PLAYING && s.speed != 0 && elapsedNowMs > s.updatedMs && s.updatedMs > 0) {
             pos += (long) ((elapsedNowMs - s.updatedMs) * (double) s.speed);
         }
         return Math.max(0, pos);
     }
 
-    /** $defs/Playback of the picked session, or null. elapsedNowMs is the TV's SystemClock.elapsedRealtime(). */
-    public static Map<String, Object> playback(String dump, long elapsedNowMs) {
+    /** What the picked session plays, or null. elapsedNowMs is the TV's SystemClock.elapsedRealtime(). */
+    public static Playback playback(String dump, long elapsedNowMs) {
         Session s = pick(parse(dump));
         if (s == null || state(s.state) == null) return null;
-        return Json.obj(
-                "state", state(s.state),
-                "package", Text.clip(s.packageName, 200),
-                "title", s.title == null ? null : Text.clip(s.title, 200),
-                "subtitle", s.subtitle == null ? null : Text.clip(s.subtitle, 200),
-                "position_ms", position(s, elapsedNowMs),
-                "duration_ms", null,
-                "actions", actions(s.actions),
-                "source", "media_session");
+        return Playback.session(state(s.state), s.packageName, s.title, s.subtitle, position(s, elapsedNowMs),
+                actions(s.actions));
     }
 }

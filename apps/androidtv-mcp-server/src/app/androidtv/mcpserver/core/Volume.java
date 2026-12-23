@@ -7,7 +7,7 @@ public interface Volume {
 
     /**
      * Applies cmd (up, down, mute, unmute, set: index) to the stream read as before; returns the action's
-     * description (action, or what differs). Throws {@link TvState.Failure} or IO errors for {@link Platform#failure}.
+     * description (action, or what differs). Throws {@link ToolFailure} or IO errors for {@link Platform#failure}.
      */
     String apply(String cmd, int index, AudioDump.Music before, String action) throws Exception;
 }

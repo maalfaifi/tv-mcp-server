@@ -17,12 +17,12 @@ public final class StandardPlatform implements Platform {
     private final Keyboard keyboard;
 
     /** codec: image encoder; null: no screenshots. */
-    public StandardPlatform(TvState tv, InputBackend input, ScreenCapture.Codec codec) {
+    public StandardPlatform(ScreenReader screen, InputBackend input, ScreenCapture.Codec codec, Log log) {
         this.input = input;
-        keys = new StandardKeys(tv, input);
-        media = new StandardMedia(keys, input, tv.device);
+        keys = new StandardKeys(screen, input);
+        media = new StandardMedia(keys, input, screen.device);
         volume = new StandardVolume(input);
-        screenshots = new StandardScreenshots(tv, input, codec);
+        screenshots = new StandardScreenshots(screen.device, input, codec, log);
         keyboard = new StandardKeyboard(input);
     }
 
@@ -106,9 +106,9 @@ public final class StandardPlatform implements Platform {
     }
 
     @Override
-    public TvState.Failure failure(IOException e, String what, boolean committedBefore) {
+    public ToolFailure failure(IOException e, String what, boolean committedBefore) {
         if (e instanceof Refusal) return ((Refusal) e).failure(this, committedBefore);
-        return new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, capitalized(what) + " failed; it may have "
+        return new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, capitalized(what) + " failed; it may have "
                 + "reached the TV. Call tv_snapshot before anything else.", false, true), true);
     }
 

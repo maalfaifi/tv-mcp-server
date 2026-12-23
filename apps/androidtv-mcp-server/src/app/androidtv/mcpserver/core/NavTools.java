@@ -1,5 +1,6 @@
 package app.androidtv.mcpserver.core;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -17,14 +18,8 @@ public final class NavTools {
 
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
-            boolean screenshot;
-            try {
-                screenshot = new Args("back", arguments, "screenshot").bool("screenshot", false);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
-            return tv.action(new TvState.Run("Pressed BACK").allowOnOwnScreen(), () -> tv.device.globalAction("back"),
-                    new TvState.Settle(300, 3000, null), screenshot, NavTools::refused, null);
+            boolean screenshot = new Args("back", arguments, "screenshot").bool("screenshot", false);
+            return new Global(tv, "back", new Settle(300, 3000, null)).screenshot(screenshot).allowOnOwnScreen().run();
         }
     }
 
@@ -37,19 +32,25 @@ public final class NavTools {
 
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
-            boolean screenshot;
-            try {
-                screenshot = new Args("home", arguments, "screenshot").bool("screenshot", false);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
-            return tv.action(new TvState.Run("Pressed HOME").allowOnOwnScreen(), () -> tv.device.globalAction("home"),
-                    new TvState.Settle(500, 5000, tv.device.launcherPackage()), screenshot, NavTools::refused, null);
+            boolean screenshot = new Args("home", arguments, "screenshot").bool("screenshot", false);
+            return new Global(tv, "home", new Settle(500, 5000, tv.device.launcherPackage())).screenshot(screenshot)
+                    .allowOnOwnScreen().run();
         }
     }
 
-    static ToolResult refused() {
-        return ToolResult.error(ErrorCode.INTERNAL, "The accessibility service refused the global action; nothing "
-                + "was pressed. Call tv_info to check the service, then retry.");
+    private static final class Global extends Action {
+        private final String which;
+
+        Global(TvState tv, String which, Settle settle) {
+            super(tv, "Pressed " + which.toUpperCase(Locale.ROOT), settle);
+            this.which = which;
+        }
+
+        @Override
+        void act() throws ToolFailure {
+            if (tv.device.globalAction(which)) return;
+            throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The accessibility service refused the global action; "
+                    + "nothing was pressed. Call tv_info to check the service, then retry."));
+        }
     }
 }

@@ -1,15 +1,14 @@
 package app.androidtv.mcpserver.core.legacy;
 
 import java.io.IOException;
-import java.util.Map;
 
 import app.androidtv.mcpserver.core.ErrorCode;
 import app.androidtv.mcpserver.core.Text;
 import app.androidtv.mcpserver.core.Json;
 import app.androidtv.mcpserver.core.Platform;
 import app.androidtv.mcpserver.core.StandardPlatform;
+import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /** The tool errors of {@link LegacyPlatform}: what needs USB debugging, and failures of the ADB link. */
@@ -45,11 +44,8 @@ final class AdbErrors {
                         + "debugging in the TV's Developer options (").append(Text.clip(st.reason, 120))
                         .append("), then call tv_info.");
         }
-        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, sb.toString(), retryable, committed);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
-        error.put("details", Json.obj("permission", "local_adb"));
-        return r;
+        return ToolResult.error(ErrorCode.PERMISSION_MISSING, sb.toString(), retryable, committed)
+                .withDetails(Json.obj("permission", "local_adb"));
     }
 
     /** Whether e is a failure of the link. */
@@ -58,10 +54,10 @@ final class AdbErrors {
     }
 
     /** {@link Platform#failure} for a failure {@link #fromLink}. */
-    static TvState.Failure failure(IOException e, String what, boolean committedBefore) {
+    static ToolFailure failure(IOException e, String what, boolean committedBefore) {
         String subject = StandardPlatform.capitalized(what);
         if (e instanceof LocalAdb.NotConnected) {
-            return new TvState.Failure(needsAdb(subject, "the local ADB link is not connected", committedBefore,
+            return new ToolFailure(needsAdb(subject, "the local ADB link is not connected", committedBefore,
                     ((LocalAdb.NotConnected) e).status), committedBefore);
         }
         AdbException a = (AdbException) e;
@@ -72,7 +68,7 @@ final class AdbErrors {
                 : subject + " failed: the TV's ADB refused the command." + (committedBefore
                         ? " Earlier steps of this call went through." + after
                         : " Nothing was sent. Call tv_info to check local_adb.");
-        return new TvState.Failure(ToolResult.error(a.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL, msg,
+        return new ToolFailure(ToolResult.error(a.timedOut ? ErrorCode.TIMEOUT : ErrorCode.INTERNAL, msg,
                 false, committed || a.timedOut), committed);
     }
 

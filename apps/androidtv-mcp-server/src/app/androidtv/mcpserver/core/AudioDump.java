@@ -83,11 +83,11 @@ public final class AudioDump {
     }
 
     /**
-     * The state of a uid's media players in the "players:" list (AudioPlaybackConfiguration): "playing" when one
-     * is started, else "paused" when one is paused, else null (idle, stopped, released or none). UI sound players
+     * The state of a uid's media players in the "players:" list (AudioPlaybackConfiguration): PLAYING when one
+     * is started, else PAUSED when one is paused, else null (idle, stopped, released or none). UI sound players
      * (SoundPool, sonification and notification usages) do not count. For players without a MediaSession.
      */
-    public static String playerState(String dump, int uid) {
+    public static Playback.State playerState(String dump, int uid) {
         if (dump == null || uid < 0) return null;
         boolean inPlayers = false;
         boolean paused = false;
@@ -117,10 +117,10 @@ public final class AudioDump {
             if (!who.startsWith(prefix) || type.endsWith("SoundPool")) continue;
             if (attr.contains("SONIFICATION") || attr.contains("USAGE_NOTIFICATION") || attr.contains("USAGE_ALARM")
                     || attr.contains("USAGE_VOICE_COMMUNICATION") || attr.contains("USAGE_ASSISTANT")) continue;
-            if ("started".equals(state)) return "playing";
+            if ("started".equals(state)) return Playback.State.PLAYING;
             if ("paused".equals(state)) paused = true;
         }
-        return paused ? "paused" : null;
+        return paused ? Playback.State.PAUSED : null;
     }
 
     private static String value(String t) {

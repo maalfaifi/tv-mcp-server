@@ -53,126 +53,22 @@ public final class TypeTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String text;
-        final int ref;
-        final Long epoch;
-        final boolean append;
-        final boolean submit;
-        final boolean confirmed;
-        final boolean screenshot;
-        try {
-            Args a = new Args("type", arguments, "text", "ref", "epoch", "mode", "submit", "confirmed", "screenshot");
-            Object t = arguments.get("text");
-            if (!(t instanceof String)) throw a.bad("text is required (a string, up to 500 characters)");
-            text = (String) t;
-            if (text.codePointCount(0, text.length()) > InfoTool.TYPE_TEXT_MAX_CHARS) {
-                throw a.bad("text must be at most " + InfoTool.TYPE_TEXT_MAX_CHARS + " characters");
-            }
-            ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
-            int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
-            epoch = e == 0 ? null : (long) e;
-            append = "append".equals(a.oneOf("mode", "replace", Arrays.asList("replace", "append"), false));
-            submit = a.bool("submit", false);
-            confirmed = a.bool("confirmed", false);
-            screenshot = a.bool("screenshot", false);
-            if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
-            if (append && text.isEmpty()) throw a.bad("append needs text");
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("type", arguments, "text", "ref", "epoch", "mode", "submit", "confirmed", "screenshot");
+        if (!(arguments.get("text") instanceof String)) throw a.bad("text is required (a string, up to 500 characters)");
+        String text = (String) arguments.get("text");
+        if (text.codePointCount(0, text.length()) > InfoTool.TYPE_TEXT_MAX_CHARS) {
+            throw a.bad("text must be at most " + InfoTool.TYPE_TEXT_MAX_CHARS + " characters");
         }
-        Keyboard kb = tv.platform.keyboard();
-        Keys keys = tv.platform.keys();
-        final Snapshot.Item[] field = new Snapshot.Item[1];
-        final String[] method = {null};
-        final String[] typed = {""};
-        TvState.Check check = run -> {
-            Snapshot s = run.before;
-            Snapshot.Item t;
-            if (ref != 0) {
-                try {
-                    t = FocusTools.resolve(tv, s, ref, epoch);
-                } catch (TvState.Failure f) {
-                    return f.result;
-                }
-                if (!t.editable) {
-                    return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] is not a text field. "
-                            + "Pass the ref of a text_field element from the latest snapshot.");
-                }
-            } else {
-                t = s.focused();
-                if (t == null || !t.editable) {
-                    return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "No text field has focus. Pass the ref of a "
-                            + "text_field element from the latest snapshot (and its epoch).");
-                }
-            }
-            ToolResult blocked = SafetyFloor.typingBlocked(t);
-            if (blocked != null) return blocked; // before anything else, whatever confirmed says
-            if (!t.enabled) {
-                return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] is disabled.");
-            }
-            field[0] = t;
-            if (ladder(t, kb.available()).isEmpty()) {
-                return tv.platform.unsupported("Typing into [" + t.ref + "]", "it does not accept text from "
-                        + "accessibility, and " + tv.platform.why(Platform.Gap.KEYBOARD), false);
-            }
-            if (!submit) return null;
-            String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + s.epochId
-                    + ", submit: true and confirmed: true";
-            // The approval covers this text only: a confirmed retry with other text is asked about again.
-            String slot = "ref " + t.ref + " " + (append ? "append " : "replace ") + Confirmations.digest(text);
-            return tv.confirmations.gate("type", slot, s, t, confirmed, "Type into [" + t.ref
-                    + "] and submit", retry, tv.device.uptimeMs(), SafetyFloor.classifySubmit(s, t));
-        };
-        int chars = text.codePointCount(0, text.length());
-        String desc = (text.isEmpty() ? "Cleared" : (append ? "Appended " : "Typed ") + chars + " characters into");
-        TvState.Run run0 = new TvState.Run(desc + " text field");
-        TvState.Settle settle = submit ? new TvState.Settle(300, 3000, null) : new TvState.Settle(150, 1000, null);
-        return tv.action(run0, check, run -> {
-            Snapshot.Item t = field[0];
-            String want = expected(t, text, append);
-            boolean imeAvailable = kb.available();
-            boolean sent = false;
-            for (String rung : ladder(t, imeAvailable)) {
-                if (rung.equals("set_text") && imeAvailable && debugSkip.contains("set_text")) continue;
-                if (rung.equals("set_text")) {
-                    if (!tv.device.setText(t.windowId, t.nodeId, want)) continue;
-                    sent = true;
-                    tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-                    String now = valueOf(tv.look(true), t);
-                    if (now != null && (now.equals(want) || !now.equals(t.value))) {
-                        method[0] = "set_text";
-                        typed[0] = now;
-                        if (submit) submitAfterSetText(kb, keys, t, t.windowPackage != null ? t.windowPackage
-                                : run.before.packageName);
-                        break;
-                    }
-                } else {
-                    String pkg = t.windowPackage != null ? t.windowPackage : run.before.packageName;
-                    String now = viaIme(kb, t, pkg, text, append, submit);
-                    method[0] = "ime";
-                    typed[0] = now == null ? want : now;
-                    sent = true;
-                    break;
-                }
-            }
-            if (method[0] == null) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
-                        + "not take the text" + (sent ? "; it may hold part of it. Call tv_snapshot to check." : ". "
-                        + "Nothing was typed.") + " Try selecting it first with tv_select, or use a deep link.",
-                        false, sent), sent);
-            }
-            run.action = desc + " [" + t.ref + "] (" + method[0] + ")" + (submit ? ", then submitted" : "");
-            return true;
-        }, settle, screenshot, null, sc -> {
-            Snapshot.Item t = field[0];
-            @SuppressWarnings("unchecked")
-            Map<String, Object> change = (Map<String, Object>) sc.get("change");
-            boolean gone = Boolean.TRUE.equals(change.get("epoch_changed"))
-                    || ((List<?>) change.get("removed_refs")).contains(t.ref);
-            String v = t.sensitive ? UiNode.mask(typed[0]) : typed[0];
-            sc.put("field", Json.obj("ref", gone ? null : (Object) t.ref, "value", Text.clip(v, 500),
-                    "method", method[0]));
-        });
+        int ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
+        int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
+        Long epoch = e == 0 ? null : (long) e;
+        boolean append = "append".equals(a.oneOf("mode", "replace", Arrays.asList("replace", "append"), false));
+        boolean submit = a.bool("submit", false);
+        boolean confirmed = a.bool("confirmed", false);
+        boolean screenshot = a.bool("screenshot", false);
+        if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
+        if (append && text.isEmpty()) throw a.bad("append needs text");
+        return new Typing(tv, text, ref, epoch, append, submit, confirmed).screenshot(screenshot).run();
     }
 
     /** The field's value in s (same ref in the same epoch, else the same node), or null if it is gone. */
@@ -191,193 +87,299 @@ public final class TypeTool implements Tool {
         return f != null && f.windowId == t.windowId && t.nodeId.equals(f.nodeId);
     }
 
-    /**
-     * Submits a field that took the text through set_text: its own editor action (search, go...) as the on-screen
-     * keyboard's action key does, else its accessibility enter action, else the ENTER key. Search overlays such as the
-     * launcher's (com.google.android.katniss) handle the editor action, while an ENTER key can be taken by the user's
-     * keyboard or close the overlay.
-     */
-    private void submitAfterSetText(Keyboard kb, Keys keys, Snapshot.Item t, String pkg) throws Exception {
-        if (kb.available() && !debugSkip.contains("ime_submit")) {
-            focusForSubmit(t);
-            boolean submitted = with(kb, () -> imeSubmitSteps(kb, t, pkg), done -> done ? " and submitted"
-                    : ", but not submitted");
-            if (submitted) return;
-            // The keyboard never attached to the field, nothing was sent.
-        }
-        Snapshot.Item now = focusForSubmit(t);
-        if (now.has(UiNode.ACT_IME_ENTER) && !debugSkip.contains("node_submit")
-                && tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_IME_ENTER)) return;
-        try {
-            keys.send(KEYCODE_ENTER, 1, false);
-        } catch (Refusal e) {
-            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "the field has no enter "
-                    + "action, and there is no ENTER key; use the on-screen keyboard's search key, or select a "
-                    + "suggestion", true), true);
-        } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
-                    + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
-        }
-    }
+    private static final class Typing extends Action {
+        private final Keyboard kb;
+        private final Keys keys;
+        private final String text;
+        /** 0: the focused field. */
+        private final int ref;
+        private final Long epoch;
+        private final boolean append;
+        private final boolean submit;
+        private final boolean confirmed;
+        /** What was asked, for the description. */
+        private final String asked;
+        /** Set by the check, with the package that holds it. */
+        private Snapshot.Item field;
+        private String pkg;
+        /** The rung that worked, and the field's value after it. */
+        private String method;
+        private String typed;
 
-    /** What to do with the keyboard while it is active. */
-    private interface Steps<R> {
-        R run() throws Exception;
-    }
-
-    /**
-     * Runs steps, then gives the user's keyboard back whatever happened. When that fails, the error says so along with
-     * what was done ("The text was typed" + said).
-     */
-    private static <R> R with(Keyboard kb, Steps<R> steps, Function<R, String> said) throws Exception {
-        R done;
-        try {
-            done = steps.run();
-        } catch (TvState.Failure f) {
-            if (!kb.restore()) throw notRestored(f);
-            throw f;
-        } catch (Exception | Error e) {
-            kb.restore();
-            throw e;
+        Typing(TvState tv, String text, int ref, Long epoch, boolean append, boolean submit, boolean confirmed) {
+            super(tv, asked(text, append) + " text field", submit ? new Settle(300, 3000, null)
+                    : new Settle(150, 1000, null));
+            kb = tv.platform.keyboard();
+            keys = tv.platform.keys();
+            this.text = text;
+            this.ref = ref;
+            this.epoch = epoch;
+            this.append = append;
+            this.submit = submit;
+            this.confirmed = confirmed;
+            asked = asked(text, append);
         }
-        if (!kb.restore()) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + said.apply(done) + "."
-                    + RESTORE_FAILED, false, true), true);
+
+        private static String asked(String text, boolean append) {
+            return text.isEmpty() ? "Cleared"
+                    : (append ? "Appended " : "Typed ") + text.codePointCount(0, text.length()) + " characters into";
         }
-        return done;
-    }
 
-    /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
-    private boolean imeSubmitSteps(Keyboard kb, Snapshot.Item t, String pkg) throws Exception {
-        try {
-            kb.activate();
-        } catch (IOException e) {
-            return false;
+        @Override
+        void check() throws ToolFailure {
+            Snapshot.Item t = find();
+            ToolFailure.throwIf(SafetyFloor.typingBlocked(t)); // before anything else, whatever confirmed says
+            if (!t.enabled) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] is disabled."));
+            }
+            field = t;
+            pkg = t.windowPackage != null ? t.windowPackage : before.packageName;
+            if (ladder(t, kb.available()).isEmpty()) {
+                throw new ToolFailure(tv.platform.unsupported("Typing into [" + t.ref + "]", "it does not accept text from "
+                        + "accessibility, and " + tv.platform.why(Platform.Gap.KEYBOARD), false));
+            }
+            if (!submit) return;
+            String retry = "call tv_type again with the same text, ref " + t.ref + ", epoch " + before.epochId
+                    + ", submit: true and confirmed: true";
+            // The approval covers this text only: a confirmed retry with other text is asked about again.
+            String slot = "ref " + t.ref + " " + (append ? "append " : "replace ") + Confirmations.digest(text);
+            ToolFailure.throwIf(tv.confirmations.gate("type", slot, before, t, confirmed, "Type into [" + t.ref
+                    + "] and submit", retry, tv.device.uptimeMs(), SafetyFloor.classifySubmit(before, t)));
         }
-        if (!await(kb, 0)) return false;
-        TextInput.Editor ed = kb.editor();
-        if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), t)) return false;
-        submit(kb, pkg);
-        return true;
-    }
 
-    private static void submit(Keyboard kb, String pkg) throws TvState.Failure {
-        if (kb.submit(pkg)) return;
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
-                + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
-    }
+        private Snapshot.Item find() throws ToolFailure {
+            Snapshot.Item t = ref != 0 ? FocusTools.resolve(tv, before, ref, epoch) : before.focused();
+            if (t != null && t.editable) return t;
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, ref != 0
+                    ? "Element [" + ref + "] is not a text field. Pass the ref of a text_field element from the latest snapshot."
+                    : "No text field has focus. Pass the ref of a text_field element from the latest snapshot (and its "
+                            + "epoch)."));
+        }
 
-    /**
-     * Gives the field input focus (and checks it took) before submitting: never submit something else. Returns the
-     * field as it is now.
-     */
-    private Snapshot.Item focusForSubmit(Snapshot.Item t) throws Exception {
-        Snapshot s = tv.look(true);
-        if (!hasFocus(s, t)) {
-            tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS);
-            tv.settle(new TvState.Settle(100, 600, null), tv.device.uptimeMs());
-            s = tv.look(true);
-            if (!hasFocus(s, t)) {
-                // The enter key goes to whatever has focus: never press it on something else.
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
-                        + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
-                        + "then select the field and press CENTER or use the on-screen keyboard's search key.",
-                        false, true), true);
+        @Override
+        void act() throws Exception {
+            String want = expected(field, text, append);
+            boolean imeAvailable = kb.available();
+            boolean sent = false;
+            for (String rung : ladder(field, imeAvailable)) {
+                if (rung.equals("set_text")) {
+                    if (imeAvailable && debugSkip.contains("set_text")) continue;
+                    if (!tv.device.setText(field.windowId, field.nodeId, want)) continue;
+                    sent = true;
+                    tv.screen.settle(new Settle(150, 1000, null));
+                    String now = valueOf(tv.look(true), field);
+                    if (now == null || !now.equals(want) && now.equals(field.value)) continue;
+                    typed = now;
+                    if (submit) submitAfterSetText();
+                } else {
+                    String now = viaIme();
+                    typed = now == null ? want : now;
+                }
+                method = rung;
+                break;
+            }
+            if (method == null) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + field.ref + "] did "
+                        + "not take the text" + (sent ? "; it may hold part of it. Call tv_snapshot to check." : ". "
+                        + "Nothing was typed.") + " Try selecting it first with tv_select, or use a deep link.",
+                        false, sent), sent);
+            }
+            description = asked + " [" + field.ref + "] (" + method + ")" + (submit ? ", then submitted" : "");
+        }
+
+        @Override
+        void addTo(Map<String, Object> structured) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> change = (Map<String, Object>) structured.get("change");
+            boolean gone = Boolean.TRUE.equals(change.get("epoch_changed"))
+                    || ((List<?>) change.get("removed_refs")).contains(field.ref);
+            String v = field.sensitive ? UiNode.mask(typed) : typed;
+            structured.put("field", Json.obj("ref", gone ? null : (Object) field.ref, "value", Text.clip(v, 500),
+                    "method", method));
+        }
+
+        /**
+         * Submits a field that took the text through set_text: its own editor action (search, go...) as the on-screen
+         * keyboard's action key does, else its accessibility enter action, else the ENTER key. Search overlays such as the
+         * launcher's (com.google.android.katniss) handle the editor action, while an ENTER key can be taken by the user's
+         * keyboard or close the overlay.
+         */
+        private void submitAfterSetText() throws Exception {
+            if (kb.available() && !debugSkip.contains("ime_submit")) {
+                focusForSubmit();
+                boolean submitted = with(this::imeSubmitSteps, done -> done ? " and submitted"
+                        : ", but not submitted");
+                if (submitted) return;
+                // The keyboard never attached to the field, nothing was sent.
+            }
+            Snapshot.Item now = focusForSubmit();
+            if (now.has(UiNode.ACT_IME_ENTER) && !debugSkip.contains("node_submit")
+                    && tv.device.nodeAction(field.windowId, field.nodeId, UiNode.ACT_IME_ENTER)) return;
+            try {
+                keys.send(KEYCODE_ENTER, 1, false);
+            } catch (Refusal e) {
+                throw new ToolFailure(tv.platform.unsupported("Submitting the typed text", "the field has no enter "
+                        + "action, and there is no ENTER key; use the on-screen keyboard's search key, or select a "
+                        + "suggestion", true), true);
+            } catch (IOException e) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
+                        + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
             }
         }
-        return s.focused();
-    }
 
-    /** The IME rung. Returns the field's value read afterwards, or null if it could not be read. */
-    private String viaIme(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit)
-            throws Exception {
-        // Focus that has to move first: input started before that is another field's.
-        long since = t.focused ? 0 : tv.device.uptimeMs();
-        if (!t.focused && !tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
-                    + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
-                    false, false));
+        /** What to do with the keyboard while it is active. */
+        private interface Steps<R> {
+            R run() throws Exception;
         }
-        return with(kb, () -> imeSteps(kb, t, pkg, text, append, submit, since), done -> submit ? " and submitted" : "");
-    }
 
-    static final String RESTORE_FAILED = " But the TV's own keyboard could not be switched back from the server "
-            + "keyboard: tell the user, and call tv_info, which switches it back when it can.";
-
-    /** f with the restore failure added to its message. */
-    @SuppressWarnings("unchecked")
-    private static TvState.Failure notRestored(TvState.Failure f) {
-        Map<String, Object> e = (Map<String, Object>) f.result.structured.get("error");
-        String message = e.get("message") + RESTORE_FAILED;
-        e.put("message", message);
-        return new TvState.Failure(f.result.withText(message), f.observe);
-    }
-
-    /** Activate, attach (to input started at or after since), check the editor, commit, (submit). */
-    private String imeSteps(Keyboard kb, Snapshot.Item t, String pkg, String text, boolean append, boolean submit,
-            long since) throws Exception {
-        try {
-            kb.activate();
-        } catch (IOException e) {
-            throw tv.platform.failure(e, "switching to the server keyboard", false);
-        }
-        if (!await(kb, since)) {
-            // A field that is focused but not yet an input target starts input when clicked.
-            tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK);
-            if (!await(kb, since)) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
-                        + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
-                        + "or use a deep link.", false, false));
+        /**
+         * Runs steps, then gives the user's keyboard back whatever happened. When that fails, the error says so along with
+         * what was done ("The text was typed" + said).
+         */
+        private <R> R with(Steps<R> steps, Function<R, String> said) throws Exception {
+            R done;
+            try {
+                done = steps.run();
+            } catch (ToolFailure f) {
+                if (!kb.restore()) throw notRestored(f);
+                throw f;
+            } catch (Exception | Error e) {
+                kb.restore();
+                throw e;
             }
+            if (!kb.restore()) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + said.apply(done) + "."
+                        + RESTORE_FAILED, false, true), true);
+            }
+            return done;
         }
-        refuseEditor(kb.editor(), t, pkg);
-        refuseOtherField(t);
-        if (!kb.commit(text, append, pkg)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
-                    + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
-                    false, false));
+
+        /** Activate, attach, check the editor is the target's, editor action. False: not attached, nothing sent. */
+        private boolean imeSubmitSteps() throws Exception {
+            try {
+                kb.activate();
+            } catch (IOException e) {
+                return false;
+            }
+            if (!await(0)) return false;
+            TextInput.Editor ed = kb.editor();
+            if (ed == null || ed.refusal(pkg) != null || !hasFocus(tv.look(true), field)) return false;
+            submitByKeyboard();
+            return true;
         }
-        tv.settle(new TvState.Settle(150, 1000, null), tv.device.uptimeMs());
-        String now = valueOf(tv.look(true), t);
-        if (submit) submit(kb, pkg);
-        return now;
-    }
 
-    /**
-     * Fails (nothing typed) unless the editor the IME attached to is the target's kind of field: never a
-     * password or PIN editor (the tree can miss what EditorInfo says), never another app's editor.
-     */
-    private static void refuseEditor(TextInput.Editor ed, Snapshot.Item t, String pkg) throws TvState.Failure {
-        String why = ed == null ? "package" : ed.refusal(pkg);
-        if (why == null) return;
-        if (why.equals("password")) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.POLICY_BLOCKED, "The keyboard landed on a password "
-                    + "or PIN field. Nothing was typed. tv-mcp-server never types into password or PIN fields. Ask the user "
-                    + "to enter it with the remote."));
+        private void submitByKeyboard() throws ToolFailure {
+            if (kb.submit(pkg)) return;
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
+                    + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
         }
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
-                + "than [" + t.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
-                + "retry.", false, false));
-    }
 
-    /**
-     * Fails (nothing typed) unless the field with input focus, the one the keyboard attached to, is the target
-     * node itself: focus can move to another ordinary field of the same app (an app moving it on open, a
-     * click that landed elsewhere), which the editor checks cannot tell apart.
-     */
-    private void refuseOtherField(Snapshot.Item t) throws Exception {
-        if (hasFocus(tv.look(), t)) return;
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
-                + "than [" + t.ref + "] (focus moved). Nothing was typed. Call tv_snapshot, select the field with "
-                + "tv_select, and retry.", false, false));
-    }
+        /**
+         * Gives the field input focus (and checks it took) before submitting: never submit something else. Returns the
+         * field as it is now.
+         */
+        private Snapshot.Item focusForSubmit() throws Exception {
+            Snapshot s = tv.look(true);
+            if (!hasFocus(s, field)) {
+                tv.device.nodeAction(field.windowId, field.nodeId, UiNode.ACT_FOCUS);
+                tv.screen.settle(new Settle(100, 600, null));
+                s = tv.look(true);
+                if (!hasFocus(s, field)) {
+                    // The enter key goes to whatever has focus: never press it on something else.
+                    throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + field.ref
+                            + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
+                            + "then select the field and press CENTER or use the on-screen keyboard's search key.",
+                            false, true), true);
+                }
+            }
+            return s.focused();
+        }
 
-    private boolean await(Keyboard kb, long since) throws InterruptedException {
-        long deadline = tv.device.uptimeMs() + ATTACH_WAIT_MS;
-        while (true) {
-            if (kb.attached(since)) return true;
-            if (tv.device.uptimeMs() >= deadline) return false;
-            tv.device.sleep(POLL_MS);
+        /** The IME rung. Returns the field's value read afterwards, or null if it could not be read. */
+        private String viaIme() throws Exception {
+            // Focus that has to move first: input started before that is another field's.
+            long since = field.focused ? 0 : tv.device.uptimeMs();
+            if (!field.focused && !tv.device.nodeAction(field.windowId, field.nodeId, UiNode.ACT_FOCUS)) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + field.ref + "] did "
+                        + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
+                        false, false));
+            }
+            return with(() -> imeSteps(since), done -> submit ? " and submitted" : "");
+        }
+
+        static final String RESTORE_FAILED = " But the TV's own keyboard could not be switched back from the server "
+                + "keyboard: tell the user, and call tv_info, which switches it back when it can.";
+
+        /** f with the restore failure added to its message. */
+        private static ToolFailure notRestored(ToolFailure f) {
+            return new ToolFailure(f.result.withMessage(f.result.message() + RESTORE_FAILED), f.observe);
+        }
+
+        /** Activate, attach (to input started at or after since), check the editor, commit, (submit). */
+        private String imeSteps(long since) throws Exception {
+            try {
+                kb.activate();
+            } catch (IOException e) {
+                throw tv.platform.failure(e, "switching to the server keyboard", false);
+            }
+            if (!await(since)) {
+                // A field that is focused but not yet an input target starts input when clicked.
+                tv.device.nodeAction(field.windowId, field.nodeId, UiNode.ACT_CLICK);
+                if (!await(since)) {
+                    throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + field.ref
+                            + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
+                            + "or use a deep link.", false, false));
+                }
+            }
+            refuseEditor(kb.editor());
+            refuseOtherField();
+            if (!kb.commit(text, append, pkg)) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + field.ref
+                        + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
+                        false, false));
+            }
+            tv.screen.settle(new Settle(150, 1000, null));
+            String now = valueOf(tv.look(true), field);
+            if (submit) submitByKeyboard();
+            return now;
+        }
+
+        /**
+         * Fails (nothing typed) unless the editor the IME attached to is the target's kind of field: never a
+         * password or PIN editor (the tree can miss what EditorInfo says), never another app's editor.
+         */
+        private void refuseEditor(TextInput.Editor ed) throws ToolFailure {
+            String why = ed == null ? "package" : ed.refusal(pkg);
+            if (why == null) return;
+            if (why.equals("password")) {
+                throw new ToolFailure(ToolResult.error(ErrorCode.POLICY_BLOCKED, "The keyboard landed on a password "
+                        + "or PIN field. Nothing was typed. tv-mcp-server never types into password or PIN fields. Ask the user "
+                        + "to enter it with the remote."));
+            }
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+                    + "than [" + field.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
+                    + "retry.", false, false));
+        }
+
+        /**
+         * Fails (nothing typed) unless the field with input focus, the one the keyboard attached to, is the target
+         * node itself: focus can move to another ordinary field of the same app (an app moving it on open, a
+         * click that landed elsewhere), which the editor checks cannot tell apart.
+         */
+        private void refuseOtherField() throws Exception {
+            if (hasFocus(tv.look(), field)) return;
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+                    + "than [" + field.ref + "] (focus moved). Nothing was typed. Call tv_snapshot, select the field with "
+                    + "tv_select, and retry.", false, false));
+        }
+
+        private boolean await(long since) throws InterruptedException {
+            long deadline = tv.device.uptimeMs() + ATTACH_WAIT_MS;
+            while (true) {
+                if (kb.attached(since)) return true;
+                if (tv.device.uptimeMs() >= deadline) return false;
+                tv.device.sleep(POLL_MS);
+            }
         }
     }
 }
