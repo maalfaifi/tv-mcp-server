@@ -129,9 +129,9 @@ presses CENTER once more, says so in `change.action`; `tv_key` stays raw.
 ### Own screen
 
 protocol/README.md section 9.1. `MainActivity` is `FLAG_SECURE`, flags itself in front from `onResume` to `onPause`
-(same process); `Device.ownScreen()` reads it. `TvState.action` refuses every action whose `Run` isn't marked
+(same process); `Device.ownScreen()` reads it. `core/Action.run` refuses every action that isn't marked
 `allowOnOwnScreen()` (back, home, launch, open_link, volume, media, `tv_key` with only `OwnScreen.KEYS`) before its
-before-snapshot. Snapshot lists no windows; `TvState.shoot` and `tv_screenshot` capture nothing (`core/OwnScreen`).
+before-snapshot. Snapshot lists no windows; `Action.screenshot` and `tv_screenshot` capture nothing (`core/OwnScreen`).
 
 ### `tv_type`
 
@@ -228,7 +228,7 @@ deleting app data makes new key (and new prompt).
 
 ## Setup on the server's screen
 
-On `MainActivity`. The owner does every step in Settings; the server presses nothing. Not an MCP tool; MCP and relay
+On `MainActivity`, which draws what `core/HomePage` decides. The owner does every step in Settings; the server presses nothing. Not an MCP tool; MCP and relay
 can't reach it.
 
 - **Turn on accessibility**, any Android version, on the home page while the service is not running: opens

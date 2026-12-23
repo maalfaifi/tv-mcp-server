@@ -17,11 +17,11 @@ Under `src/app/androidtv/mcpserver/`:
 
 | Path | What |
 |---|---|
-| `core/` | Pure Java (no `android.*`), tested on the JVM: HTTP and MCP, tools, snapshot pipeline, `Navigator`, `SafetyFloor`, `Platform` and `StandardPlatform` |
+| `core/` | Pure Java (no `android.*`), tested on the JVM: HTTP and MCP, tools (acting ones run as an `Action`, failures are thrown as `ToolFailure`), `ScreenReader` and snapshot pipeline, `Navigator`, `SafetyFloor`, `Platform` and `StandardPlatform`, `HomePage` (what the server's own screen shows) |
 | `core/relay/` | Relay client: WebSocket, pairing, stored credentials, connection loop, QR code |
 | `core/legacy/`, `core/legacy/adb/` | Everything ADB: `LegacyPlatform` and its capabilities, `AdbSetup`; the ADB client |
 | `shell/legacy/` | `KeyServer`: runs as shell user via `app_process`, injects keys, sends media transport controls |
-| `android/` | Android side: `McpServerService` (hosts the server), `TvAccessibilityService`, `AndroidDevice`, `AccessibilityInput`, `AccessibilityEditor`, `PlatformFactory` (the only chooser of the platform), `Discovery` (mDNS), `DumpReceiver` (debug), `MainActivity` with `TvUi`, `Glass`, generated `Tokens` ([design language](../../docs/reference/design-language.md)) |
+| `android/` | Android side: `McpServerService` (hosts the server), `TvAccessibilityService`, `AndroidDevice`, `AccessibilityInput`, `AccessibilityEditor`, `PlatformFactory` (the only chooser of the platform), `Discovery` (mDNS), `DumpReceiver` (debug), `MainActivity` (draws `HomePage`) with `TvUi`, `Glass`, generated `Tokens` ([design language](../../docs/reference/design-language.md)) |
 | `android/legacy/` | `UsbDebuggingSetup`, `TvmcpIme` keyboard |
 
 Beside it:
