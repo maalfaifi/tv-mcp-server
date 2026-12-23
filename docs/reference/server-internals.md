@@ -147,7 +147,7 @@ before-snapshot. Snapshot lists no windows; `Action.screenshot` and `tv_screensh
   before anything happens.
 - `submit`: safety floor first (`classifySubmit`, confirmation bound to exact text), then editor action through the
   `Keyboard`, else field's own enter action (`ACTION_IME_ENTER`, API 30+, only while it offers it), else ENTER on
-  focused target. Focus must still be on the field; server keyboard (`ime` rung): only refused when focus moved to
+  focused target. Focus must still be on the field; after the `ime` rung: refused only when focus moved to
   something the floor flags (`not-actionable`, `committed: true`).
 - Typed text never goes over ADB, into logs or `change.action`.
 
