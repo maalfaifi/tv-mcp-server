@@ -54,7 +54,7 @@ Relay ignores refunds: Pro stays until paid date. Payments logged `subscription_
 
 ## TV APK at `/apk`
 
-Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`; `run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`: copies `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build first with relay URL ([build and install](build-and-install.md)); without it deploy continues, `/apk` returns 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
+Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, binding `ASSETS`; `run_worker_first` so assets never shadow routes). `npm run deploy` runs `npm run copy-apk`: copies `apps/androidtv-mcp-server/build/androidtv-mcp-server.apk` into `apps/relay/public/` (gitignored). Build first with relay URL ([build and install](build-and-install.md)); without it deploy continues with the APK already in `public/`, else `/apk` returns 404. Check: `curl -sI https://<relay>/apk` shows 200 and `application/vnd.android.package-archive`.
 
 ## Set up on a new Cloudflare account (one time)
 
@@ -62,8 +62,8 @@ Relay serves TV server APK at `GET /apk` (Workers static assets, `public/`, bind
 2. D1: `npx wrangler d1 create tvmcp-relay`; put printed `database_id` in `wrangler.jsonc` (`database_id`).
 3. KV: `npx wrangler kv namespace create OAUTH_KV`; put printed `id` in `wrangler.jsonc` (`OAUTH_KV` `id`).
 4. Schema: `npx wrangler d1 migrations apply tvmcp-relay --remote`.
-5. Deploy: `npm run deploy`. Note URL (`https://tvmcp-relay.<account>.workers.dev`) or add custom domain in `wrangler.jsonc` (`routes` with `custom_domain: true`). Passkey rpID = host: pick final host before creating account.
-6. Secrets: none required. Paid Pro: [PayPal](#paid-pro-paypal). IR remotes: `npx wrangler secret put TUYA_KEY_SECRET` (32+ random chars; changing it = users re-enter Tuya keys). Optional later: `CONSENT_SECRET` if remembered consent added (`npx wrangler secret put CONSENT_SECRET`).
+5. Address: in `wrangler.jsonc` replace the `routes` with your own domain (`custom_domain: true`), or remove them and set `workers_dev` to `true` for `https://tvmcp-relay.<account>.workers.dev`. Also blank the `PAYPAL_*` `vars` (they are askremote.app's). Passkey works only on the host where it was made: pick the final one first. Then `npm run deploy`.
+6. Secrets: none required. Paid Pro: [PayPal](#paid-pro-paypal). IR remotes: `npx wrangler secret put TUYA_KEY_SECRET` (32+ random chars; changing it = users re-enter Tuya keys).
 7. Open relay URL, create first account with passkey. Keep `ALLOW_SIGNUP` `"false"` afterwards (`wrangler.jsonc` `vars`; only first account ever may register without it).
 8. Build TV app with `TVMCP_RELAY_URL=https://<relay>` ([build and install](build-and-install.md)), pair, connect chat apps: [connect chat apps](../getting-started/connect-chat-apps.md).
 
