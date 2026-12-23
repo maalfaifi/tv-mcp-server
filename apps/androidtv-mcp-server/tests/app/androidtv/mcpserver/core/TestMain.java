@@ -28,6 +28,7 @@ public final class TestMain {
             HttpServerTest.class,
             SecretsTest.class,
             ToolsTest.class,
+            ToolErrorsTest.class,
             UiJsonTest.class,
             SnapshotTest.class,
             DeviceToolsTest.class,
