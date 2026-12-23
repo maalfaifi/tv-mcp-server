@@ -45,7 +45,11 @@ public class FocusToolsTest {
 
     /** Ref and epoch of a label on the current screen. */
     private long[] ref(String label) {
-        Map<String, Object> s = map(sc(call("snapshot", "{}")).get("snapshot"));
+        return ref(server, label);
+    }
+
+    private static long[] ref(McpServer server, String label) {
+        Map<String, Object> s = map(sc(call(server, "snapshot", "{}")).get("snapshot"));
         long epoch = ((Number) map(s.get("epoch")).get("id")).longValue();
         for (Object o : (List<?>) s.get("elements")) {
             Map<String, Object> e = map(o);
@@ -218,16 +222,66 @@ public class FocusToolsTest {
         T.eq("bad-args", error(call("select", "{\"epoch\":3}")).get("code"));
     }
 
-    public void testWithoutLocalAdbSelectClicksAndFocusNeedsAccessibility() throws Exception {
+    /** A TV without D-pad keys (no local ADB, below Android 13) whose elements take clicks. */
+    private static GridTv withoutKeys() {
         GridTv g = new GridTv();
         g.clickWorks = true;
         g.adb.status = new LocalAdb.Status(LocalAdb.UNAVAILABLE, "off");
+        return g;
+    }
+
+    private static Object action(Map<String, Object> r) {
+        return map(sc(r).get("change")).get("action");
+    }
+
+    public void testWithoutKeysSelectFocusesThenClicks() throws Exception {
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        g.clickNeedsFocus = true;
         McpServer s = RealContract.server(g, g.adb);
-        T.eq("permission-missing", error(call(s, "focus", "{\"ref\":9}")).get("code"));
-        Map<String, Object> r = call(s, "select", "{\"ref\":5}");
+        long ref = ref(s, "Shahid")[0];
+        Map<String, Object> r = call(s, "select", "{\"ref\":" + ref + "}");
         T.check(!r.containsKey("isError"), "clicked: " + r);
         T.eq("click", sc(r).get("via"));
-        T.eq(1, g.pressed.size());
+        T.eq("Focused [" + ref + "] (accessibility focus), then clicked [" + ref + "]", action(r));
+        T.eq(Collections.singletonList("Shahid"), g.pressed);
+        // Without ref, the focused element is clicked as it is.
+        T.eq("Clicked [" + ref + "]", action(call(s, "select", "{}")));
+        T.eq(Arrays.asList("Shahid", "Shahid"), g.pressed);
+    }
+
+    public void testWithoutKeysSelectClicksTheTargetWhereARowScrolledIt() throws Exception {
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        McpServer s = RealContract.server(g, g.adb);
+        Map<String, Object> r = call(s, "select", "{\"ref\":" + ref(s, "Becky")[0] + "}");
+        T.check(!r.containsKey("isError"), "clicked: " + r);
+        T.eq(Collections.singletonList("Becky"), g.pressed);
+    }
+
+    public void testWithoutKeysSelectStillClicksWhenTheAppIgnoresFocus() throws Exception {
+        GridTv g = withoutKeys();
+        McpServer s = RealContract.server(g, g.adb);
+        long ref = ref(s, "Shahid")[0];
+        T.eq("permission-missing", error(call(s, "focus", "{\"ref\":" + ref + "}")).get("code"));
+        Map<String, Object> r = call(s, "select", "{\"ref\":" + ref + "}");
+        T.eq("The app ignored accessibility focus; clicked [" + ref + "]", action(r));
+        T.eq(Collections.singletonList("Shahid"), g.pressed);
+    }
+
+    public void testWithoutKeysSelectErrors() throws Exception {
+        GridTv g = withoutKeys();
+        g.a11yFocus = true;
+        McpServer s = RealContract.server(g, g.adb);
+        // Flagged: asks before it moves focus.
+        T.eq("needs-confirmation", error(call(s, "select", "{\"ref\":" + ref(s, "Buy Movie")[0] + "}")).get("code"));
+        T.eq(Collections.emptyList(), g.nodeActions);
+        // Refused click: focus did move, and the error says so.
+        g.clickWorks = false;
+        Map<String, Object> e = error(call(s, "select", "{\"ref\":" + ref(s, "Shahid")[0] + "}"));
+        T.eq("not-actionable", e.get("code"));
+        T.eq(true, e.get("committed"));
+        T.eq(Collections.emptyList(), g.pressed);
     }
 
     // ------------------------------------------------------------------------------------- tv_key keys

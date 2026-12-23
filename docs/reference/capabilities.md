@@ -24,7 +24,7 @@ Run on real TVs: Android 10 (MiTV) with ADB; Android 12 (TCL) with and without. 
 | `tv_back`, `tv_home` | global actions | global actions | global actions |
 | `tv_key` | every key, `times`, long press | see Keys below | see Keys below |
 | `tv_focus` | `ACTION_FOCUS`, then D-pad navigation | `ACTION_FOCUS`, then D-pad global actions | `ACTION_FOCUS` only |
-| `tv_select` | focus, then CENTER (`ACTION_CLICK` if element can't take focus) | focus, then `GLOBAL_ACTION_DPAD_CENTER` | `ACTION_CLICK` on element; `permission-missing` if no click |
+| `tv_select` | focus, then CENTER (`ACTION_CLICK` if element can't take focus) | focus, then `GLOBAL_ACTION_DPAD_CENTER` | focus, then `ACTION_CLICK` (click alone if element takes no focus or app ignores it); `permission-missing` if no click |
 | `tv_type` | set_text, else accessibility input method (API 33+) or server IME | set_text, else accessibility input method | set_text only |
 | `tv_type` `submit` | editor action via that keyboard, else field's enter action (API 30+), else ENTER | editor action, else field's enter action | API 30+: field's enter action where it offers one. Else `permission-missing` |
 | `tv_media` play/pause/stop/next/previous | session transport controls via KeyServer, else media keys | `AudioManager.dispatchMediaKeyEvent` | same |

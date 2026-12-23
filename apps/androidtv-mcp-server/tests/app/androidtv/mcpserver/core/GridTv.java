@@ -58,6 +58,8 @@ final class GridTv implements Device {
     static final String[] MENU = {"Open", "Move", "Remove from favorites"};
     /** ACTION_CLICK presses the node (else it is refused). */
     boolean clickWorks;
+    /** ACTION_CLICK on an element without focus is accepted and does nothing, like in TCL's Settings. */
+    boolean clickNeedsFocus;
     /** Leanback rows remember their selection; false: nearest column. */
     boolean rememberRow = true;
     /** Drop every n-th key (0 = never), counted over all keys. */
@@ -300,7 +302,7 @@ final class GridTv implements Device {
         if (action == UiNode.ACT_CLICK) {
             if (!clickWorks) return false;
             for (Snapshot.Item it : SnapshotBuilder.build(capture(), new RefRegistry(), SnapshotTest.options()).items.values()) {
-                if (it.nodeId.equals(nodeId)) pressed.add(it.label);
+                if (it.nodeId.equals(nodeId) && (!clickNeedsFocus || it.label.equals(focusedLabel()))) pressed.add(it.label);
             }
             return true;
         }

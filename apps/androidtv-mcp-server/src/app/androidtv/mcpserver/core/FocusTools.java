@@ -13,7 +13,8 @@ import java.util.Set;
  *
  * <p>Keys go through {@link Keys}, resolved once per call. Pressing is CENTER by default: Leanback and Compose views often ignore
  * ACTION_CLICK (decision recorded in apps/androidtv-mcp-server/README.md). {@link #CLICK_PACKAGES} lists apps where an
- * accessibility click works better (none so far); elements that cannot take focus are clicked.
+ * accessibility click works better (none so far). Without a real CENTER, elements are focused, then clicked; those that
+ * cannot take focus are only clicked.
  */
 public final class FocusTools {
     private FocusTools() {}
@@ -116,13 +117,24 @@ public final class FocusTools {
 
     /** Runs the navigator inside an action; failures become focus-failed (observed when keys were sent). */
     static Navigator.Result navigate(TvState tv, Keys keys, TvState.Run run, Snapshot.Item target) throws Exception {
+        Navigator.Result r = tryNavigate(tv, keys, run, target);
+        if (!r.ok) throw notFocused(tv, run, target, r);
+        return r;
+    }
+
+    /** {@link #navigate}, with a failure left to the caller. */
+    private static Navigator.Result tryNavigate(TvState tv, Keys keys, TvState.Run run, Snapshot.Item target)
+            throws Exception {
         run.action = "Tried to move focus to [" + target.ref + "]"; // until the outcome is known
         Navigator.Result r = new Navigator(nav(tv, keys)).focus(run.before, target);
         tv.lastNavigation = r;
-        if (r.ok) return r;
-        if ("no-keys".equals(r.failure)) {
+        return r;
+    }
+
+    private static TvState.Failure notFocused(TvState tv, TvState.Run run, Snapshot.Item target, Navigator.Result r) {
+        if (Navigator.NO_KEYS.equals(r.failure)) {
             // Accessibility focus did not get there and no D-pad can go on: the platform says what would help.
-            throw new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
+            return new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
                     + "put accessibility focus there, and there are no real arrow keys", r.committed), r.committed);
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
@@ -132,7 +144,7 @@ public final class FocusTools {
         @SuppressWarnings("unchecked")
         Map<String, Object> error = (Map<String, Object>) err.structured.get("error");
         error.put("details", details);
-        throw new TvState.Failure(err, r.committed);
+        return new TvState.Failure(err, r.committed);
     }
 
     // ------------------------------------------------------------------------------------- tv_focus
@@ -243,34 +255,20 @@ public final class FocusTools {
             Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run(ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER"), check, run -> {
                 Snapshot.Item t = target[0];
+                boolean canFocus = ref != 0 && (t.focusable || t.has(UiNode.ACT_FOCUS));
+                boolean click = t != null && (!keys.dpad()
+                        || ref != 0 && (!canFocus || CLICK_PACKAGES.contains(t.windowPackage)));
+                if (click) {
+                    via[0] = "click";
+                    click(tv, keys, run, t, canFocus);
+                    return true;
+                }
                 String focusPart = null;
                 boolean moved = false;
-                boolean click;
-                if (t != null && ref != 0) {
-                    boolean canFocus = t.focusable || t.has(UiNode.ACT_FOCUS);
-                    click = CLICK_PACKAGES.contains(t.windowPackage) || !canFocus || !keys.dpad();
-                    if (canFocus && !click) {
-                        Navigator.Result r = navigate(tv, keys, run, t);
-                        focusPart = describe(r, ref);
-                        moved = r.committed;
-                    }
-                } else {
-                    click = t != null && !keys.dpad();
-                }
-                if (click) {
-                    if (t == null || !(t.clickable || t.has(UiNode.ACT_CLICK))) {
-                        throw new TvState.Failure(tv.platform.unsupported("Pressing " + (t == null ? "CENTER" : "[" + t.ref
-                                + "]"), "it takes no accessibility click, and there is no real CENTER key", focusPart != null),
-                                focusPart != null);
-                    }
-                    via[0] = "click";
-                    if (!tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK)) {
-                        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The app refused the "
-                                + "click on [" + t.ref + "]; nothing was pressed. Try tv_focus then tv_key CENTER.",
-                                false, focusPart != null), focusPart != null);
-                    }
-                    run.action = "Clicked [" + t.ref + "]";
-                    return true;
+                if (canFocus) {
+                    Navigator.Result r = navigate(tv, keys, run, t);
+                    focusPart = describe(r, ref);
+                    moved = r.committed;
                 }
                 if (t != null && ref != 0) verifyFocus(tv, run, t, focusPart, moved);
                 run.action = focusPart == null ? "Tried to press CENTER" : focusPart + ", then tried to press CENTER";
@@ -285,6 +283,36 @@ public final class FocusTools {
                 return true;
             }, SELECT_SETTLE, screenshot, null, sc -> sc.put("via", via[0]));
         }
+    }
+
+    /**
+     * Presses t with ACTION_CLICK, after moving focus to it: TCL's Settings accepts a click on an unfocused row
+     * and does nothing. An app that ignores accessibility focus is clicked all the same, as a click goes to
+     * its element wherever focus is.
+     */
+    private static void click(TvState tv, Keys keys, TvState.Run run, Snapshot.Item t, boolean focusFirst)
+            throws Exception {
+        if (!t.clickable && !t.has(UiNode.ACT_CLICK)) {
+            throw new TvState.Failure(tv.platform.unsupported("Pressing [" + t.ref + "]",
+                    "it takes no accessibility click, and there is no real CENTER key", false));
+        }
+        Snapshot.Item now = t;
+        String focusPart = "";
+        boolean moved = false;
+        if (focusFirst) {
+            Navigator.Result r = tryNavigate(tv, keys, run, t);
+            if (!r.ok && !Navigator.NO_KEYS.equals(r.failure)) throw notFocused(tv, run, t, r);
+            // Not t itself: moving focus can scroll a row, which gives its nodes to other elements.
+            now = r.ok ? r.focus : Navigator.relocate(r.last, t, t);
+            if (now == null) throw notFocused(tv, run, t, r);
+            moved = r.committed;
+            focusPart = r.ok ? describe(r, t.ref) + ", then " : "The app ignored accessibility focus; ";
+        }
+        if (!tv.device.nodeAction(now.windowId, now.nodeId, UiNode.ACT_CLICK)) {
+            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The app refused the click on ["
+                    + t.ref + "]; nothing was pressed. Try tv_focus then tv_key CENTER.", false, moved), moved);
+        }
+        run.action = focusPart.isEmpty() ? "Clicked [" + t.ref + "]" : focusPart + "clicked [" + t.ref + "]";
     }
 
     /**

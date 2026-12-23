@@ -30,6 +30,8 @@ import java.util.Set;
  */
 public final class Navigator {
     public static final int MAX_PRESSES = 25;
+    /** {@link Result#failure}: accessibility focus did not get there and there are no arrow keys. */
+    static final String NO_KEYS = "no-keys";
     /** Accessibility focus is judged after this long. */
     static final long A11Y_VERIFY_MS = 150;
     static final long ARROW_QUIET_MS = 120;
@@ -76,7 +78,7 @@ public final class Navigator {
         /** The latest screen and the focused element on it (null if nothing has focus). */
         public Snapshot last;
         public Snapshot.Item focus;
-        /** Failure kind: no-keys, dead-end, loop, lost-focus, target-gone, screen-changed, limit. */
+        /** Failure kind: {@link #NO_KEYS}, dead-end, loop, lost-focus, target-gone, screen-changed, limit. */
         public String failure;
         /** Server-authored, refs only. */
         public String message;
@@ -128,7 +130,7 @@ public final class Navigator {
             Snapshot.Item here = relocate(res.last, target, t);
             if (here != null) t = here;
         }
-        if (!tv.keys()) return fail("accessibility", "no-keys", t);
+        if (!tv.keys()) return fail("accessibility", NO_KEYS, t);
 
         Snapshot s = res.last;
         if (s.focused() == null) {
@@ -282,7 +284,7 @@ public final class Navigator {
         String hint = otherRow ? " " + capital(target) + " is in another row: move to that row first (tv_focus on an "
                 + "element in it, or tv_key " + vertical(f, t) + "), or use tv_key." : " Try another route or use tv_key.";
         switch (kind) {
-            case "no-keys":
+            case NO_KEYS:
                 res.message = "The app ignored accessibility focus and key injection is not available, so focus could "
                         + "not be moved to " + target + "; " + at + ".";
                 break;
