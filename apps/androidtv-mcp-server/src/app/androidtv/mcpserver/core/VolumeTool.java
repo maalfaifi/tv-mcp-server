@@ -19,18 +19,12 @@ public final class VolumeTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String cmd;
-        final int level;
-        try {
-            Args a = new Args("volume", arguments, "action", "cmd", "level");
-            cmd = a.action(Arrays.asList("up", "down", "mute", "unmute", "set"));
-            boolean has = arguments.containsKey("level");
-            level = a.integer("level", -1, 0, 100);
-            if (cmd.equals("set") && !has) throw a.bad("set needs level (0-100)");
-            if (!cmd.equals("set") && has) throw a.bad("level only goes with set");
-        } catch (TvState.Failure f) {
-            return f.result;
-        }
+        Args a = new Args("volume", arguments, "action", "cmd", "level");
+        String cmd = a.action(Arrays.asList("up", "down", "mute", "unmute", "set"));
+        boolean has = arguments.containsKey("level");
+        int level = a.integer("level", -1, 0, 100);
+        if (cmd.equals("set") && !has) throw a.bad("set needs level (0-100)");
+        if (!cmd.equals("set") && has) throw a.bad("level only goes with set");
         Volume volume = tv.platform.volume();
         final AudioDump.Music[] now = new AudioDump.Music[2];
         String action = cmd.equals("set") ? "Volume set to " + level : "Volume " + cmd;

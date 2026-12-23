@@ -106,9 +106,9 @@ public final class StandardPlatform implements Platform {
     }
 
     @Override
-    public TvState.Failure failure(IOException e, String what, boolean committedBefore) {
+    public ToolFailure failure(IOException e, String what, boolean committedBefore) {
         if (e instanceof Refusal) return ((Refusal) e).failure(this, committedBefore);
-        return new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, capitalized(what) + " failed; it may have "
+        return new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, capitalized(what) + " failed; it may have "
                 + "reached the TV. Call tv_snapshot before anything else.", false, true), true);
     }
 

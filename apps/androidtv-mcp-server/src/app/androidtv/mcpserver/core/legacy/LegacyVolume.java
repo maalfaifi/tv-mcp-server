@@ -6,8 +6,8 @@ import java.nio.charset.StandardCharsets;
 import app.androidtv.mcpserver.core.AudioDump;
 import app.androidtv.mcpserver.core.ErrorCode;
 import app.androidtv.mcpserver.core.Keys;
+import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.Volume;
 
 /**
@@ -57,7 +57,7 @@ final class LegacyVolume implements Volume {
         byte[] out = adb.run("shell:media volume --stream 3 --set " + index, 10_000, 64 * 1024);
         String t = new String(out, StandardCharsets.UTF_8);
         if (t.contains("Exception") || t.contains("Error")) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The TV refused the volume change. "
+            throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The TV refused the volume change. "
                     + "Call tv_volume up / down instead.", false, true), true);
         }
     }

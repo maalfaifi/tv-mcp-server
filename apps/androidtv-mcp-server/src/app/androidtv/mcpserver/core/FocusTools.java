@@ -41,7 +41,7 @@ public final class FocusTools {
             private boolean pressed;
 
             @Override
-            public Snapshot look() throws TvState.Failure {
+            public Snapshot look() throws ToolFailure {
                 return tv.look(pressed);
             }
 
@@ -56,7 +56,7 @@ public final class FocusTools {
             }
 
             @Override
-            public void press(List<String> names) throws TvState.Failure {
+            public void press(List<String> names) throws ToolFailure {
                 for (int i = 0; i < names.size(); ) {
                     int j = i;
                     while (j < names.size() && names.get(j).equals(names.get(i))) j++;
@@ -79,9 +79,9 @@ public final class FocusTools {
     }
 
     /** The element ref names on this screen, or the target-stale / target-not-found failure (section 6.1). */
-    static Snapshot.Item resolve(TvState tv, Snapshot s, int ref, Long epoch) throws TvState.Failure {
+    static Snapshot.Item resolve(TvState tv, Snapshot s, int ref, Long epoch) throws ToolFailure {
         if (epoch != null && epoch != s.epochId) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + ref + "] is from epoch "
+            throw new ToolFailure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + ref + "] is from epoch "
                     + epoch + ", but the screen changed (now epoch " + s.epochId + "). Nothing was done. Use refs from "
                     + "the latest snapshot."));
         }
@@ -92,10 +92,10 @@ public final class FocusTools {
             issued = tv.registry.issued(ref) && tv.registry.epochId() == s.epochId;
         }
         if (issued) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + ref + "] is no longer on "
+            throw new ToolFailure(ToolResult.error(ErrorCode.TARGET_STALE, "Element [" + ref + "] is no longer on "
                     + "screen (the screen changed). Nothing was done. Use refs from the latest snapshot."));
         }
-        throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_NOT_FOUND, "There is no element [" + ref + "] on "
+        throw new ToolFailure(ToolResult.error(ErrorCode.TARGET_NOT_FOUND, "There is no element [" + ref + "] on "
                 + "this screen (epoch " + s.epochId + "). Nothing was done. Use a ref from the latest snapshot."));
     }
 
@@ -134,20 +134,17 @@ public final class FocusTools {
         return r;
     }
 
-    private static TvState.Failure notFocused(TvState tv, TvState.Run run, Snapshot.Item target, Navigator.Result r) {
+    private static ToolFailure notFocused(TvState tv, TvState.Run run, Snapshot.Item target, Navigator.Result r) {
         if (Navigator.NO_KEYS.equals(r.failure)) {
             // Accessibility focus did not get there and no D-pad can go on: the platform says what would help.
-            return new TvState.Failure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
+            return new ToolFailure(tv.platform.unsupported("Moving focus to [" + target.ref + "]", "the app did not "
                     + "put accessibility focus there, and there are no real arrow keys", r.committed), r.committed);
         }
         run.action = "Moved focus toward [" + target.ref + "]" + (r.keys.isEmpty() ? "" : " with " + r.keys);
-        ToolResult err = ToolResult.error(ErrorCode.FOCUS_FAILED, r.message, false, r.committed);
         Map<String, Object> details = Json.obj("epoch", r.last.epochId,
                 "focus", r.focus == null ? null : r.focus.focusRef(r.last.rowIndexOf(r.focus)), "presses", r.presses);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> error = (Map<String, Object>) err.structured.get("error");
-        error.put("details", details);
-        return new TvState.Failure(err, r.committed);
+        return new ToolFailure(ToolResult.error(ErrorCode.FOCUS_FAILED, r.message, false, r.committed)
+                .withDetails(details), r.committed);
     }
 
     // ------------------------------------------------------------------------------------- tv_focus
@@ -161,28 +158,17 @@ public final class FocusTools {
 
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
-            final int ref;
-            final Long epoch;
-            final boolean screenshot;
-            try {
-                Args a = new Args("focus", arguments, "ref", "epoch", "screenshot");
-                ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
-                if (ref == 0) throw a.bad("ref is required");
-                int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
-                epoch = e == 0 ? null : (long) e;
-                screenshot = a.bool("screenshot", false);
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
+            Args a = new Args("focus", arguments, "ref", "epoch", "screenshot");
+            int ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
+            if (ref == 0) throw a.bad("ref is required");
+            int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
+            Long epoch = e == 0 ? null : (long) e;
+            boolean screenshot = a.bool("screenshot", false);
             final Snapshot.Item[] target = new Snapshot.Item[1];
             Keys keys = tv.platform.keys();
             return tv.action(new TvState.Run("Focus [" + ref + "]"), run -> {
                 if (opaque(run.before)) return refuseOpaque(tv);
-                try {
-                    target[0] = resolve(tv, run.before, ref, epoch);
-                } catch (TvState.Failure f) {
-                    return f.result;
-                }
+                target[0] = resolve(tv, run.before, ref, epoch);
                 Snapshot.Item t = target[0];
                 if (!t.focusable && !t.has(UiNode.ACT_FOCUS)) {
                     return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] cannot take focus. Use "
@@ -208,32 +194,20 @@ public final class FocusTools {
 
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
-            final int ref;
-            final Long epoch;
-            final boolean confirmed;
-            final boolean screenshot;
-            try {
-                Args a = new Args("select", arguments, "ref", "epoch", "confirmed", "screenshot");
-                ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
-                int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
-                epoch = e == 0 ? null : (long) e;
-                confirmed = a.bool("confirmed", false);
-                screenshot = a.bool("screenshot", false);
-                if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
-            } catch (TvState.Failure f) {
-                return f.result;
-            }
+            Args a = new Args("select", arguments, "ref", "epoch", "confirmed", "screenshot");
+            int ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
+            int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
+            Long epoch = e == 0 ? null : (long) e;
+            boolean confirmed = a.bool("confirmed", false);
+            boolean screenshot = a.bool("screenshot", false);
+            if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
             final Snapshot.Item[] target = new Snapshot.Item[1];
             final String[] via = {"center"};
             TvState.Check check = run -> {
                 Snapshot s = run.before;
                 if (ref != 0) {
                     if (opaque(s)) return refuseOpaque(tv);
-                    try {
-                        target[0] = resolve(tv, s, ref, epoch);
-                    } catch (TvState.Failure f) {
-                        return f.result;
-                    }
+                    target[0] = resolve(tv, s, ref, epoch);
                     if (!target[0].enabled) {
                         return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] is disabled and "
                                 + "cannot be pressed now.");
@@ -296,7 +270,7 @@ public final class FocusTools {
     private static void click(TvState tv, Keys keys, TvState.Run run, Snapshot.Item t, boolean focusFirst)
             throws Exception {
         if (!t.clickable && !t.has(UiNode.ACT_CLICK)) {
-            throw new TvState.Failure(tv.platform.unsupported("Pressing [" + t.ref + "]",
+            throw new ToolFailure(tv.platform.unsupported("Pressing [" + t.ref + "]",
                     "it takes no accessibility click, and there is no real CENTER key", false));
         }
         Snapshot.Item now = t;
@@ -311,7 +285,7 @@ public final class FocusTools {
                 Snapshot s = tv.look(true);
                 now = SameElement.find(run.before, s, t);
                 if (now == null) {
-                    throw new TvState.Failure(ToolResult.error(ErrorCode.TARGET_STALE, "Focus moved, and then it was not "
+                    throw new ToolFailure(ToolResult.error(ErrorCode.TARGET_STALE, "Focus moved, and then it was not "
                             + "certain which element is [" + t.ref + "]. Nothing was pressed. Call tv_snapshot and use its "
                             + "refs.", false, true), true);
                 }
@@ -320,7 +294,7 @@ public final class FocusTools {
             focusPart = r.ok ? describe(r, t.ref) + ", then " : "The app ignored accessibility focus; ";
         }
         if (!tv.device.nodeAction(now.windowId, now.nodeId, UiNode.ACT_CLICK)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The app refused the click on ["
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The app refused the click on ["
                     + t.ref + "]; nothing was pressed. Try tv_focus then tv_key CENTER.", false, moved), moved);
         }
         run.action = (focusPart.isEmpty() ? "Clicked" : focusPart + "clicked") + " [" + t.ref + "]"
@@ -332,7 +306,7 @@ public final class FocusTools {
      * floor finds something new there, the user is asked about what it says now.
      */
     private static void checkAgain(TvState tv, Snapshot before, Snapshot.Item t, Snapshot s, Snapshot.Item now,
-            boolean moved) throws TvState.Failure {
+            boolean moved) throws ToolFailure {
         SafetyFloor.Flag was = SafetyFloor.classify(before, t);
         SafetyFloor.Flag is = SafetyFloor.classify(s, now);
         boolean checked = is == null
@@ -340,7 +314,7 @@ public final class FocusTools {
         if (checked) return;
         ToolResult ask = tv.confirmations.gate("select", "ref " + now.ref, s, now, false, "Select [" + now.ref + "]",
                 retryRef(now.ref, s.epochId), tv.device.uptimeMs(), is);
-        throw new TvState.Failure(moved ? Confirmations.afterFocus(ask) : ask, moved);
+        throw new ToolFailure(moved ? Confirmations.afterFocus(ask) : ask, moved);
     }
 
     /** How to repeat a tv_select that asked for a confirmation. */
@@ -355,7 +329,7 @@ public final class FocusTools {
      * (play/pause) instead. Fails without pressing.
      */
     static void verifyFocus(TvState tv, TvState.Run run, Snapshot.Item t, String focusPart, boolean moved)
-            throws TvState.Failure {
+            throws ToolFailure {
         Snapshot now = tv.look(moved);
         Snapshot.Item tt = SameElement.find(run.before, now, t);
         if (tt != null && Navigator.onTarget(now, tt)) {
@@ -370,11 +344,9 @@ public final class FocusTools {
                 + "the press (" + at + (tt == null ? "; which element is the target now is not certain" : "")
                 + "), so CENTER was not pressed. A player's control overlay may have hidden. For overlays, use tv_key with keys, e.g. a key "
                 + "that shows the overlay, the moves, then CENTER, in one call.", false, moved);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> error = (Map<String, Object>) err.structured.get("error");
-        error.put("details", Json.obj("epoch", now.epochId, "focus", f == null ? null : f.focusRef(now.rowIndexOf(f)),
+        err.withDetails(Json.obj("epoch", now.epochId, "focus", f == null ? null : f.focusRef(now.rowIndexOf(f)),
                 "presses", tv.lastNavigation == null ? 0 : tv.lastNavigation.presses));
-        throw new TvState.Failure(err, moved);
+        throw new ToolFailure(err, moved);
     }
 
     /** Labels of the launcher card menu's "Open" item (English and Arabic UIs). */
@@ -402,7 +374,7 @@ public final class FocusTools {
     }
 
     /** CENTER, mapping path failures like tv_key; moved: focus was moved before. */
-    static void pressCenter(TvState tv, Keys keys, boolean moved) throws TvState.Failure {
+    static void pressCenter(TvState tv, Keys keys, boolean moved) throws ToolFailure {
         KeyTool.send(tv, keys, "CENTER", 1, false, "CENTER", moved);
     }
 }

@@ -10,24 +10,6 @@ import java.util.function.Supplier;
  * the common action flow (before snapshot, act, settle, after snapshot, change summary).
  */
 public final class TvState {
-    /** A tool failure carried as an exception inside the shared flow. */
-    public static final class Failure extends Exception {
-        private static final long serialVersionUID = 1L;
-        public final transient ToolResult result;
-        /** Something was sent: the action flow observes the screen and attaches the change summary. */
-        public final boolean observe;
-
-        public Failure(ToolResult result) {
-            this(result, false);
-        }
-
-        public Failure(ToolResult result, boolean observe) {
-            super(result.text);
-            this.result = result;
-            this.observe = observe;
-        }
-    }
-
     /** Settle policy (section 8, informative). */
     public static final class Settle {
         final long quietMs;
@@ -132,12 +114,9 @@ public final class TvState {
 
     /** committed: earlier steps of the call went through. */
     static ToolResult permissionMissing(boolean committed) {
-        ToolResult r = ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + (committed
-                ? " Earlier steps of this call went through; look before retrying." : ""), false, committed);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> error = (Map<String, Object>) r.structured.get("error");
-        error.put("details", Json.obj("permission", "accessibility"));
-        return r;
+        return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + (committed
+                ? " Earlier steps of this call went through; look before retrying." : ""), false, committed)
+                .withDetails(Json.obj("permission", "accessibility"));
     }
 
     public SnapshotBuilder.Options options(String region, int maxElements) {
@@ -152,7 +131,7 @@ public final class TvState {
     }
 
     /** A full snapshot now; permission-missing when the service is off. */
-    public Snapshot snapshot(String region, int maxElements, String captureStatus) throws Failure {
+    public Snapshot snapshot(String region, int maxElements, String captureStatus) throws ToolFailure {
         return snapshot(region, maxElements, captureStatus, PLAYBACK_TTL_MS);
     }
 
@@ -161,9 +140,9 @@ public final class TvState {
      * null, for the navigator's many intermediate looks).
      */
     public Snapshot snapshot(String region, int maxElements, String captureStatus, long playbackMaxAgeMs)
-            throws Failure {
+            throws ToolFailure {
         UiScreen screen = device.capture();
-        if (screen == null) throw new Failure(permissionMissing());
+        if (screen == null) throw new ToolFailure(permissionMissing());
         SnapshotBuilder.Options o = options(region, maxElements);
         o.captureStatus = captureStatus;
         Snapshot s = SnapshotBuilder.build(screen, registry, o);
@@ -172,25 +151,25 @@ public final class TvState {
     }
 
     /** A snapshot with a playback reading taken now. */
-    public Snapshot snapshotFresh() throws Failure {
+    public Snapshot snapshotFresh() throws ToolFailure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, 0);
     }
 
     /** A snapshot without playback: intermediate looks that never reach a result. */
-    public Snapshot look() throws Failure {
+    public Snapshot look() throws ToolFailure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
     }
 
     /** {@link #look()} in the middle of an action; committed: earlier steps of the call went through. */
-    Snapshot look(boolean committed) throws Failure {
+    Snapshot look(boolean committed) throws ToolFailure {
         try {
             return look();
-        } catch (Failure f) {
-            throw new Failure(permissionMissing(committed), committed);
+        } catch (ToolFailure f) {
+            throw new ToolFailure(permissionMissing(committed), committed);
         }
     }
 
-    public Snapshot snapshot() throws Failure {
+    public Snapshot snapshot() throws ToolFailure {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null);
     }
 
@@ -413,7 +392,7 @@ public final class TvState {
 
     /**
      * The action flow with a check that runs inside the one-action gate on the fresh before-state, so what was
-     * checked is what is acted on. A {@link Failure} thrown by act with {@code observe} set (keys were sent)
+     * checked is what is acted on. A {@link ToolFailure} thrown by act with {@code observe} set (keys were sent)
      * comes back with the change summary of what happened. While the server's own screen is in front, a run not
      * marked {@link Run#allowOnOwnScreen()} is refused before anything else ({@link OwnScreen}).
      */
@@ -425,11 +404,7 @@ public final class TvState {
         }
         try {
             if (!run.ownScreenOk && device.ownScreen() != null) return OwnScreen.refused();
-            try {
-                run.before = snapshot();
-            } catch (Failure f) {
-                return f.result;
-            }
+            run.before = snapshot();
             Snapshot before = run.before;
             if (pre != null) {
                 ToolResult refused = pre.check(run);
@@ -442,7 +417,7 @@ public final class TvState {
             boolean done;
             try {
                 done = act.run(run);
-            } catch (Failure f) {
+            } catch (ToolFailure f) {
                 if (!f.observe) return f.result;
                 return observed(f.result, run, started);
             }
@@ -456,7 +431,7 @@ public final class TvState {
             try {
                 after = snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status,
                         settle.freshPlayback ? 0 : PLAYBACK_TTL_MS);
-            } catch (Failure f) {
+            } catch (ToolFailure f) {
                 return ToolResult.error(ErrorCode.PERMISSION_MISSING, ACCESSIBILITY_OFF + " The action was sent; "
                         + "look before retrying.", false, true);
             }
@@ -481,18 +456,14 @@ public final class TvState {
     }
 
     /** A committed error with the change summary of what the action did (ErrorResult.change). */
-    @SuppressWarnings("unchecked")
     private ToolResult observed(ToolResult error, Run run, long started) {
         Snapshot after;
         try {
             after = snapshot();
-        } catch (Failure f) {
+        } catch (ToolFailure f) {
             return error;
         }
         Map<String, Object> change = ChangeSummary.diff(run.action, run.before, after, device.uptimeMs() - started, true);
-        Map<String, Object> e = (Map<String, Object>) error.structured.get("error");
-        error.structured.put("change", change);
-        ToolResult r = error.withText(error.text + "\n" + Render.change(Json.obj("change", change), after, null));
-        return r;
+        return error.withChange(change, Render.change(Json.obj("change", change), after, null));
     }
 }

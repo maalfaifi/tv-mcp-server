@@ -7,8 +7,8 @@ import app.androidtv.mcpserver.core.ErrorCode;
 import app.androidtv.mcpserver.core.Keys;
 import app.androidtv.mcpserver.core.Media;
 import app.androidtv.mcpserver.core.MediaTool;
+import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
-import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.legacy.adb.AdbException;
 
 /**
@@ -71,7 +71,7 @@ final class LegacyMedia implements Media {
             if ("ok".equals(reply)) {
                 sent = new Media.Sent("session", "media session of " + session.packageName);
             } else if (seek) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "The media session "
+                throw new ToolFailure(ToolResult.error(ErrorCode.ACTION_UNSUPPORTED, "The media session "
                         + "refused the seek (" + (reply == null ? "helper not running" : reply) + "). Nothing was "
                         + "sent. Use tv_media fast_forward / rewind or tv_key."));
             }

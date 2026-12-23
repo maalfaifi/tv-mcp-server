@@ -13,6 +13,7 @@ import app.androidtv.mcpserver.core.Refusal;
 import app.androidtv.mcpserver.core.ScreenCapture;
 import app.androidtv.mcpserver.core.Screenshots;
 import app.androidtv.mcpserver.core.StandardPlatform;
+import app.androidtv.mcpserver.core.ToolFailure;
 import app.androidtv.mcpserver.core.ToolResult;
 import app.androidtv.mcpserver.core.TvState;
 import app.androidtv.mcpserver.core.Volume;
@@ -198,7 +199,7 @@ public final class LegacyPlatform implements Platform {
     }
 
     @Override
-    public TvState.Failure failure(IOException e, String what, boolean committedBefore) {
+    public ToolFailure failure(IOException e, String what, boolean committedBefore) {
         if (e instanceof Refusal) return ((Refusal) e).failure(this, committedBefore); // in this platform's words
         return AdbErrors.fromLink(e) ? AdbErrors.failure(e, what, committedBefore)
                 : standard.failure(e, what, committedBefore);

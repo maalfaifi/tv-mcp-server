@@ -87,43 +87,35 @@ public final class KeyTool implements Tool {
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
         final String key;
-        final int times;
-        final boolean longPress;
-        final boolean confirmed;
-        final boolean screenshot;
         List<String> sequence = null;
-        try {
-            Args a = new Args("key", arguments, "key", "keys", "times", "long_press", "confirmed", "screenshot");
-            if (arguments.containsKey("keys")) {
-                if (arguments.containsKey("key")) throw a.bad("give key or keys, not both");
-                if (arguments.containsKey("times")) {
-                    throw a.bad("times goes with key only; in keys, repeat an item instead (e.g. [\"DOWN\", \"DOWN\"])");
-                }
-                if (arguments.containsKey("long_press")) throw a.bad("long_press goes with key only");
-                sequence = sequence(a, arguments.get("keys"));
+        Args a = new Args("key", arguments, "key", "keys", "times", "long_press", "confirmed", "screenshot");
+        if (arguments.containsKey("keys")) {
+            if (arguments.containsKey("key")) throw a.bad("give key or keys, not both");
+            if (arguments.containsKey("times")) {
+                throw a.bad("times goes with key only; in keys, repeat an item instead (e.g. [\"DOWN\", \"DOWN\"])");
             }
-            if (sequence != null && sequence.size() == 1) {
-                key = sequence.get(0);
-                sequence = null;
-            } else if (sequence != null) {
-                key = sequence.get(sequence.size() - 1);
-            } else {
-                key = a.oneOf("key", null, new ArrayList<>(KEYCODES.keySet()), true);
-            }
-            times = a.integer("times", 1, 1, InfoTool.KEY_TIMES_MAX);
-            longPress = a.bool("long_press", false);
-            confirmed = a.bool("confirmed", false);
-            screenshot = a.bool("screenshot", false);
-            if (longPress && times != 1) throw a.bad("long_press requires times 1");
-            if (confirmed && "CENTER".equals(key) && times != 1) throw a.bad("a confirmed CENTER requires times 1");
-            if ("CENTER".equals(key) && times != 1) {
-                // The safety floor classifies what each press activates, and the first press changes the screen:
-                // so CENTER is pressed once per call (server rule, protocol/README.md section 9.2).
-                throw a.bad("CENTER takes times 1: the safety floor checks each press against the screen it lands "
-                        + "on. Call tv_key with key CENTER once per press, looking at the result in between");
-            }
-        } catch (TvState.Failure f) {
-            return f.result;
+            if (arguments.containsKey("long_press")) throw a.bad("long_press goes with key only");
+            sequence = sequence(a, arguments.get("keys"));
+        }
+        if (sequence != null && sequence.size() == 1) {
+            key = sequence.get(0);
+            sequence = null;
+        } else if (sequence != null) {
+            key = sequence.get(sequence.size() - 1);
+        } else {
+            key = a.oneOf("key", null, new ArrayList<>(KEYCODES.keySet()), true);
+        }
+        int times = a.integer("times", 1, 1, InfoTool.KEY_TIMES_MAX);
+        boolean longPress = a.bool("long_press", false);
+        boolean confirmed = a.bool("confirmed", false);
+        boolean screenshot = a.bool("screenshot", false);
+        if (longPress && times != 1) throw a.bad("long_press requires times 1");
+        if (confirmed && "CENTER".equals(key) && times != 1) throw a.bad("a confirmed CENTER requires times 1");
+        if ("CENTER".equals(key) && times != 1) {
+            // The safety floor classifies what each press activates, and the first press changes the screen:
+            // so CENTER is pressed once per call (server rule, protocol/README.md section 9.2).
+            throw a.bad("CENTER takes times 1: the safety floor checks each press against the screen it lands "
+                    + "on. Call tv_key with key CENTER once per press, looking at the result in between");
         }
         Keys keys = tv.platform.keys();
         if (sequence != null) return sequence(keys, sequence, confirmed, screenshot);
@@ -158,7 +150,7 @@ public final class KeyTool implements Tool {
      * The keys argument: 1 to {@link #SEQUENCE_MAX} keys of the Key enum, with at most one CENTER, and only as the
      * last key (a key after it would land on a screen the safety floor never saw).
      */
-    static List<String> sequence(Args a, Object value) throws TvState.Failure {
+    static List<String> sequence(Args a, Object value) throws ToolFailure {
         if (!(value instanceof List)) throw a.bad("keys must be an array of keys");
         List<?> raw = (List<?>) value;
         if (raw.isEmpty() || raw.size() > SEQUENCE_MAX) throw a.bad("keys must hold 1 to " + SEQUENCE_MAX + " keys");
@@ -204,7 +196,7 @@ public final class KeyTool implements Tool {
                                     + focused.ref + "] still has focus", tv.device.uptimeMs());
                     if (refused != null) {
                         run.action = "Pressed " + Navigator.runs(done) + ", then stopped before CENTER";
-                        throw new TvState.Failure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
+                        throw new ToolFailure(Confirmations.afterKeys(refused, Navigator.runs(done)), true);
                     }
                 }
                 send(tv, sender, k, 1, false, "the key", !done.isEmpty());
@@ -217,7 +209,7 @@ public final class KeyTool implements Tool {
 
     /** Sends one key command, mapping failures while doing what; committedBefore: earlier keys of this call were sent. */
     static void send(TvState tv, Keys keys, String key, int times, boolean longPress, String what,
-            boolean committedBefore) throws TvState.Failure {
+            boolean committedBefore) throws ToolFailure {
         try {
             keys.send(KEYCODES.get(key), times, longPress);
         } catch (IOException e) {

@@ -53,33 +53,21 @@ public final class TypeTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String text;
-        final int ref;
-        final Long epoch;
-        final boolean append;
-        final boolean submit;
-        final boolean confirmed;
-        final boolean screenshot;
-        try {
-            Args a = new Args("type", arguments, "text", "ref", "epoch", "mode", "submit", "confirmed", "screenshot");
-            Object t = arguments.get("text");
-            if (!(t instanceof String)) throw a.bad("text is required (a string, up to 500 characters)");
-            text = (String) t;
-            if (text.codePointCount(0, text.length()) > InfoTool.TYPE_TEXT_MAX_CHARS) {
-                throw a.bad("text must be at most " + InfoTool.TYPE_TEXT_MAX_CHARS + " characters");
-            }
-            ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
-            int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
-            epoch = e == 0 ? null : (long) e;
-            append = "append".equals(a.oneOf("mode", "replace", Arrays.asList("replace", "append"), false));
-            submit = a.bool("submit", false);
-            confirmed = a.bool("confirmed", false);
-            screenshot = a.bool("screenshot", false);
-            if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
-            if (append && text.isEmpty()) throw a.bad("append needs text");
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("type", arguments, "text", "ref", "epoch", "mode", "submit", "confirmed", "screenshot");
+        if (!(arguments.get("text") instanceof String)) throw a.bad("text is required (a string, up to 500 characters)");
+        String text = (String) arguments.get("text");
+        if (text.codePointCount(0, text.length()) > InfoTool.TYPE_TEXT_MAX_CHARS) {
+            throw a.bad("text must be at most " + InfoTool.TYPE_TEXT_MAX_CHARS + " characters");
         }
+        int ref = a.integer("ref", 0, 1, RefRegistry.MAX_REF);
+        int e = a.integer("epoch", 0, 1, Integer.MAX_VALUE);
+        Long epoch = e == 0 ? null : (long) e;
+        boolean append = "append".equals(a.oneOf("mode", "replace", Arrays.asList("replace", "append"), false));
+        boolean submit = a.bool("submit", false);
+        boolean confirmed = a.bool("confirmed", false);
+        boolean screenshot = a.bool("screenshot", false);
+        if (epoch != null && ref == 0) throw a.bad("epoch goes with ref");
+        if (append && text.isEmpty()) throw a.bad("append needs text");
         Keyboard kb = tv.platform.keyboard();
         Keys keys = tv.platform.keys();
         final Snapshot.Item[] field = new Snapshot.Item[1];
@@ -89,11 +77,7 @@ public final class TypeTool implements Tool {
             Snapshot s = run.before;
             Snapshot.Item t;
             if (ref != 0) {
-                try {
-                    t = FocusTools.resolve(tv, s, ref, epoch);
-                } catch (TvState.Failure f) {
-                    return f.result;
-                }
+                t = FocusTools.resolve(tv, s, ref, epoch);
                 if (!t.editable) {
                     return ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Element [" + ref + "] is not a text field. "
                             + "Pass the ref of a text_field element from the latest snapshot.");
@@ -156,7 +140,7 @@ public final class TypeTool implements Tool {
                 }
             }
             if (method[0] == null) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
                         + "not take the text" + (sent ? "; it may hold part of it. Call tv_snapshot to check." : ". "
                         + "Nothing was typed.") + " Try selecting it first with tv_select, or use a deep link.",
                         false, sent), sent);
@@ -211,11 +195,11 @@ public final class TypeTool implements Tool {
         try {
             keys.send(KEYCODE_ENTER, 1, false);
         } catch (Refusal e) {
-            throw new TvState.Failure(tv.platform.unsupported("Submitting the typed text", "the field has no enter "
+            throw new ToolFailure(tv.platform.unsupported("Submitting the typed text", "the field has no enter "
                     + "action, and there is no ENTER key; use the on-screen keyboard's search key, or select a "
                     + "suggestion", true), true);
         } catch (IOException e) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
+            throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed, but sending ENTER "
                     + "failed; it may have been pressed. Call tv_snapshot before anything else.", false, true), true);
         }
     }
@@ -233,7 +217,7 @@ public final class TypeTool implements Tool {
         R done;
         try {
             done = steps.run();
-        } catch (TvState.Failure f) {
+        } catch (ToolFailure f) {
             if (!kb.restore()) throw notRestored(f);
             throw f;
         } catch (Exception | Error e) {
@@ -241,7 +225,7 @@ public final class TypeTool implements Tool {
             throw e;
         }
         if (!kb.restore()) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + said.apply(done) + "."
+            throw new ToolFailure(ToolResult.error(ErrorCode.INTERNAL, "The text was typed" + said.apply(done) + "."
                     + RESTORE_FAILED, false, true), true);
         }
         return done;
@@ -261,9 +245,9 @@ public final class TypeTool implements Tool {
         return true;
     }
 
-    private static void submit(Keyboard kb, String pkg) throws TvState.Failure {
+    private static void submit(Keyboard kb, String pkg) throws ToolFailure {
         if (kb.submit(pkg)) return;
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
+        throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but the "
                 + "field closed its input before it could be submitted. Call tv_snapshot.", false, true), true);
     }
 
@@ -279,7 +263,7 @@ public final class TypeTool implements Tool {
             s = tv.look(true);
             if (!hasFocus(s, t)) {
                 // The enter key goes to whatever has focus: never press it on something else.
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "The text was typed, but [" + t.ref
                         + "] did not take focus, so it was not submitted (nothing was pressed). Call tv_snapshot, "
                         + "then select the field and press CENTER or use the on-screen keyboard's search key.",
                         false, true), true);
@@ -294,7 +278,7 @@ public final class TypeTool implements Tool {
         // Focus that has to move first: input started before that is another field's.
         long since = t.focused ? 0 : tv.device.uptimeMs();
         if (!t.focused && !tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_FOCUS)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref + "] did "
                     + "not take focus. Nothing was typed. Select it with tv_select first, or use a deep link.",
                     false, false));
         }
@@ -305,12 +289,8 @@ public final class TypeTool implements Tool {
             + "keyboard: tell the user, and call tv_info, which switches it back when it can.";
 
     /** f with the restore failure added to its message. */
-    @SuppressWarnings("unchecked")
-    private static TvState.Failure notRestored(TvState.Failure f) {
-        Map<String, Object> e = (Map<String, Object>) f.result.structured.get("error");
-        String message = e.get("message") + RESTORE_FAILED;
-        e.put("message", message);
-        return new TvState.Failure(f.result.withText(message), f.observe);
+    private static ToolFailure notRestored(ToolFailure f) {
+        return new ToolFailure(f.result.withMessage(f.result.message() + RESTORE_FAILED), f.observe);
     }
 
     /** Activate, attach (to input started at or after since), check the editor, commit, (submit). */
@@ -325,7 +305,7 @@ public final class TypeTool implements Tool {
             // A field that is focused but not yet an input target starts input when clicked.
             tv.device.nodeAction(t.windowId, t.nodeId, UiNode.ACT_CLICK);
             if (!await(kb, since)) {
-                throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
+                throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                         + "] did not accept keyboard input. Nothing was typed. Select it with tv_select first, "
                         + "or use a deep link.", false, false));
             }
@@ -333,7 +313,7 @@ public final class TypeTool implements Tool {
         refuseEditor(kb.editor(), t, pkg);
         refuseOtherField(t);
         if (!kb.commit(text, append, pkg)) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
+            throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Text field [" + t.ref
                     + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
                     false, false));
         }
@@ -347,15 +327,15 @@ public final class TypeTool implements Tool {
      * Fails (nothing typed) unless the editor the IME attached to is the target's kind of field: never a
      * password or PIN editor (the tree can miss what EditorInfo says), never another app's editor.
      */
-    private static void refuseEditor(TextInput.Editor ed, Snapshot.Item t, String pkg) throws TvState.Failure {
+    private static void refuseEditor(TextInput.Editor ed, Snapshot.Item t, String pkg) throws ToolFailure {
         String why = ed == null ? "package" : ed.refusal(pkg);
         if (why == null) return;
         if (why.equals("password")) {
-            throw new TvState.Failure(ToolResult.error(ErrorCode.POLICY_BLOCKED, "The keyboard landed on a password "
+            throw new ToolFailure(ToolResult.error(ErrorCode.POLICY_BLOCKED, "The keyboard landed on a password "
                     + "or PIN field. Nothing was typed. tv-mcp-server never types into password or PIN fields. Ask the user "
                     + "to enter it with the remote."));
         }
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+        throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
                 + "than [" + t.ref + "]. Nothing was typed. Call tv_snapshot, select the field with tv_select, and "
                 + "retry.", false, false));
     }
@@ -367,7 +347,7 @@ public final class TypeTool implements Tool {
      */
     private void refuseOtherField(Snapshot.Item t) throws Exception {
         if (hasFocus(tv.look(), t)) return;
-        throw new TvState.Failure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
+        throw new ToolFailure(ToolResult.error(ErrorCode.NOT_ACTIONABLE, "Keyboard input went to another field "
                 + "than [" + t.ref + "] (focus moved). Nothing was typed. Call tv_snapshot, select the field with "
                 + "tv_select, and retry.", false, false));
     }

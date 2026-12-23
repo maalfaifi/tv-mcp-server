@@ -80,7 +80,7 @@ public interface Platform {
      * Maps what a capability threw while doing what (e.g. "the key") to the tool failure; committedBefore: earlier
      * sends of this call went through.
      */
-    TvState.Failure failure(IOException e, String what, boolean committedBefore);
+    ToolFailure failure(IOException e, String what, boolean committedBefore);
 
     /** Like {@link #failure} for a read with no side effect (what: e.g. "the screen capture"). */
     ToolResult readFailure(IOException e, String what);

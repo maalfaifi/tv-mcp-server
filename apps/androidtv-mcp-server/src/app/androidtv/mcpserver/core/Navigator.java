@@ -48,7 +48,7 @@ public final class Navigator {
     /** What navigation needs from the TV. */
     public interface Tv {
         /** A fresh snapshot (refs stay stable within the epoch). */
-        Snapshot look() throws TvState.Failure;
+        Snapshot look() throws ToolFailure;
 
         /** ACTION_FOCUS on the target's node; false if refused or unsupported. */
         boolean focusNode(Snapshot.Item target);
@@ -57,7 +57,7 @@ public final class Navigator {
         boolean keys();
 
         /** Sends these keys (UP/DOWN/LEFT/RIGHT, BACK) in order, as fast as the TV takes them. */
-        void press(List<String> keys) throws TvState.Failure;
+        void press(List<String> keys) throws ToolFailure;
 
         /** Waits until the screen is quiet for quietMs (at most maxMs). */
         void settle(long quietMs, long maxMs) throws InterruptedException;
@@ -100,7 +100,7 @@ public final class Navigator {
     }
 
     /** Moves focus to target, found in start (the screen the ref came from). */
-    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, TvState.Failure {
+    public Result focus(Snapshot start, Snapshot.Item target) throws InterruptedException, ToolFailure {
         res = new Result();
         started = tv.now();
         res.last = start;
@@ -209,7 +209,7 @@ public final class Navigator {
      * target is asked for once more, now that focus is near it.
      */
     private Result focusByNode(Snapshot start, Snapshot.Item target, Snapshot.Item t)
-            throws InterruptedException, TvState.Failure {
+            throws InterruptedException, ToolFailure {
         Snapshot.Item before = start.focused();
         Snapshot.Item ask = t;
         for (boolean again = false; ; again = true) {
@@ -233,18 +233,18 @@ public final class Navigator {
         }
     }
 
-    private void send(String key) throws TvState.Failure {
+    private void send(String key) throws ToolFailure {
         sendAll(Collections.singletonList(key));
     }
 
-    private void sendAll(List<String> keys) throws TvState.Failure {
+    private void sendAll(List<String> keys) throws ToolFailure {
         res.committed = true; // from here a key may have been sent, whatever happens
         tv.press(keys);
         res.presses += keys.size();
         sent.addAll(keys);
     }
 
-    private Snapshot look() throws TvState.Failure {
+    private Snapshot look() throws ToolFailure {
         Snapshot s = tv.look();
         res.looks++;
         res.last = s;
@@ -252,7 +252,7 @@ public final class Navigator {
         return s;
     }
 
-    private Snapshot stepLook() throws TvState.Failure, InterruptedException {
+    private Snapshot stepLook() throws ToolFailure, InterruptedException {
         tv.settle(ARROW_QUIET_MS, ARROW_MAX_MS);
         return look();
     }

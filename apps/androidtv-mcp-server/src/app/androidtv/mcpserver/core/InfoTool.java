@@ -47,7 +47,7 @@ public final class InfoTool implements Tool {
                 now = tv.snapshot();
                 epoch = now.epochId;
                 app = (Map<String, Object>) now.json.get("app");
-            } catch (TvState.Failure f) {
+            } catch (ToolFailure f) {
                 accessibility = false;
             }
         }

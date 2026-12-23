@@ -31,22 +31,16 @@ public final class MediaTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String cmd;
-        final Integer seconds;
-        try {
-            Args a = new Args("media", arguments, "action", "cmd", "seconds");
-            cmd = a.action(Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
-                    "fast_forward", "rewind", "seek_relative", "seek_to"));
-            boolean has = arguments.containsKey("seconds");
-            int s = a.integer("seconds", 0, -86400, 86400);
-            seconds = has ? s : null;
-            boolean seek = cmd.startsWith("seek_");
-            if (seek && seconds == null) throw a.bad(cmd + " needs seconds");
-            if (cmd.equals("seek_to") && seconds < 0) throw a.bad("seek_to needs seconds of 0 or more");
-            if (!seek && seconds != null) throw a.bad("seconds only goes with seek_relative or seek_to");
-        } catch (TvState.Failure f) {
-            return f.result;
-        }
+        Args a = new Args("media", arguments, "action", "cmd", "seconds");
+        String cmd = a.action(Arrays.asList("play", "pause", "toggle", "stop", "next", "previous",
+                "fast_forward", "rewind", "seek_relative", "seek_to"));
+        boolean has = arguments.containsKey("seconds");
+        int s = a.integer("seconds", 0, -86400, 86400);
+        Integer seconds = has ? s : null;
+        boolean seek = cmd.startsWith("seek_");
+        if (seek && seconds == null) throw a.bad(cmd + " needs seconds");
+        if (cmd.equals("seek_to") && seconds < 0) throw a.bad("seek_to needs seconds of 0 or more");
+        if (!seek && seconds != null) throw a.bad("seconds only goes with seek_relative or seek_to");
         Media media = tv.platform.media();
         String action = "Media " + cmd + (seconds != null ? " " + seconds + " s" : "");
         final Media.Sent[] sent = new Media.Sent[1];
@@ -54,7 +48,7 @@ public final class MediaTool implements Tool {
             try {
                 return media.check(cmd, seconds);
             } catch (IOException e) {
-                return tv.platform.failure(e, "the media command", false).result;
+                throw tv.platform.failure(e, "the media command", false);
             }
         }, run -> {
             String before = run.before.playback == null ? null : (String) run.before.playback.get("state");

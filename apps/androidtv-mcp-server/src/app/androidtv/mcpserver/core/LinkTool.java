@@ -24,27 +24,19 @@ public final class LinkTool implements Tool {
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
-        final String uri;
-        final String pkg;
-        final boolean confirmed;
-        final boolean screenshot;
-        try {
-            Args a = new Args("open_link", arguments, "uri", "package", "confirmed", "screenshot");
-            uri = a.string("uri", true, 2048);
-            pkg = a.string("package", false, 200);
-            confirmed = a.bool("confirmed", false);
-            screenshot = a.bool("screenshot", false);
-            int colon = uri.indexOf(':');
-            if (colon < 1 || !uri.substring(0, colon).matches("[A-Za-z][A-Za-z0-9+.-]*")) {
-                throw a.bad("uri needs a scheme, e.g. https://www.youtube.com/results?search_query=lofi");
-            }
-            String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
-            if (!SCHEMES.contains(scheme)) {
-                throw a.bad("the \"" + Text.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
-                        + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
-            }
-        } catch (TvState.Failure f) {
-            return f.result;
+        Args a = new Args("open_link", arguments, "uri", "package", "confirmed", "screenshot");
+        String uri = a.string("uri", true, 2048);
+        String pkg = a.string("package", false, 200);
+        boolean confirmed = a.bool("confirmed", false);
+        boolean screenshot = a.bool("screenshot", false);
+        int colon = uri.indexOf(':');
+        if (colon < 1 || !uri.substring(0, colon).matches("[A-Za-z][A-Za-z0-9+.-]*")) {
+            throw a.bad("uri needs a scheme, e.g. https://www.youtube.com/results?search_query=lofi");
+        }
+        String scheme = uri.substring(0, colon).toLowerCase(java.util.Locale.ROOT);
+        if (!SCHEMES.contains(scheme)) {
+            throw a.bad("the \"" + Text.clip(scheme, 40) + ":\" scheme is not opened; use an https link "
+                    + "(e.g. https://www.youtube.com/results?search_query=lofi) or one of " + String.join(", ", SCHEMES));
         }
         if (!tv.device.accessibility()) return TvState.permissionMissing();
         final String handler = tv.device.resolveLink(uri, pkg);
@@ -83,7 +75,6 @@ public final class LinkTool implements Tool {
         return "settings".equals(category) ? "opens Settings" : SafetyFloor.describe(category);
     }
 
-    @SuppressWarnings("unchecked")
     private ToolResult needsConfirmation(LinkSafety.Flag flag, String handler, long epoch) {
         String what = describe(flag.category);
         ToolResult r = ToolResult.error(ErrorCode.NEEDS_CONFIRMATION, "This link " + what + ". Show the user "
@@ -96,7 +87,6 @@ public final class LinkTool implements Tool {
         Map<String, Object> confirmation = Json.obj("category", flag.category, "action", "Open link",
                 "summary", Text.clip(summary, 300), "matched", matched, "target", null, "epoch", epoch,
                 "package", Text.clip(handler, 200), "expires_in_s", SafetyFloor.EXPIRES_S);
-        ((Map<String, Object>) r.structured.get("error")).put("details", Json.obj("confirmation", confirmation));
-        return r;
+        return r.withDetails(Json.obj("confirmation", confirmation));
     }
 }

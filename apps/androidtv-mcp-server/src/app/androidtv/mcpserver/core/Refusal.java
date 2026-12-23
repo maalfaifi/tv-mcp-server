@@ -25,8 +25,8 @@ public class Refusal extends IOException {
     }
 
     /** The tool failure for it; committedBefore: earlier sends of the call went through. */
-    public final TvState.Failure failure(Platform platform, boolean committedBefore) {
+    public final ToolFailure failure(Platform platform, boolean committedBefore) {
         boolean any = pressed > 0 || committedBefore;
-        return new TvState.Failure(wording.result(platform, any), any);
+        return new ToolFailure(wording.result(platform, any), any);
     }
 }

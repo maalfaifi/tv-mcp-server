@@ -111,7 +111,7 @@ final class StandardKeys implements Keys {
         Snapshot s;
         try {
             s = tv.look();
-        } catch (TvState.Failure e) {
+        } catch (ToolFailure e) {
             throw accessibilityOff(pressed);
         }
         if (FocusTools.opaque(s)) throw new Unsupported(key, "this app exposes no usable accessibility tree", pressed);
