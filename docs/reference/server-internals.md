@@ -245,8 +245,8 @@ With USB debugging on, the screen in front connects the link, so "Allow USB debu
 after a visit to Settings from here also right after a refusal. It tries until the link has an answer, then not again on
 that visit. USB debugging off: the screen never connects.
 
-**Update**, in the header left of the status, only when the relay offers a newer version ([check](../../protocol/relay.md#4-app-updates-head-relayapk)):
-opens `<relay>/apk` in the Downloader app; not installed: says what to do. Android asks before installing.
+**Update**, in the header left of the status, only when the relay offers a newer version ([check](../../protocol/relay.md#4-app-updates-head-relayaskremoteapk)):
+opens `<relay>/askremote.apk` in the Downloader app; not installed: says what to do. Android asks before installing.
 
 `android/SettingsPage`: TV without the page (no activity, or Android TV's stub): opens the main Settings with the way
 there as a toast and on the screen; no Settings either: says so.

@@ -12,9 +12,9 @@ public final class AppRelease {
 
     private AppRelease() {}
 
-    /** Where to download it; {@code base}: the relay URL as {@link RelayStore#checkUrl} returns it. */
+    /** Where to download it: the Downloader app downloads only what ends in .apk. {@code base}: the relay URL as {@link RelayStore#checkUrl} returns it. */
     public static String url(String base) {
-        return base + "/apk";
+        return base + "/askremote.apk";
     }
 
     /** Its version, or null when the relay names none. Downloads nothing, and sends nothing about this TV. */

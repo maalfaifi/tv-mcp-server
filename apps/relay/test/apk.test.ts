@@ -35,8 +35,8 @@ describe("/apk", () => {
     expect(await res.text()).toContain("No APK");
   });
 
-  it("is routed for GET and HEAD on /apk and /apk/, not POST", async () => {
-    for (const path of ["/apk", "/apk/"]) {
+  it("is routed for GET and HEAD on /apk, /apk/ and /askremote.apk, not POST", async () => {
+    for (const path of ["/apk", "/apk/", "/askremote.apk"]) {
       for (const method of ["GET", "HEAD"]) {
         const res = await fetchRelay(path, { method });
         expect([200, 404]).toContain(res.status);

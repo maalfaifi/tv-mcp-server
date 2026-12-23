@@ -1,5 +1,6 @@
-// GET/HEAD /apk: the TV server APK (bundled in `public/` by `npm run copy-apk`), for the TV's Downloader app. The app
-// reads its version from a HEAD (protocol/relay.md section 4).
+// GET/HEAD /apk (short, to type) and /askremote.apk (opened by the app's update button: the TV's Downloader app downloads
+// an opened link only when it ends in .apk): the TV server APK, bundled in `public/` by `npm run copy-apk`. The app reads
+// its version from a HEAD (protocol/relay.md section 4).
 import type { Env } from "./env";
 
 export const APK_FILE = "androidtv-mcp-server.apk";

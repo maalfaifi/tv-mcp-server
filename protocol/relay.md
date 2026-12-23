@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.1", "server": "0.4.1"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.2", "server": "0.4.2"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.4.1", "server": "0.4.1", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.2", "server": "0.4.2", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
@@ -109,8 +109,9 @@ while it is off. No `tv` argument. Sending ones count against daily limit like T
 `ir-not-linked`, `ir-unknown-remote`, `ir-unknown-key`, `ir-use-ac`, `ir-not-ac`, `ir-offline` (retryable),
 `ir-permission`, `ir-unreachable` (retryable), `ir-error` (`details.tuya_code`).
 
-## 4. App updates: `HEAD <relay>/apk`
+## 4. App updates: `HEAD <relay>/askremote.apk`
 
-200 with `X-App-Version: <MAJOR.MINOR.PATCH>` = version of the APK that `GET <relay>/apk` downloads; header absent: unknown.
+200 with `X-App-Version: <MAJOR.MINOR.PATCH>` = version of the APK that a `GET` downloads; header absent: unknown.
 TV asks each time its own screen opens, with no credentials or device details, and offers a newer version there. Never
-downloads by itself.
+downloads by itself. `<relay>/apk` = same file and header, short to type; Downloader starts a download from an opened
+link only when it ends in `.apk`.
