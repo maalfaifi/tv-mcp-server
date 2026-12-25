@@ -8,12 +8,9 @@
   // nodejs_compat: @simplewebauthn/server; global_fetch_strictly_public: OAuth Client ID Metadata Documents.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
-  // Public addresses: the new one, and the old one, kept for existing TVs, apps and passkeys (passkey rpID = the host
-  // used). Cloudflare creates the DNS records and certificates on deploy.
-  "routes": [
-    { "pattern": "askremote.app", "custom_domain": true },
-    { "pattern": "remote-tv.wild-fire-burn.link", "custom_domain": true }
-  ],
+  // Public address. Cloudflare creates the DNS record and certificate on deploy. Passkeys work only on the host they were
+  // made on. Removing a line here does not detach its domain: also delete it in the dashboard (Worker > Domains).
+  "routes": [{ "pattern": "askremote.app", "custom_domain": true }],
   "workers_dev": false,
   // Daily clean-up of expired rows (src/cleanup.ts), 03:17 UTC.
   "triggers": { "crons": ["17 3 * * *"] },

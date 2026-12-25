@@ -84,7 +84,7 @@ public class QrCodeTest {
     public void testSmallestVersionThatFits() {
         T.eq(1, QrCode.encode(repeat("", 'a', 14)).version);
         T.eq(2, QrCode.encode(repeat("", 'a', 15)).version);
-        T.eq(4, QrCode.encode("https://remote-tv.wild-fire-burn.link/pair?code=BCDFGHJK".getBytes(StandardCharsets.US_ASCII)).version);
+        T.eq(4, QrCode.encode("https://remote-control-tv.example.com/pair?code=BCDFGHJK".getBytes(StandardCharsets.US_ASCII)).version);
         T.throwsA(IllegalArgumentException.class, () -> QrCode.encode(repeat("", 'z', 214)));
     }
 }
