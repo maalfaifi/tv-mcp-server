@@ -87,10 +87,10 @@ final class RelaySession {
         }
     }
 
-    /** Ends {@link #run} from another thread. */
+    /** Ends {@link #run} from any thread, the UI thread too: closing writes to the network, so it gets its own. */
     void stop() {
         failure = "stopped";
-        ws.close(1001, "");
+        daemon(() -> ws.close(1001, ""), "tvmcp-relay-stop").start();
     }
 
     /** Handles one JSON frame; true for {@code {"type":"unpaired"}}. */
