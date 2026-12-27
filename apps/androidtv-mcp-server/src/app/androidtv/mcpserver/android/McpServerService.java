@@ -36,7 +36,8 @@ import app.androidtv.mcpserver.core.relay.WebSocketClient;
 
 /**
  * Foreground service hosting the MCP server on 0.0.0.0:{@link #PORT}, and the relay link (A25) when a relay URL is
- * configured. Started by the launcher activity and on boot; sticky so Android restarts it if the process is killed.
+ * configured. Started by the launcher activity, on boot and by {@link TvAccessibilityService}; sticky so Android
+ * restarts it if the process is killed.
  */
 public final class McpServerService extends Service {
     static final int PORT = 8765;

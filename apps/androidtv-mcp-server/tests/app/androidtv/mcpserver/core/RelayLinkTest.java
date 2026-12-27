@@ -3,6 +3,11 @@ package app.androidtv.mcpserver.core;
 import static app.androidtv.mcpserver.core.Fixtures.map;
 
 import java.io.File;
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Map;
@@ -23,6 +28,7 @@ public class RelayLinkTest {
     private final FakeRelayHttp http = new FakeRelayHttp();
     private final RelayStore store;
     private final FakeWsServer relay;
+    private WebSocketClient.Dialer dialer = WebSocketClient.dialer((host, session) -> false);
 
     public RelayLinkTest() throws Exception {
         File dir = Files.createTempDirectory("tvmcp-relaylink").toFile();
@@ -34,7 +40,7 @@ public class RelayLinkTest {
     /** No pings unless a test asks for them (an unread ping would time the link out). */
     private RelayLink link(RelayLink.Dispatcher d, long pingMs, long pongTimeoutMs) {
         RelayLink.Options o = new RelayLink.Options();
-        o.dialer = WebSocketClient.dialer((host, session) -> false);
+        o.dialer = dialer;
         o.pingMs = pingMs;
         o.pongTimeoutMs = pongTimeoutMs;
         o.backoffMinMs = 20;
@@ -63,6 +69,36 @@ public class RelayLinkTest {
 
     private static void waitForState(RelayLink link, RelayStatus.State state) throws InterruptedException {
         waitFor(() -> link.status().state == state, state + " (is " + link.status().text() + ")");
+    }
+
+    /** Throws when {@code refused} writes to it or closes it, as Android does on the UI thread. */
+    private static final class OffThreadSocket extends Socket {
+        private final Thread refused;
+
+        OffThreadSocket(Thread refused) {
+            this.refused = refused;
+        }
+
+        private void check() {
+            if (Thread.currentThread() == refused) throw new IllegalStateException("network on the caller's thread");
+        }
+
+        @Override
+        public OutputStream getOutputStream() throws IOException {
+            return new FilterOutputStream(super.getOutputStream()) {
+                @Override
+                public void write(byte[] b, int off, int len) throws IOException {
+                    check();
+                    out.write(b, off, len);
+                }
+            };
+        }
+
+        @Override
+        public void close() throws IOException {
+            check();
+            super.close();
+        }
     }
 
     /** Accepts the link's connection, upgrades and returns it with the hello read. */
@@ -306,6 +342,28 @@ public class RelayLinkTest {
         T.eq("Off (paired as Living Room)", link.status().text());
         T.check(store.credentials() != null, "still paired");
         T.check(!store.enabled(), "off");
+    }
+
+    /** The UI thread turns the link off and ends the service; Android throws on network use there. */
+    public void testTurningOffAndStoppingUseNoNetworkOnTheCallersThread() throws Exception {
+        Thread caller = Thread.currentThread();
+        dialer = (host, port, tls, timeoutMs) -> {
+            Socket s = new OffThreadSocket(caller);
+            s.connect(new InetSocketAddress(host, port), timeoutMs);
+            return s;
+        };
+        store.saveCredentials(FakeRelayHttp.credentials());
+        RelayLink link = link(mcp());
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            link.disable();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+        }
+        link.enable();
+        try (FakeWsServer.Conn c = connected(link)) {
+            link.stop();
+            T.eq(FakeWsServer.CLOSE, c.read().op);
+        }
     }
 
     public void testPairingEndsWithOneCode() throws Exception {

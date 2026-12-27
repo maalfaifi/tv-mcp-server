@@ -42,8 +42,8 @@ adb -s $TV shell am start -n app.androidtv.mcpserver/.android.MainActivity
 ```
 
 Activity starts foreground service, shows status; LAN URL, token, registration line under **More options** (already
-open in build without relay URL). Service also starts on boot and after `install -r` update, keeps running after
-leaving activity.
+open in build without relay URL). Service also starts on boot, after `install -r` update and when the accessibility
+service connects, keeps running after leaving activity.
 Reinstall, same signing key: token + local ADB key kept, silent reconnect. Uninstall: clears both, plus accessibility
 and keyboard entries.
 

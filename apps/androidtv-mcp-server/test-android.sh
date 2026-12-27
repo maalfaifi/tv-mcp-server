@@ -20,10 +20,11 @@ done
 [ -d "$CORE" ] || { echo "test-android.sh: run test.sh first" >&2; exit 1; }
 
 rm -rf "$OUT" && mkdir -p "$OUT/app" "$OUT/fakes" "$OUT/tests"
-# The app as build.sh compiles it, so a stand-in that differs from Android fails to link.
+# The app as build.sh compiles it, so a stand-in that differs from Android fails to link. Its server is a stand-in too.
 "$JDK/javac" -source 8 -target 8 -Xlint:-options -encoding UTF-8 -bootclasspath "$JAR:$LAMBDAS" \
     -cp "$CORE" -sourcepath "$HERE/src" -d "$OUT/app" \
-    "$ANDROID/NodeCapture.java" "$ANDROID/TvAccessibilityService.java" "$ANDROID/AccessibilityEditor.java"
+    "$ANDROID/NodeCapture.java" "$ANDROID/TvAccessibilityService.java" "$ANDROID/AccessibilityEditor.java" \
+    "$TESTS/fakes/app/androidtv/mcpserver/android/McpServerService.java"
 "$JDK/javac" --release 8 -Xlint:-options -encoding UTF-8 -cp "$JAR" -d "$OUT/fakes" \
     $(find "$TESTS/fakes" -name '*.java')
 "$JDK/javac" --release 8 -Xlint:-options -encoding UTF-8 -cp "$OUT/fakes:$OUT/app:$CORE:$JAR" -d "$OUT/tests" \

@@ -77,6 +77,16 @@ public final class TvAccessibilityService extends AccessibilityService {
         syncGlow();
         EVENTS.changed(SystemClock.uptimeMillis());
         android.util.Log.i(AndroidLog.TAG, "accessibility service connected");
+        startServer();
+    }
+
+    /** A TV that kills the app (TCL's guard, after boot) brings back only this service, not the server. */
+    private void startServer() {
+        try {
+            McpServerService.start(this);
+        } catch (IllegalStateException e) { // Android 12+ may refuse it to an app in the background
+            android.util.Log.w(AndroidLog.TAG, "server not started", e);
+        }
     }
 
     @Override
