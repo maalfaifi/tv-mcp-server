@@ -88,6 +88,10 @@ Over HTTP from a computer, USB debugging on, build 0.2.0.
 - After an app update TCL blocks the accessibility service (`[TclAppBoot]:forbid bind service`) until the app is opened
   by hand; then switch its accessibility off and on. After a TV restart the server does not start either, likely the same
   block: same fix.
+- BeyondTV2 (Android 11): that block is TCL's own app op, `APP_AUTO_START: ignore` (log:
+  `callee_does't_have_OP_AUTO_START_permission`). After `appops set app.androidtv.mcpserver APP_AUTO_START allow` over
+  adb, accessibility came up by itself after a restart. TCL's guard then killed the app once (`am_kill`,
+  `tguard-kill`) and Android brought back only the accessibility service: it starts the server when it connects.
 - Google TV's search (`GLOBAL_SEARCH`) does not open.
 
 ### Screenshots

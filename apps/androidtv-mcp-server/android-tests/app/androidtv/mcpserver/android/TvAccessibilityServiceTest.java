@@ -77,4 +77,19 @@ public class TvAccessibilityServiceTest {
         next.onUnbind(null);
         T.eq(null, TvAccessibilityService.get());
     }
+
+    public void testConnectingStartsTheServer() {
+        McpServerService.starts = 0;
+        service.onServiceConnected();
+        T.eq(1, McpServerService.starts);
+        McpServerService.refusal = new IllegalStateException("startForegroundService() not allowed");
+        try {
+            service.onServiceConnected();
+        } finally {
+            McpServerService.refusal = null;
+        }
+        T.eq(2, McpServerService.starts);
+        T.check(TvAccessibilityService.get() == service, "connected without the server");
+        service.onUnbind(null);
+    }
 }
