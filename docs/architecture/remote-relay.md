@@ -79,13 +79,29 @@ name is honest.
 Tools = TV contract's (bundled at build) with optional `tv`, plus `list_tvs`. `tv` is a free string, not an enum: clients
 cache `tools/list`, so a newly paired TV would not appear. Instructions = `protocol/guide.md` + a short relay section.
 
-IR remotes: an account that linked a Tuya cloud project also gets IR tools, which the relay runs itself.
+The relay runs two kinds of tools itself: `run_script`, and the IR tools for an account that linked a Tuya cloud project.
+
+## Scripts
+
+[`run_script`](../../protocol/relay.md#run_script) runs JavaScript in QuickJS (WebAssembly, `src/sandbox.ts`): only the
+functions passed in; no network, bindings or anything of the Worker.
+
+- **In a Durable Object, not the Worker:** the free plan gives a Worker request 10 ms CPU; a run takes about 15-45 ms.
+- **Own instance:** class `TvLink`, named `script:<tv_id>`, apart from the one holding the TV's WebSocket: a script that
+  burns CPU or memory must not reset that one. No new class, migration, binding or Worker. It holds the one-run-per-TV
+  lock.
+- **CPU limit:** a Worker's clock stands still while code runs, so it cannot be timed: QuickJS interrupts are counted.
+  A slow built-in counts as one step (a memory bomb takes seconds), so the hard stop is the Durable Object's 30 s CPU
+  limit.
+- **Bundling:** wrangler bundles `.wasm` only from a specifier ending in `.wasm`; vitest accepts more, so passing tests
+  do not prove a deployable bundle.
 
 ## Safety and privacy
 
 - Floor runs on the TV: remote calls get the same refusals and `needs-confirmation`.
-- Screenshots and screen text pass through Cloudflare. Relay never stores or logs them; logs: tool name, `tv_id`,
-  duration, outcome.
+- Screenshots and screen text pass through Cloudflare. Relay never stores or logs them. Logs: per tool call, scripts'
+  calls included, tool name, `tv_id`, duration, outcome; per script also one `script_run` line: `tv_id`, ms, calls,
+  outcome. Never a script's code, arguments, return value or error text.
 - Secrets at rest are SHA-256 hashes (device codes, device secrets, session ids); Tuya secrets are sealed (AES-GCM).
 - The TV's screen edges glow while an AI uses it; remote control can be turned off there.
 - TV and AI apps are revoked independently (unpair; disconnect the app).
