@@ -43,6 +43,7 @@ describe("runSandboxed", () => {
     ["endless recursion", "const f = () => f(); f()", /stack overflow/],
     ["a syntax error", "\nreturn (", /SyntaxError.*line/],
     ["a promise that never settles", "await new Promise(() => {})", /never happens/],
+    ["a wait after a call whose arguments are not JSON", "try { await tv.snapshot(() => 1) } catch {} await new Promise(() => {})", /never happens/],
     ["a thrown string", "throw 'x'", /threw: x/],
   ])("ends %s", async (_what, code, message) => {
     expect(await run(code)).toMatchObject({ status: "failed", code: "script-error", message: expect.stringMatching(message) });

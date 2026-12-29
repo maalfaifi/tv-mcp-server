@@ -47,10 +47,12 @@ export async function runSandboxed(code: string, names: Iterable<string>, call: 
   let running = 0;
   let wake = () => {};
   signal.addEventListener("abort", () => wake(), { once: true });
-  const host = ctx.newFunction("call", (name, args) => {
+  const host = ctx.newFunction("call", (nameHandle, argsHandle) => {
+    // Read first: what is not JSON (a function, say) throws into the script before the call counts as running.
+    const [name, args] = [ctx.getString(nameHandle), JSON.parse(ctx.getString(argsHandle)) as unknown];
     const answer = ctx.newPromise();
     running++;
-    void call(ctx.getString(name), JSON.parse(ctx.getString(args)))
+    void call(name, args)
       .then(
         (value) => !signal.aborted && answer.resolve(ctx.newString(JSON.stringify(value ?? null))),
         (error: unknown) => !signal.aborted && answer.reject(errorHandle(ctx, error)),
