@@ -4,6 +4,7 @@
 import { bundle, CONTRACT_VERSION } from "./contract";
 import { listUserTvs } from "./db";
 import type { AuthProps, Env } from "./env";
+import { INSTRUCTIONS } from "./guide";
 import { IR_TOOLS } from "./ir";
 import { cancelScript, runScript, RUN_SCRIPT_TOOL } from "./script-tool";
 import { callTool, isTool, toolRequest, tvLink } from "./tool-call";
@@ -17,19 +18,6 @@ const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26"];
 const MAX_BODY = 1024 * 1024;
 
 type RpcId = string | number | null;
-
-const RELAY_INSTRUCTIONS = `
-
-## Through the relay
-
-You reach the TV through a relay. Every tool takes an optional \`tv\`: the TV's name from \`list_tvs\`; omit it with one
-TV. \`tv-offline\`: the TV is off, asleep or offline; tell the user, do not retry in a loop. \`contract-mismatch\`: the TV
-app and the relay need the same version. A dropped connection or \`timeout\` leaves the outcome unknown: call
-\`snapshot\` first. \`plan-limit\`: the day's free calls are used up; stop calling TV tools and pass the message on.
-Small steps stay the default; \`run_script\` is for 3+ predictable steps in an app the TV can read.
-`;
-
-export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
 
 const TV_PROPERTY = {
   type: "string",

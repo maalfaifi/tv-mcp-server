@@ -51,9 +51,18 @@ describe("/mcp protocol", () => {
     expect(b.result.capabilities).toEqual({ tools: { listChanged: false } });
     expect(b.result.serverInfo.name).toBe("tvmcp-relay");
     expect(b.result._meta["tvmcp/contract_version"]).toBe(bundle.contract_version);
-    expect(b.result.instructions.startsWith(bundle.instructions)).toBe(true);
+    // The TV's guide, whole and in order, with the relay's lines added.
+    const lines = (b.result.instructions as string).split("\n");
+    let at = 0;
+    for (const line of bundle.instructions.trimEnd().split("\n")) {
+      at = lines.indexOf(line, at) + 1;
+      expect(at, line).toBeGreaterThan(0);
+    }
     expect(b.result.instructions).toContain("list_tvs");
     expect(b.result.instructions).toContain("tv-offline");
+    const section = (name: string) => (b.result.instructions as string).split("\n## ").find((s) => s.startsWith(name));
+    expect(section("Acting")).toContain("tv_run_script");
+    expect(bundle.instructions).not.toContain("run_script");
   });
 
   it("notifications get 202, GET/DELETE 405, bad JSON 400, unknown method -32601, bad protocol header 400", async () => {

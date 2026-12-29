@@ -31,6 +31,7 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 | `src/index.ts` | Router; wraps all in OAuth provider |
 | `src/oauth.ts` | OAuthProvider setup (one per origin) |
 | `src/mcp.ts` | `/mcp` handler, tool list |
+| `src/guide.ts` | The model guide as the relay serves it |
 | `src/tool-call.ts` | One tool call: `tv` resolution, Free limit, forwarding or IR, log |
 | `src/contract.ts`, `src/tool-result.ts` | Bundled TV contract; the relay's own tool errors |
 | `src/script-tool.ts` | `run_script`: what the model reads, arguments, which instance runs it |

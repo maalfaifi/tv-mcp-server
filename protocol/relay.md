@@ -97,8 +97,10 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
 contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs` and
-[`run_script`](#run_script). `guide` is answered by the relay itself, with its own section added, even when the TV is
-offline. `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV version understands.
+[`run_script`](#run_script). `guide` is answered by the relay itself, even when the TV is offline: the text of its
+`instructions`, which is [`guide.md`](guide.md) plus the relay's lines, each in the section it belongs to, and a relay
+section (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
+version understands.
 
 Tool errors, besides the TV's own:
 - `tv-offline` (retryable): TV off, asleep, silent too long, or its connection dropped during the call (outcome unknown).
@@ -121,9 +123,9 @@ in the TV contract.
 
 Input: `code` (string, 1-10,000 chars, required), `tv` (as other tools). One TV per script. Annotations:
 `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true` (IR tools are). The
-description says when to use it (3+ predictable steps in an app the TV can read) and when not (one call, a screen that
-needs judging, opaque apps such as YouTube or Netflix, anything needing the user's yes), lists the functions and how
-results look, and gives one short example.
+relay's guide says when to choose it and how to work with it. The description, enough without the guide, says what it
+is for (3+ predictable steps in an app the TV can read), where a run stops, the functions and how results look, with one
+short example.
 
 **Functions.**
 - Every TV contract tool except `screenshot` and `guide`. A call returns the tool's `structuredContent`

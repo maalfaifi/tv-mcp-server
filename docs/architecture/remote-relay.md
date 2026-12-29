@@ -26,7 +26,7 @@ until the TV is paired.
 - **Worker** (`apps/relay/`): `workers-oauth-provider` does OAuth 2.1. `/mcp`: access token → user → TV → its Durable
   Object.
 - **TvLink**: matches answers to requests by id. Answers `tv-offline` at once when no socket is open or the TV was silent
-  too long ([keepalive](../../protocol/relay.md#messages)).
+  too long ([keepalive](../../protocol/relay.md#3-what-the-relay-serves-to-mcp-clients)).
 - **TV side**: a relay client in the server app runs each incoming JSON-RPC message through the same dispatcher as LAN
   `/mcp`: same safety floor, refs, epochs, confirmations. [Internals](../reference/server-internals.md#relay-client).
 
@@ -77,7 +77,7 @@ name is honest.
 4. TV runs it, answers; Worker returns the result as is, images included.
 
 Tools = TV contract's (bundled at build) with optional `tv`, plus `list_tvs`. `tv` is a free string, not an enum: clients
-cache `tools/list`, so a newly paired TV would not appear. Instructions = `protocol/guide.md` + a short relay section.
+cache `tools/list`, so a newly paired TV would not appear. Instructions = `protocol/guide.md` with the relay's lines ([relay protocol](../../protocol/relay.md#3-what-the-relay-serves-to-mcp-clients)).
 
 The relay runs two kinds of tools itself: `run_script`, and the IR tools for an account that linked a Tuya cloud project.
 
