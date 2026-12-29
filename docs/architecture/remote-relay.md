@@ -100,8 +100,8 @@ functions passed in; no network, bindings or anything of the Worker.
 
 - Floor runs on the TV: remote calls get the same refusals and `needs-confirmation`.
 - Screenshots and screen text pass through Cloudflare. Relay never stores or logs them. Logs: per tool call, scripts'
-  calls included, tool name, `tv_id`, duration, outcome; per script also one `script_run` line: `tv_id`, ms, calls,
-  outcome. Never a script's code, arguments, return value or error text.
+  calls and the relay's own snapshots for them included, tool name, `tv_id`, duration, outcome; per script also one
+  `script_run` line: `tv_id`, ms, calls, outcome. Never a script's code, arguments, return value or error text.
 - Secrets at rest are SHA-256 hashes (device codes, device secrets, session ids); Tuya secrets are sealed (AES-GCM).
 - The TV's screen edges glow while an AI uses it; remote control can be turned off there.
 - TV and AI apps are revoked independently (unpair; disconnect the app).

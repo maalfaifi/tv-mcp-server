@@ -83,13 +83,13 @@ describe("/mcp protocol", () => {
     expect(((await res.json()) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-06-18");
   });
 
-  it("tools/list = the bundled tools with an optional tv property, plus list_tvs", async () => {
+  it("tools/list = the bundled tools with an optional tv property, plus list_tvs and run_script", async () => {
     const { access_token } = await getAccessToken(await createUser());
     const { result } = await rpc(await mcp(access_token, "tools/list"));
     const names = result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs"]);
+    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs", "run_script"]);
     for (const tool of result.tools) {
-      if (tool.name === "list_tvs") continue;
+      if (tool.name === "list_tvs" || tool.name === "run_script") continue;
       expect(tool.inputSchema.properties.tv).toMatchObject({ type: "string" });
       expect(tool.inputSchema.required ?? []).not.toContain("tv");
       const original = bundle.tools.find((t) => t.name === tool.name)!;

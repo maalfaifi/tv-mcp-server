@@ -127,29 +127,35 @@ results look, and gives one short example.
 
 **Functions.**
 - Every TV contract tool except `screenshot` and `guide`. A call returns the tool's `structuredContent`
-  ([section 7.2](README.md#72-structuredcontent)). `media` and `volume` map `action` to `cmd` as in normal calls.
+  ([section 7.2](README.md#72-structuredcontent)); a success without it: `{text}`. `media` and `volume` map `action` to
+  `cmd` as in normal calls. Calls run one at a time, under `Promise.all` too.
 - IR tools, for an account with Tuya linked: `ir_remotes`, `ir_channel`, `ir_ac`, and `ir_send` for these keys only:
   power, volume up/down, mute, channel up/down, digits. All other keys (`ok`, arrows, menu, learned names...) are
-  refused: IR bypasses the TV's safety floor, so an unseen `ok` could buy something. IR works while the TV is offline.
-- `tv.wait_online({timeout_s})`: waits until the TV is connected to the relay (after IR power). Not counted as a call.
-- `confirmed`, `screenshot` and `tv` arguments inside a call are refused.
+  refused (`policy-blocked`, nothing sent): IR bypasses the TV's safety floor, so an unseen `ok` could buy something.
+  Checked on the key the name resolves to. IR works while the TV is offline. Without a linked project they are not
+  functions of `tv`.
+- `tv.wait_online({timeout_s})`: waits until the TV is connected to the relay (after IR power), default 30 s; returns
+  `{online}`. Not counted as a call.
+- A `screenshot` or `tv` argument inside a call: `bad-args`. `confirmed`, whatever its value: `policy-blocked`, ends the
+  run.
 
 **Blind presses.** Before a press the TV would classify (`select`, `key` with `CENTER`, `type` with `submit`), the
 screen must be readable: `perception.tree` `good` or `partial`. The relay uses the snapshot the script's previous call
-returned, else takes one itself. `opaque` or `none` ends the run (`blind-press`).
+returned, else takes one itself. Anything else, no snapshot included, ends the run (`blind-press`).
 
-**Limits.** 25 calls per run. No new call after 35 s; script stopped at 40 s; the answer always by 45 s (ChatGPT gives
+**Limits.** 25 calls per run (all but `wait_online`). No new call after 35 s; script stopped at 40 s; the answer always by 45 s (ChatGPT gives
 up at about 60 s, Claude at 240 s). A call's timeout never passes the 40 s mark. The relay never retries a call. Memory
 and computation are capped too.
 
 **Errors.** These end the run, and the script cannot catch them: `needs-confirmation`, `plan-limit`, `tv-offline`,
-`timeout` (outcome unknown), `contract-mismatch`, `confirmed` used, blind press, call cap, time limit, cancel. Other
-tool errors (`target-stale`, `bad-args`...) are thrown into the script with `code` and `message`; uncaught, the run
-fails. `script-error`: the script's own failure. On `needs-confirmation` the result names the call and the TV's summary,
+`timeout` (the relay's: outcome unknown), `contract-mismatch`, `policy-blocked` for `confirmed`, `blind-press`,
+`script-limit` (call cap or time limit), `cancelled`. Other tool errors (`target-stale`, `bad-args`, the TV's own
+`timeout` of `wait_for`...) are thrown into the script with `code` and `message`; uncaught, the run fails with that code.
+`script-error`: the script threw or misbehaved. On `needs-confirmation` the result names the call and the TV's summary,
 and tells the AI app to ask the user, then repeat that one call as a normal call with `confirmed: true`.
 
 **Cancel.** `notifications/cancelled` stops the run with that request id before its next call; presses already made stay
-made.
+made. The script's calls carry that id, so the TV cancels the one it is running as for a normal call.
 
 **One run per TV.** A second `run_script` on the same TV gets `script-busy`. Normal calls still go through.
 

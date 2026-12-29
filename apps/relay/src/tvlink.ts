@@ -1,7 +1,10 @@
 // TvLink Durable Object, one per tv_id: holds the TV's WebSocket (hibernation API) and forwards JSON-RPC
-// messages to it, matching answers by request id. Wire format: protocol/relay.md section 2.
+// messages to it, matching answers by request id. Wire format: protocol/relay.md section 2. A second instance per TV,
+// named `script:<tv_id>`, holds no socket: it runs that TV's scripts (script-run.ts).
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
+import { ScriptSlot, type ScriptJob } from "./script-run";
+import type { Json } from "./tool-result";
 import { now, randomToken } from "./util";
 
 export const MAX_FRAME = 8 * 1024 * 1024;
@@ -61,6 +64,7 @@ export class TvLink extends DurableObject<Env> {
   private pending = new Map<string, Pending>();
   /** The last `sendName`: they run one at a time, so the newest name is the last one sent. */
   private naming: Promise<void> = Promise.resolve();
+  private scripts = new ScriptSlot();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -220,6 +224,14 @@ export class TvLink extends DurableObject<Env> {
         resolve({ ok: false, code: "tv-offline", message: "The TV is off, asleep or not connected to the relay." });
       }
     });
+  }
+
+  runScript(job: ScriptJob): Promise<Json> {
+    return this.scripts.run(this.env, job);
+  }
+
+  async cancelScript(requestId: unknown): Promise<void> {
+    this.scripts.cancel(requestId);
   }
 
   /**

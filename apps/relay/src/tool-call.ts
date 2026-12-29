@@ -14,6 +14,18 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /** Who answers a call: the relay (it refused, failed or ran it itself) or the TV, with its JSON-RPC response. */
 export type ToolAnswer = { from: "relay"; result: Json } | { from: "tv"; rpc: unknown };
 
+/** What a caller may add: a script's calls are made under its run's limits. */
+export interface CallLimits {
+  /** ms since the epoch: the TV is not waited for beyond it. */
+  deadline?: number;
+  /** Aborted before the call was sent: it is not sent. */
+  signal?: AbortSignal;
+  /** Which IR keys `ir_send` may press; absent = all. */
+  mayPress?: (key: string) => boolean;
+}
+
+type Target = Pick<UserTv, "tv_id" | "slug">;
+
 export function tvLink(env: Env, tvId: string) {
   return env.TV_LINK.get(env.TV_LINK.idFromName(tvId));
 }
@@ -63,7 +75,7 @@ async function planLimit(env: Env, userId: string, origin: string): Promise<Json
 }
 
 /** An IR tool: the relay calls Tuya itself. Sending ones count against the Free limit like TV tools. */
-async function irCall(env: Env, userId: string, origin: string, name: string, args: Json): Promise<Json> {
+async function irCall(env: Env, userId: string, origin: string, name: string, args: Json, limits: CallLimits): Promise<Json> {
   const linked = await irKeys(env, userId, origin);
   if (!linked.ok) return linked.result;
   if (IR_SENDING.has(name)) {
@@ -74,8 +86,9 @@ async function irCall(env: Env, userId: string, origin: string, name: string, ar
       return planLimit(env, userId, origin);
     }
   }
+  limits.signal?.throwIfAborted();
   const started = Date.now();
-  const result = await irToolCall(linked.keys, userId, origin, name, args);
+  const result = await irToolCall(linked.keys, userId, origin, name, args, limits.mayPress);
   const error = (result.structuredContent as Json | undefined)?.error as Json | undefined;
   log({ tool: name, ms: Date.now() - started, outcome: error ? error.code : "ok" });
   return result;
@@ -97,12 +110,13 @@ export function toolRequest(msg: Json): { params: Json; name: unknown; args: Jso
 }
 
 /** Sends a `tools/call` request to the TV as it is: no limit, no argument mapping. */
-export async function sendToTv(env: Env, tv: UserTv, msg: Json): Promise<ToolAnswer> {
+export async function sendToTv(env: Env, tv: Target, msg: Json, deadline = Infinity): Promise<ToolAnswer> {
   const { name, args } = toolRequest(msg);
   const started = Date.now();
+  const timeout = Math.max(0, Math.min(timeoutFor(name as string, args), deadline - started));
   let outcome: CallOutcome;
   try {
-    outcome = (await tvLink(env, tv.tv_id).call(msg, timeoutFor(name as string, args), CONTRACT_VERSION)) as CallOutcome;
+    outcome = (await tvLink(env, tv.tv_id).call(msg, timeout, CONTRACT_VERSION)) as CallOutcome;
   } catch {
     outcome = { ok: false, code: "tv-offline", message: "The relay could not reach the TV's link. Try again." };
   }
@@ -114,11 +128,11 @@ export async function sendToTv(env: Env, tv: UserTv, msg: Json): Promise<ToolAns
 }
 
 /** Runs one `tools/call` request of a tool `isTool` knows for the user. */
-export async function callTool(env: Env, userId: string, origin: string, msg: Json): Promise<ToolAnswer> {
+export async function callTool(env: Env, userId: string, origin: string, msg: Json, limits: CallLimits = {}): Promise<ToolAnswer> {
   const { params, name: rawName, args } = toolRequest(msg);
   const name = rawName as string;
   const relay = (result: Json): ToolAnswer => ({ from: "relay", result });
-  if (isIrTool(env, name)) return relay(await irCall(env, userId, origin, name, args));
+  if (isIrTool(env, name)) return relay(await irCall(env, userId, origin, name, args, limits));
   // Older TVs only understand cmd. Updated TVs accept it as a legacy alias.
   if ((name === "media" || name === "volume") && "action" in args) {
     if ("cmd" in args) return relay(toolError("bad-args", "Provide action or legacy cmd, never both."));
@@ -132,5 +146,6 @@ export async function callTool(env: Env, userId: string, origin: string, msg: Js
     return relay(await planLimit(env, userId, origin));
   }
   delete args.tv;
-  return sendToTv(env, target.tv, { ...msg, params: { ...params, arguments: args } });
+  limits.signal?.throwIfAborted();
+  return sendToTv(env, target.tv, { ...msg, params: { ...params, arguments: args } }, limits.deadline);
 }

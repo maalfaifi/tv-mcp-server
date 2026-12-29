@@ -1,10 +1,11 @@
 // The relay's MCP endpoint: stateless Streamable HTTP with JSON responses (protocol/README.md section 3),
-// serving the TV contract's tools plus `list_tvs`; accounts with a linked Tuya IR hub also get the IR tools. Calls run
-// in tool-call.ts.
+// serving the TV contract's tools plus `list_tvs` and `run_script`; accounts with a linked Tuya IR hub also get the IR
+// tools. Calls run in tool-call.ts, scripts from script-tool.ts.
 import { bundle, CONTRACT_VERSION } from "./contract";
 import { listUserTvs } from "./db";
 import type { AuthProps, Env } from "./env";
 import { IR_TOOLS } from "./ir";
+import { cancelScript, runScript, RUN_SCRIPT_TOOL } from "./script-tool";
 import { callTool, isTool, toolRequest, tvLink } from "./tool-call";
 import { toolError, type Json } from "./tool-result";
 import { getTuyaLink, irConfigured } from "./tuya-link";
@@ -25,6 +26,7 @@ You reach the TV through a relay. Every tool takes an optional \`tv\`: the TV's 
 TV. \`tv-offline\`: the TV is off, asleep or offline; tell the user, do not retry in a loop. \`contract-mismatch\`: the TV
 app and the relay need the same version. A dropped connection or \`timeout\` leaves the outcome unknown: call
 \`snapshot\` first. \`plan-limit\`: the day's free calls are used up; stop calling TV tools and pass the message on.
+Small steps stay the default; \`run_script\` is for 3+ predictable steps in an app the TV can read.
 `;
 
 export const INSTRUCTIONS = bundle.instructions + RELAY_INSTRUCTIONS;
@@ -44,14 +46,13 @@ const LIST_TVS_TOOL = {
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 
-/** The bundled tools with the optional `tv` property, plus `list_tvs`. */
-export const TOOLS: Json[] = [
-  ...bundle.tools.map((t) => {
-    const schema = t.inputSchema;
-    return { ...t, inputSchema: { ...schema, properties: { ...((schema.properties as Json) ?? {}), tv: TV_PROPERTY } } };
-  }),
-  LIST_TVS_TOOL,
-];
+const withTv = (tool: Json & { inputSchema: Json }): Json => {
+  const schema = tool.inputSchema;
+  return { ...tool, inputSchema: { ...schema, properties: { ...((schema.properties as Json) ?? {}), tv: TV_PROPERTY } } };
+};
+
+/** The bundled tools and the relay's own; those that act on a TV take the optional `tv` property. */
+export const TOOLS: Json[] = [...bundle.tools.map(withTv), LIST_TVS_TOOL, withTv(RUN_SCRIPT_TOOL)];
 
 /** TOOLS, plus the IR tools when this relay offers them and the account linked a Tuya project. */
 export async function toolsFor(env: Env, userId: string): Promise<Json[]> {
@@ -107,6 +108,7 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
       content: [{ type: "text", text: INSTRUCTIONS }],
     });
   }
+  if (name === RUN_SCRIPT_TOOL.name) return rpcResult(id, await runScript(env, userId, origin, id, params.arguments));
   if (!isTool(env, name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const answer = await callTool(env, userId, origin, msg);
   if (answer.from === "relay") return rpcResult(id, answer.result);
@@ -115,10 +117,11 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
   return json({ ...(answer.rpc as Json), jsonrpc: "2.0", id });
 }
 
-/** notifications/cancelled: the relay keeps no call state, so it passes the notice to the user's online TVs. */
+/** notifications/cancelled: the Worker keeps no call state, so it passes the notice to the user's TVs and scripts. */
 async function forwardNotification(env: Env, userId: string, msg: Json): Promise<void> {
   const tvs = await listUserTvs(env.DB, userId);
-  await Promise.allSettled(tvs.map((t) => tvLink(env, t.tv_id).call(msg, 5000, CONTRACT_VERSION)));
+  const requestId = ((msg.params ?? {}) as Json).requestId;
+  await Promise.allSettled(tvs.flatMap((t) => [tvLink(env, t.tv_id).call(msg, 5000, CONTRACT_VERSION), cancelScript(env, t.tv_id, requestId)]));
 }
 
 export async function handleMcp(request: Request, env: Env, ctx: ExecutionContext, props: AuthProps): Promise<Response> {
