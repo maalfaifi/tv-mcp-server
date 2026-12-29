@@ -2,7 +2,7 @@
 // relay calls Tuya's cloud itself, so they work while the TV is off or has no app. Tools are listed only to accounts
 // that linked a Tuya project (tuya-link.ts); Tuya's API: tuya.ts.
 import type { Env } from "./env";
-import { toolError } from "./mcp";
+import { toolError, type Json } from "./tool-result";
 import {
   acStatus,
   learnedCodes,
@@ -19,8 +19,6 @@ import {
   type TuyaKeys,
 } from "./tuya";
 import { tuyaKeys } from "./tuya-link";
-
-type Json = Record<string, unknown>;
 
 const REMOTE_PROPERTY = {
   type: "string",

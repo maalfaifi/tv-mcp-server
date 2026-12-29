@@ -30,7 +30,9 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 |---|---|
 | `src/index.ts` | Router; wraps all in OAuth provider |
 | `src/oauth.ts` | OAuthProvider setup (one per origin) |
-| `src/mcp.ts` | `/mcp` handler, tool list, `tv` resolution |
+| `src/mcp.ts` | `/mcp` handler, tool list |
+| `src/tool-call.ts` | One tool call: `tv` resolution, Free limit, forwarding or IR, log |
+| `src/contract.ts`, `src/tool-result.ts` | Bundled TV contract; the relay's own tool errors |
 | `src/tvlink.ts` | `TvLink` Durable Object |
 | `src/sandbox.ts` | QuickJS sandbox for AI-written JavaScript ([scripts](../../docs/architecture/remote-relay.md#scripts)) |
 | `src/pairing.ts` | `/tv/*` endpoints, pairing approval |

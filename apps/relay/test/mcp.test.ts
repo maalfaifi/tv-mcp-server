@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bundle from "../src/generated/tools.json";
-import { resolveTv } from "../src/mcp";
+import { resolveTv } from "../src/tool-call";
 import { connectTv, createUser, fetchRelay, getAccessToken, mcp, notify, pairTv, waitFor } from "./helpers";
 
 type Rpc = { jsonrpc: string; id: unknown; result?: any; error?: { code: number; message: string } };
