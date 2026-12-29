@@ -30,8 +30,14 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 |---|---|
 | `src/index.ts` | Router; wraps all in OAuth provider |
 | `src/oauth.ts` | OAuthProvider setup (one per origin) |
-| `src/mcp.ts` | `/mcp` handler, tool list, `tv` resolution |
-| `src/tvlink.ts` | `TvLink` Durable Object |
+| `src/mcp.ts` | `/mcp` handler, tool list |
+| `src/guide.ts` | The model guide as the relay serves it |
+| `src/tool-call.ts` | One tool call: `tv` resolution, Free limit, forwarding or IR, log |
+| `src/contract.ts`, `src/tool-result.ts` | Bundled TV contract; the relay's own tool errors |
+| `src/script-tool.ts` | `run_script`: what the model reads, arguments, which instance runs it |
+| `src/script-run.ts`, `src/script-result.ts` | One run: what a script may call, when it ends, limits; its answer |
+| `src/tvlink.ts` | `TvLink` Durable Object: a TV's socket; a second instance runs its scripts |
+| `src/sandbox.ts` | QuickJS sandbox for AI-written JavaScript ([scripts](../../docs/architecture/remote-relay.md#scripts)) |
 | `src/pairing.ts` | `/tv/*` endpoints, pairing approval |
 | `src/cleanup.ts` | Daily clean-up of expired rows |
 | `src/plans.ts` | Free limit, who has Pro, redeeming coupons |
@@ -52,7 +58,7 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 | `scripts/coupons.mjs` | Owner tool: coupons, Pro grants |
 | `scripts/paypal-setup.mjs` | Owner tool: product, plans, webhook in PayPal |
 | `migrations/` | D1 schema |
-| `test/` | vitest in workerd (`@cloudflare/vitest-plugin`), fake TV WebSocket client |
+| `test/` | vitest in workerd (`@cloudflare/vitest-plugin`), fake TV WebSocket client, fake Tuya cloud |
 
 ## Plans and coupons
 

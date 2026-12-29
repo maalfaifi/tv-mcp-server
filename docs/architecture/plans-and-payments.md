@@ -7,7 +7,9 @@ Relay only; LAN use never touches it: free, unlimited. Owner commands: [relay RE
 | Relay calls per day | 100 (`FREE_CALLS_PER_DAY`, `src/plans.ts`) | Unlimited |
 
 - No limit on TVs, users, AI apps.
-- Call = tool call sent on to a TV (failed ones included) or an IR command. `list_tvs` and `guide` free.
+- Call = tool call sent on to a TV (failed ones included) or an IR command, made by the AI app or by its script
+  ([`run_script`](../../protocol/relay.md#run_script)). Free: `list_tvs`, `guide`, `run_script` itself and the snapshots
+  the relay takes for it (blind-press check, final state).
 - Day = 24 h from first call (no time zones).
 - At the limit: tool error `plan-limit`, not retryable, says when it resets and where to get Pro.
 - Known gap: Free is per account and accounts are free, so signing up twice doubles it. Accepted; sign-up limited per IP.

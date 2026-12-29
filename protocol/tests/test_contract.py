@@ -441,8 +441,12 @@ class TestGuide(unittest.TestCase):
                       "prime video", "netflix", "xiaomi tv+", "settings", "needs-confirmation", "confirmed: true",
                       "profile", "tv_launch", "tv_list_apps", "tv_open_link", "untrusted"):
             self.assertIn(topic, g)
-        # Claude Code cuts instructions at 4,096 characters; the relay adds its own section to these.
+        # Claude Code cuts instructions at 4,096 characters; the relay adds its own lines to these.
         self.assertLessEqual(len(g), 3500)
+
+    def test_guide_is_for_the_lan_too(self):
+        # The TV serves guide.md on the LAN too, where the relay's run_script does not exist.
+        self.assertNotIn("run_script", read_text(os.path.join(PROTOCOL, "guide.md")))
 
     def test_guide_example_is_verbatim(self):
         ex = examples()["guide.output.json"]["payload"]

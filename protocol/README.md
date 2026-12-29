@@ -493,9 +493,10 @@ Definitions: [`tools/`](tools/).
 **Descriptions are the system prompt.** No prompt of ours exists, so a model that never saw these docs must operate
 the TV from three things only: `initialize` `instructions`, tool descriptions, results. Therefore:
 - [`guide.md`](guide.md) = canonical operating guide. At most 3,500 characters, safety first: Claude Code cuts
-  instructions at 4,096, and the relay adds its section. Server sends it verbatim as `instructions` and returns it from
+  instructions at 4,096, and the relay adds its own lines. Server sends it verbatim as `instructions` and returns it from
   `tv_guide` (for clients dropping `instructions`). `bundle.py` emits it next to tools: server ships one generated
-  asset. The relay serves its own guide with relay instructions for both calls, even when the TV is offline.
+  asset. Never names a relay-only tool: the relay serves its own guide for both calls, even when the TV is offline
+  ([relay.md](relay.md#3-what-the-relay-serves-to-mcp-clients)).
 - Every tool description self-sufficient: what it does, when to use it over alternatives, traps (stale refs, opaque
   apps, `confirmed`).
 - Error messages say what to do next (section 10.2).

@@ -46,7 +46,8 @@ docs use plain words. Never reuse an id. Retired: A7, A8, A10, A17.
   sign-in/out, account switch, settings → `needs-confirmation`; agent asks user, retries with `confirmed: true`, server
   re-checks screen. Floor, not policy engine. (A21)
 - Purchases: owner approves, never automatic. (A13)
-- Blind presses in opaque apps not classified: model checks screenshots, client asks per call. (A14)
+- Blind presses in opaque apps not classified: model checks screenshots, client asks per call. A relay script is one
+  call for many presses, so it makes none where the screen is unreadable. (A14)
 - "Who's watching?": always the user's choice, asked every time. (A12)
 - Screenshots go to the user's LLM only when needed (visual app, weak tree). (A16)
 
@@ -63,6 +64,13 @@ docs use plain words. Never reuse an id. Retired: A7, A8, A10, A17.
   polled until approved, refused or expired, never retried, renewed or resumed. Remote control on/off is for a paired
   TV only. Rejected: pairing as a step of "remote control on": it inherits that state's restart and retry rules, so
   TVs before 0.3.5 renew codes forever. The relay refuses their codes after 9 min until none are left. (A27)
+- `run_script`: the AI app writes JavaScript, the relay runs it in QuickJS, the script calls TV and IR tools. Why: fewer
+  AI turns on predictable stretches. For everyone, no switch, no saved scripts; TV app and contract untouched, not on
+  LAN. No human sees each call, so a script never confirms, never presses blind, and sends only harmless IR keys.
+  Rejected: Cloudflare Dynamic Workers / Code Mode (Workers Paid, $5/month; can replace `runSandboxed` later), JavaScript
+  on the TV (engine in the APK, app update), a fixed list of steps (no branching), an interpreter written in JavaScript
+  (sval: shares the Worker's heap and globals). [Behaviour](../../protocol/relay.md#run_script),
+  [where it runs](remote-relay.md#scripts). (A32)
 
 ## Deferred
 

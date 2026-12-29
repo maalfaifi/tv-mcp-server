@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bundle from "../src/generated/tools.json";
-import { resolveTv } from "../src/mcp";
+import { resolveTv } from "../src/tool-call";
 import { connectTv, createUser, fetchRelay, getAccessToken, mcp, notify, pairTv, waitFor } from "./helpers";
 
 type Rpc = { jsonrpc: string; id: unknown; result?: any; error?: { code: number; message: string } };
@@ -51,9 +51,18 @@ describe("/mcp protocol", () => {
     expect(b.result.capabilities).toEqual({ tools: { listChanged: false } });
     expect(b.result.serverInfo.name).toBe("tvmcp-relay");
     expect(b.result._meta["tvmcp/contract_version"]).toBe(bundle.contract_version);
-    expect(b.result.instructions.startsWith(bundle.instructions)).toBe(true);
+    // The TV's guide, whole and in order, with the relay's lines added.
+    const lines = (b.result.instructions as string).split("\n");
+    let at = 0;
+    for (const line of bundle.instructions.trimEnd().split("\n")) {
+      at = lines.indexOf(line, at) + 1;
+      expect(at, line).toBeGreaterThan(0);
+    }
     expect(b.result.instructions).toContain("list_tvs");
     expect(b.result.instructions).toContain("tv-offline");
+    const section = (name: string) => (b.result.instructions as string).split("\n## ").find((s) => s.startsWith(name));
+    expect(section("Acting")).toContain("tv_run_script");
+    expect(bundle.instructions).not.toContain("run_script");
   });
 
   it("notifications get 202, GET/DELETE 405, bad JSON 400, unknown method -32601, bad protocol header 400", async () => {
@@ -83,13 +92,13 @@ describe("/mcp protocol", () => {
     expect(((await res.json()) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-06-18");
   });
 
-  it("tools/list = the bundled tools with an optional tv property, plus list_tvs", async () => {
+  it("tools/list = the bundled tools with an optional tv property, plus list_tvs and run_script", async () => {
     const { access_token } = await getAccessToken(await createUser());
     const { result } = await rpc(await mcp(access_token, "tools/list"));
     const names = result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs"]);
+    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs", "run_script"]);
     for (const tool of result.tools) {
-      if (tool.name === "list_tvs") continue;
+      if (tool.name === "list_tvs" || tool.name === "run_script") continue;
       expect(tool.inputSchema.properties.tv).toMatchObject({ type: "string" });
       expect(tool.inputSchema.required ?? []).not.toContain("tv");
       const original = bundle.tools.find((t) => t.name === tool.name)!;

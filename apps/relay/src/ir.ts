@@ -2,7 +2,7 @@
 // relay calls Tuya's cloud itself, so they work while the TV is off or has no app. Tools are listed only to accounts
 // that linked a Tuya project (tuya-link.ts); Tuya's API: tuya.ts.
 import type { Env } from "./env";
-import { toolError } from "./mcp";
+import { toolError, type Json } from "./tool-result";
 import {
   acStatus,
   learnedCodes,
@@ -19,8 +19,6 @@ import {
   type TuyaKeys,
 } from "./tuya";
 import { tuyaKeys } from "./tuya-link";
-
-type Json = Record<string, unknown>;
 
 const REMOTE_PROPERTY = {
   type: "string",
@@ -312,7 +310,7 @@ export function pickRemote(remotes: Remote[], wanted: unknown, categories: numbe
 export function tuyaFailure(e: unknown, origin: string): Json {
   if (!(e instanceof TuyaError)) throw e;
   if (e.code === OFFLINE_CODE) {
-    return toolError("ir-offline", "The IR hub is offline in Tuya's cloud: it needs power and Wi-Fi (2.4 GHz). Tell the user; do not retry in a loop.", { tuya_code: e.code }, true);
+    return toolError("ir-offline", "The IR hub is offline in Tuya's cloud: it needs power and Wi-Fi (2.4 GHz). Tell the user; do not retry in a loop.", { tuya_code: e.code }, { retryable: true });
   }
   if (e.code === PERMISSION_CODE) {
     return toolError(
@@ -321,7 +319,7 @@ export function tuyaFailure(e: unknown, origin: string): Json {
       { tuya_code: e.code },
     );
   }
-  if (e.code === 0) return toolError("ir-unreachable", `The relay could not reach Tuya: ${e.message}. Try again later.`, undefined, true);
+  if (e.code === 0) return toolError("ir-unreachable", `The relay could not reach Tuya: ${e.message}. Try again later.`, undefined, { retryable: true });
   return toolError("ir-error", `Tuya: ${e.message} (code ${e.code}). If the keys stopped working, the user can enter them again at ${origin}/#ir.`, { tuya_code: e.code });
 }
 
@@ -372,7 +370,7 @@ async function irRemotes(keys: TuyaKeys, userId: string): Promise<Json> {
   return { content: [{ type: "text", text }], structuredContent: { hubs, remotes: rows } };
 }
 
-async function irSend(keys: TuyaKeys, userId: string, args: Json): Promise<Json> {
+async function irSend(keys: TuyaKeys, userId: string, args: Json, mayPress?: (key: string) => boolean): Promise<Json> {
   const remotes = await loadRemotes(keys, userId);
   const nonAc = remotes.filter((r) => r.category !== AIR_CONDITIONER).map((r) => r.category);
   const picked = pickRemote(remotes, args.remote, [...new Set(nonAc)].length === 1 ? nonAc : [], "remotes to choose from");
@@ -383,6 +381,8 @@ async function irSend(keys: TuyaKeys, userId: string, args: Json): Promise<Json>
   const detail = await loadDetail(keys, userId, remote);
   const key = findKey(detail.keys, wanted);
   if (!key) return toolError("ir-unknown-key", `${remote.name} has no key "${wanted.slice(0, 40)}". Its keys: ${detail.keys.map((k) => k.name).join(", ")}.`, { keys: detail.keys.map((k) => k.name) });
+  // Asked of the key found, not of the word: synonyms and labels lead elsewhere.
+  if (mayPress && !mayPress(key.name)) return toolError("policy-blocked", "A script may not press this IR key. Nothing was sent.");
   const times = Number.isInteger(args.times) ? Math.min(Math.max(args.times as number, 1), 10) : 1;
   for (let i = 0; i < times; i++) {
     if (i) await pause(PRESS_GAP_MS.value);
@@ -450,10 +450,17 @@ export async function irKeys(env: Env, userId: string, origin: string): Promise<
 }
 
 /** Runs an IR tool with the user's keys; Tuya's failures come back as tool errors. */
-export async function irToolCall(keys: TuyaKeys, userId: string, origin: string, name: string, args: Json): Promise<Json> {
+export async function irToolCall(
+  keys: TuyaKeys,
+  userId: string,
+  origin: string,
+  name: string,
+  args: Json,
+  mayPress?: (key: string) => boolean,
+): Promise<Json> {
   try {
     if (name === "ir_remotes") return await irRemotes(keys, userId);
-    if (name === "ir_send") return await irSend(keys, userId, args);
+    if (name === "ir_send") return await irSend(keys, userId, args, mayPress);
     if (name === "ir_channel") return await irChannel(keys, userId, args);
     return await irAc(keys, userId, args);
   } catch (e) {

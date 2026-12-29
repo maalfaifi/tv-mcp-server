@@ -96,9 +96,10 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 ## 3. What the relay serves to MCP clients
 
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
-contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tool `list_tvs`.
-`guide` is answered by the relay itself, with its own
-section added, even when the TV is offline. `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
+contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs` and
+[`run_script`](#run_script). `guide` is answered by the relay itself, even when the TV is offline: the text of its
+`instructions`, which is [`guide.md`](guide.md) plus the relay's lines, each in the section it belongs to, and a relay
+section (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
 version understands.
 
 Tool errors, besides the TV's own:
@@ -114,6 +115,62 @@ IR remotes: account that linked a Tuya (Smart Life) cloud project on account pag
 while it is off. No `tv` argument. Sending ones count against daily limit like TV tools. Tool errors:
 `ir-not-linked`, `ir-unknown-remote`, `ir-unknown-key`, `ir-use-ac`, `ir-not-ac`, `ir-offline` (retryable),
 `ir-permission`, `ir-unreachable` (retryable), `ir-error` (`details.tuya_code`).
+
+### `run_script`
+
+Runs JavaScript written by the AI app; the script calls tools as `await tv.<tool>(args)`. Free and Pro. Relay only: not
+in the TV contract.
+
+Input: `code` (string, 1-10,000 chars, required), `tv` (as other tools). One TV per script. Annotations:
+`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true` (IR tools are). The
+relay's guide says when to choose it and how to work with it. The description, enough without the guide, says what it
+is for (3+ predictable steps in an app the TV can read), where a run stops, the functions and how results look, with one
+short example.
+
+**Functions.**
+- Every TV contract tool except `screenshot` and `guide`. A call returns the tool's `structuredContent`
+  ([section 7.2](README.md#72-structuredcontent)); a success without it: `{text}`. `media` and `volume` map `action` to
+  `cmd` as in normal calls. Calls run one at a time, under `Promise.all` too.
+- IR tools, for an account with Tuya linked: `ir_remotes`, `ir_channel`, `ir_ac`, and `ir_send` for these keys only:
+  power, volume up/down, mute, channel up/down, digits. All other keys (`ok`, arrows, menu, learned names...) are
+  refused (`policy-blocked`, nothing sent): IR bypasses the TV's safety floor, so an unseen `ok` could buy something.
+  Checked on the key the name resolves to. IR works while the TV is offline. Without a linked project they are not
+  functions of `tv`.
+- `tv.wait_online({timeout_s})`: waits until the TV is connected to the relay (after IR power), default 30 s; returns
+  `{online}`. Not counted as a call.
+- A `screenshot` or `tv` argument inside a call: `bad-args`. `confirmed`, whatever its value: `policy-blocked`, ends the
+  run.
+
+**Blind presses.** Before a press the TV would classify (`select`, `key` with `CENTER`, `type` with `submit`), the
+screen must be readable: `perception.tree` `good` or `partial`. The relay uses the snapshot the script's previous call
+returned, else takes one itself. Anything else, no snapshot included, ends the run (`blind-press`).
+
+**Limits.** 25 calls per run (all but `wait_online`). No new call after 35 s; script stopped at 40 s; the answer always by 45 s (ChatGPT gives
+up at about 60 s, Claude at 240 s). A call's timeout never passes the 40 s mark. The relay never retries a call. Memory
+and computation are capped too.
+
+**Errors.** These end the run, and the script cannot catch them: `needs-confirmation`, `plan-limit`, `tv-offline`,
+`timeout` (the relay's: outcome unknown), `contract-mismatch`, `policy-blocked` for `confirmed`, `blind-press`,
+`script-limit` (call cap or time limit), `cancelled`. Other tool errors (`target-stale`, `bad-args`, the TV's own
+`timeout` of `wait_for`...) are thrown into the script with `code` and `message`; uncaught, the run fails with that code.
+`script-error`: the script threw or misbehaved. On `needs-confirmation` the result names the call and the TV's summary,
+and tells the AI app to ask the user, then repeat that one call as a normal call with `confirmed: true`.
+
+**Cancel.** `notifications/cancelled` stops the run with that request id before its next call; presses already made stay
+made. The script's calls carry that id, so the TV cancels the one it is running as for a normal call.
+
+**One run per TV.** A second `run_script` on the same TV gets `script-busy`. Normal calls still go through.
+
+**Result.** Text and images only: no `structuredContent`, no `outputSchema` (Claude Code and Codex would show it instead
+of the text). `isError: true` when the run did not finish. Problems before the run starts (bad arguments, unknown TV,
+busy) are ordinary tool errors. Content blocks:
+1. Server text: done, failed or stopped, why, what to do next; the steps (number, tool, `ok` or error code; no timings or
+   ids). The script's return value (JSON, cut at about 8,000 chars with a note) and any text from the screen or the script
+   sit inside the untrusted `<screen_content nonce=...>` wrapper
+   ([section 7.4](README.md#74-text-content-block)).
+2. The TV's state after the run, success or failure: a fresh `snapshot` as the TV renders it. `perception.tree`
+   `opaque` or `none`: taken again with `screenshot: true`, so an image comes along. TV offline: says so. No state in
+   time: says it is unknown and to call `snapshot`.
 
 ## 4. App updates: `HEAD <relay>/askremote.apk`
 
