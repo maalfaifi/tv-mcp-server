@@ -38,7 +38,7 @@ export async function runScript(env: Env, userId: string, origin: string, reques
   try {
     return (await scriptLink(env, job.tv.tv_id).runScript(job)) as Json;
   } catch {
-    return toolError("script-error", "The run was cut off, perhaps by a script that used too much CPU or memory. What it did is unknown: call tv_snapshot.");
+    return toolError("script-error", "The run was cut off, perhaps by a script that used too much CPU or memory. What it did is unknown: call tv_snapshot.", undefined, { committed: true });
   }
 }
 

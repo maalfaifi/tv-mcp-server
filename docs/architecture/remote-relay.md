@@ -88,11 +88,11 @@ functions passed in; no network, bindings or anything of the Worker.
 
 - **In a Durable Object, not the Worker:** the free plan gives a Worker request 10 ms CPU; a run takes about 15-45 ms.
 - **Own instance:** class `TvLink`, named `script:<tv_id>`, apart from the one holding the TV's WebSocket: a script that
-  burns CPU or memory must not reset that one. No new class, migration, binding or Worker. It holds the one-run-per-TV
-  lock.
+  burns CPU must not reset that one. No new class, migration, binding or Worker. It holds the one-run-per-TV lock.
+- **Memory:** a fixed 16 MB per run. Cloudflare counts memory per isolate, which other TVs' objects share, so a script
+  must never reach that limit. QuickJS's own limit does not hold: it misses what the allocator keeps after a free.
 - **CPU limit:** a Worker's clock stands still while code runs, so it cannot be timed: QuickJS interrupts are counted.
-  A slow built-in counts as one step (a memory bomb takes seconds), so the hard stop is the Durable Object's 30 s CPU
-  limit.
+  A slow built-in counts as one step, so the hard stop is the Durable Object's 30 s CPU limit.
 - **Bundling:** wrangler bundles `.wasm` only from a specifier ending in `.wasm`; vitest accepts more, so passing tests
   do not prove a deployable bundle.
 

@@ -33,12 +33,19 @@ describe("runSandboxed", () => {
     expect(await run(code)).toEqual({ status: "done", value: { seen: [], module: "refused", fetch: "undefined" } });
   });
 
+  it("has room for a full run of large snapshots", async () => {
+    const snapshot = { elements: Array.from({ length: 200 }, (_, ref) => ({ ref, label: `Item ${ref}`, bounds: [1, 2, 3, 4] })) };
+    const code = "const kept = []; for (let i = 0; i < 25; i++) kept.push(await tv.snapshot()); return kept.length;";
+    expect(await run(code, async () => snapshot)).toEqual({ status: "done", value: 25 });
+  });
+
   it.each([
     ["an endless loop", "while (true) {}", /interrupted/],
     ["one that catches its own interruption", "while (true) { try { while (true) {} } catch {} }", /interrupted/],
     ["an endless promise loop", "for (;;) await 0", /interrupted/],
     ["a slow regular expression", "return /^(a+)+$/.test('a'.repeat(40) + 'b')", /interrupted/],
     ["code after a closed wrapper", "})(); while (true) {} (() => {", /interrupted/],
+    ["memory freed but kept by the engine", "const a = []; for (;;) a.push('x'.repeat(1e5) + a.length)", /out of memory/],
     ["too much memory", "return new ArrayBuffer(1e9).byteLength", /out of memory/],
     ["endless recursion", "const f = () => f(); f()", /stack overflow/],
     ["a syntax error", "\nreturn (", /SyntaxError.*line/],

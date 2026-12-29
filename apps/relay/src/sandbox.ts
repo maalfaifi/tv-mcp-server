@@ -5,7 +5,15 @@ import { newQuickJSWASMModuleFromVariant, newVariant, type QuickJSContext, type 
 // By path: wrangler bundles WebAssembly only from a specifier that ends in .wasm, which the package does not export.
 import wasmModule from "../node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm";
 
-const MEMORY_BYTES = 8 * 1024 * 1024;
+const WASM_PAGE = 64 * 1024;
+/**
+ * All the memory a run has, fixed when it starts (16 MB, the engine's minimum). QuickJS's own limit is not enough: it
+ * does not count what the allocator keeps after a free, so a script could grow the instance to 2 GB, and Cloudflare
+ * then resets the isolate with every Durable Object in it.
+ */
+const INSTANCE_PAGES = 256;
+/** What the script's values may take of it: below the instance's size, so that it fails with a clean error. */
+const MEMORY_BYTES = (INSTANCE_PAGES * WASM_PAGE) / 2;
 const STACK_BYTES = 256 * 1024;
 /**
  * QuickJS asks about every 10,000 steps whether to go on. Counted, not timed: a Worker's clock stands still while code
@@ -31,14 +39,17 @@ export type SandboxOutcome =
   | { status: "failed"; code: string; message: string }
   | { status: "stopped" };
 
-const variant = newVariant(baseVariant, { wasmModule });
+function newEngine() {
+  const wasmMemory = new WebAssembly.Memory({ initial: INSTANCE_PAGES, maximum: INSTANCE_PAGES });
+  return newQuickJSWASMModuleFromVariant(newVariant(baseVariant, { wasmModule, wasmMemory }));
+}
 
 /**
  * Runs `code` as the body of an async function in which `tv.<name>(args)` calls `call(name, args)`. Aborting `signal`
  * stops it at its next wait. Each run gets its own WebAssembly instance, dropped whole afterwards, so handles are not freed.
  */
 export async function runSandboxed(code: string, names: Iterable<string>, call: HostCall, signal: AbortSignal): Promise<SandboxOutcome> {
-  const ctx = (await newQuickJSWASMModuleFromVariant(variant)).newContext();
+  const ctx = (await newEngine()).newContext();
   let interrupts = 0;
   ctx.runtime.setMemoryLimit(MEMORY_BYTES);
   ctx.runtime.setMaxStackSize(STACK_BYTES);

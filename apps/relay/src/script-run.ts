@@ -68,7 +68,7 @@ export class ScriptSlot {
 
   async run(env: Env, job: ScriptJob): Promise<Json> {
     // Taken before the first await: two requests cannot both find it free.
-    if (this.current) return toolError("script-busy", "Another script is running on this TV. Wait for it to finish, or make single calls.", undefined, true);
+    if (this.current) return toolError("script-busy", "Another script is running on this TV. Wait for it to finish, or make single calls.", undefined, { retryable: true });
     const run = (this.current = new ScriptRun(env, job));
     try {
       return await run.run();

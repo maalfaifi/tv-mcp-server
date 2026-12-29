@@ -310,7 +310,7 @@ export function pickRemote(remotes: Remote[], wanted: unknown, categories: numbe
 export function tuyaFailure(e: unknown, origin: string): Json {
   if (!(e instanceof TuyaError)) throw e;
   if (e.code === OFFLINE_CODE) {
-    return toolError("ir-offline", "The IR hub is offline in Tuya's cloud: it needs power and Wi-Fi (2.4 GHz). Tell the user; do not retry in a loop.", { tuya_code: e.code }, true);
+    return toolError("ir-offline", "The IR hub is offline in Tuya's cloud: it needs power and Wi-Fi (2.4 GHz). Tell the user; do not retry in a loop.", { tuya_code: e.code }, { retryable: true });
   }
   if (e.code === PERMISSION_CODE) {
     return toolError(
@@ -319,7 +319,7 @@ export function tuyaFailure(e: unknown, origin: string): Json {
       { tuya_code: e.code },
     );
   }
-  if (e.code === 0) return toolError("ir-unreachable", `The relay could not reach Tuya: ${e.message}. Try again later.`, undefined, true);
+  if (e.code === 0) return toolError("ir-unreachable", `The relay could not reach Tuya: ${e.message}. Try again later.`, undefined, { retryable: true });
   return toolError("ir-error", `Tuya: ${e.message} (code ${e.code}). If the keys stopped working, the user can enter them again at ${origin}/#ir.`, { tuya_code: e.code });
 }
 

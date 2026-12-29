@@ -124,7 +124,7 @@ export async function sendToTv(env: Env, tv: Target, msg: Json, deadline = Infin
   if (outcome.ok) return { from: "tv", rpc: outcome.rpc };
   const details: Json = { tv: tv.slug };
   if (outcome.code === "contract-mismatch") Object.assign(details, { tv_contract: outcome.hello?.contract, relay_contract: CONTRACT_VERSION });
-  return { from: "relay", result: toolError(outcome.code, outcome.message, details, outcome.code !== "contract-mismatch") };
+  return { from: "relay", result: toolError(outcome.code, outcome.message, details, { retryable: outcome.code !== "contract-mismatch" }) };
 }
 
 /** Runs one `tools/call` request of a tool `isTool` knows for the user. */
