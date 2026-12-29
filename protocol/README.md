@@ -496,7 +496,7 @@ the TV from three things only: `initialize` `instructions`, tool descriptions, r
   instructions at 4,096, and the relay adds its own lines. Server sends it verbatim as `instructions` and returns it from
   `tv_guide` (for clients dropping `instructions`). `bundle.py` emits it next to tools: server ships one generated
   asset. Never names a relay-only tool: the relay serves its own guide for both calls, even when the TV is offline
-  ([relay.md](relay.md#run_script)).
+  ([relay.md](relay.md#3-what-the-relay-serves-to-mcp-clients)).
 - Every tool description self-sufficient: what it does, when to use it over alternatives, traps (stale refs, opaque
   apps, `confirmed`).
 - Error messages say what to do next (section 10.2).

@@ -445,7 +445,7 @@ class TestGuide(unittest.TestCase):
         self.assertLessEqual(len(g), 3500)
 
     def test_guide_is_for_the_lan_too(self):
-        # The TV serves guide.md on the LAN, where only the relay's run_script does not exist.
+        # The TV serves guide.md on the LAN too, where the relay's run_script does not exist.
         self.assertNotIn("run_script", read_text(os.path.join(PROTOCOL, "guide.md")))
 
     def test_guide_example_is_verbatim(self):
