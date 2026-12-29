@@ -97,6 +97,23 @@ public final class McpServerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        enterForeground();
+        // Reading the asset and binding the socket stay off the main thread.
+        new Thread(this::startServer, "tvmcp-start").start();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        // TCL can block onCreate's startForeground. Every later startForegroundService() then needs another one, or
+        // Android crashes the app about 10 s after it. Not repeated in the foreground: Android 12+ may refuse it.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || getForegroundServiceType() == ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE) {
+            enterForeground();
+        }
+        return START_STICKY;
+    }
+
+    private void enterForeground() {
         // Android 14+ (targetSdk 34) throws MissingForegroundServiceTypeException without a type; the type
         // argument exists from API 29 and must match the manifest's foregroundServiceType.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -104,13 +121,6 @@ public final class McpServerService extends Service {
         } else {
             startForeground(NOTIFICATION_ID, notification());
         }
-        // Reading the asset and binding the socket stay off the main thread.
-        new Thread(this::startServer, "tvmcp-start").start();
-    }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        return START_STICKY;
     }
 
     @Override

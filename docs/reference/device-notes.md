@@ -92,6 +92,8 @@ Over HTTP from a computer, USB debugging on, build 0.2.0.
   `callee_does't_have_OP_AUTO_START_permission`). After `appops set app.androidtv.mcpserver APP_AUTO_START allow` over
   adb, accessibility came up by itself after a restart. TCL's guard then killed the app once (`am_kill`,
   `tguard-kill`) and Android brought back only the accessibility service: it starts the server when it connects.
+- BeyondTV2, server started in the background (after an update): TCL blocks `startForeground` (log:
+  `block startForeground for app.androidtv.mcpserver`). The server runs, but not in the foreground; each start tries again.
 - Google TV's search (`GLOBAL_SEARCH`) does not open.
 
 ### Screenshots
