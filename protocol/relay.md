@@ -98,8 +98,8 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
 contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs` and
 [`run_script`](#run_script). `guide` is answered by the relay itself, even when the TV is offline: the text of its
-`instructions`, which is [`guide.md`](guide.md) plus the relay's lines, each in the section it belongs to, and a relay
-section (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
+`instructions`, which is [`guide.md`](guide.md) with the relay's sections right after Safety, all within the first 2,048
+characters (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
 version understands.
 
 Tool errors, besides the TV's own:
