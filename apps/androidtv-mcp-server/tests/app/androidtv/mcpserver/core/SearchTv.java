@@ -205,8 +205,8 @@ final class SearchTv implements Device {
             }
 
             @Override
-            public void settle(long quietMs, long maxMs) {
-                now += quietMs;
+            public void settle(Settle s) {
+                now += s.quietMs;
             }
 
             @Override

@@ -17,6 +17,8 @@ public class PageChangeTest {
     private final FakeTv tv = new FakeTv();
     private final FakeInput input = new FakeInput();
     private long start;
+    /** The focused element is a text field: an action on it submits it. */
+    private boolean submits;
 
     public PageChangeTest() {
         page("old", "Apps", "Device Preferences");
@@ -50,10 +52,10 @@ public class PageChangeTest {
         };
     }
 
-    /** The change of a tool call without ADB; the app reacts to a click or a global action. */
+    /** The change of a tool call without ADB; the app reacts to a click, submitted text or a global action. */
     private Map<String, Object> change(String tool, String args, Runnable reaction) throws Exception {
         tv.onNodeAction = done -> {
-            if (done.startsWith("click")) reaction.run();
+            if (done.startsWith("click") || submits) reaction.run();
         };
         tv.duringGlobalAction = reaction;
         return change(RealContract.server(tv, Platforms.standard(input)), tool, args);
@@ -93,6 +95,18 @@ public class PageChangeTest {
             return new byte[0];
         };
         arrived(change(RealContract.server(tv), "key", "{\"key\":\"CENTER\"}"));
+    }
+
+    public void testSubmittingTextWaitsForTheNewPage() throws Exception {
+        UiNode field = SnapshotTest.button("field", "dune", 100, 100, 600, 160);
+        field.className = "android.widget.EditText";
+        field.editable = true;
+        field.focused = true;
+        field.actions |= UiNode.ACT_SET_TEXT | UiNode.ACT_IME_ENTER;
+        tv.cache.put("old", SnapshotTest.screen(PKG, ACTIVITY, field,
+                SnapshotTest.button("search", "Search", 700, 100, 900, 160)));
+        submits = true;
+        arrived(change("type", "{\"text\":\"dune\",\"submit\":true}", () -> goesTo("empty", "new")));
     }
 
     public void testPageThatNeverComesIsNotSettled() throws Exception {

@@ -9,7 +9,7 @@ final class Actions {
     }
 
     static ToolResult run(TvState tv, String description, Act act) throws Exception {
-        return new Action(tv, description, new Settle(0, 0, null)) {
+        return new Action(tv, description, Settle.NONE) {
             @Override
             void act() throws Exception {
                 T.check(act.run(), "done");

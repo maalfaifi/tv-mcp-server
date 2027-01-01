@@ -162,6 +162,12 @@ public final class FakeTv implements Device {
         return acceptNodeActions; // false: like Google TV, which ignores ACTION_FOCUS on its cards
     }
 
+    /** The recorded fields keep their text. */
+    @Override
+    public boolean setText(int windowId, String nodeId, String text) {
+        return acceptNodeActions;
+    }
+
     /** Runs inside the next global action (while that action holds the one-action gate), then clears. */
     Runnable duringGlobalAction;
     /** Links opened. */

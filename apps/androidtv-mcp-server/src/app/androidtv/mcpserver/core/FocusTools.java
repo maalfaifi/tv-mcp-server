@@ -76,8 +76,8 @@ public final class FocusTools {
             }
 
             @Override
-            public void settle(long quietMs, long maxMs) throws InterruptedException {
-                tv.screen.settle(new Settle(quietMs, maxMs, null));
+            public void settle(Settle s) throws InterruptedException {
+                tv.screen.settle(s);
             }
 
             @Override
@@ -177,7 +177,7 @@ public final class FocusTools {
 
     private static final class Focusing extends OnElement {
         Focusing(TvState tv, int ref, Long epoch) {
-            super(tv, "Focus [" + ref + "]", new Settle(0, 0, null), ref, epoch);
+            super(tv, "Focus [" + ref + "]", Settle.NONE, ref, epoch);
         }
 
         @Override
@@ -217,8 +217,6 @@ public final class FocusTools {
     }
 
     private static final class Selecting extends OnElement {
-        /** Between moving focus and an accessibility click: the app may still be loading what focus asked for. */
-        private static final Settle FOCUS_SETTLE = new Settle(300, 1500, null);
         /** Labels of the launcher card menu's "Open" item (English and Arabic UIs). */
         static final Set<String> OPEN_LABELS = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList("open", "فتح")));
 
@@ -226,7 +224,7 @@ public final class FocusTools {
         private String via = "center";
 
         Selecting(TvState tv, int ref, Long epoch, boolean confirmed) {
-            super(tv, ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER", Settle.page(), ref, epoch);
+            super(tv, ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER", Settle.PAGE, ref, epoch);
             this.confirmed = confirmed;
         }
 
@@ -313,7 +311,7 @@ public final class FocusTools {
                 if (!r.ok && !Navigator.NO_KEYS.equals(r.failure)) throw notFocused(r);
                 moved = r.committed;
                 if (moved) {
-                    tv.screen.settle(FOCUS_SETTLE);
+                    tv.screen.settle(Settle.BEFORE_CLICK);
                     Snapshot s = tv.look(true);
                     now = SameElement.find(before, s, t);
                     if (now == null) {
@@ -389,7 +387,7 @@ public final class FocusTools {
         private Snapshot.Item launcherMenuOpen(Snapshot.Item card) throws Exception {
             String launcher = tv.device.launcherPackage();
             if (!"card".equals(card.role) || launcher == null || !launcher.equals(card.windowPackage)) return null;
-            tv.screen.settle(new Settle(250, 1500, null));
+            tv.screen.settle(Settle.CARD_MENU);
             Snapshot s = tv.look(true);
             Snapshot.Item f = s.focused();
             if (f == null || f.windowId == card.windowId || !launcher.equals(f.windowPackage) || f.rowKey == null) return null;

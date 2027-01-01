@@ -346,7 +346,7 @@ public class ScreenStillTest {
         Map<String, Object> change = map(sc(call(server, "open_link", RESULTS)).get("change"));
         T.eq(false, change.get("settled"));
         long elapsed = ((Number) change.get("elapsed_ms")).longValue();
-        T.check(elapsed >= TvState.STILL_MAX_MS && elapsed < AppTools.LAUNCH_MAX_MS + TvState.STILL_MAX_MS,
+        T.check(elapsed >= TvState.STILL_MAX_MS && elapsed < Settle.app("").maxMs + TvState.STILL_MAX_MS,
                 "bounded: " + elapsed);
     }
 

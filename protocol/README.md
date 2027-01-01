@@ -343,11 +343,19 @@ shown/hidden, playback change.
   apps to save a round trip.
 - `tv_wait_for` also returns `change` (from when it started waiting), though it sends nothing to TV.
 
-Settle policy (server-internal, informative): arrow key: no window-content-changed events for 120 ms (max 800 ms);
-select/CENTER/BACK: 300 ms quiet (max 3 s, plus window/app events), and while the old page is gone with nothing in its
-place (same epoch, no elements, no keyboard, nothing playing) wait on, `settled: false` at the max; launch/deep link:
-until target package in front, then 500 ms quiet (max 8 s); typing: 150 ms quiet (max 1 s). Between keys of a `tv_key`
-`keys` sequence: 100 ms quiet (max 300 ms); last key settles as above.
+Settle policy (server-internal, informative): the screen has settled after a quiet period without accessibility events.
+Still changing at the maximum → `settled: false`.
+
+| After | Quiet | Max | Also |
+| --- | --- | --- | --- |
+| arrow key | 120 ms | 0.8 s | |
+| between keys of a `tv_key` `keys` sequence | 100 ms | 0.3 s | last key settles by its own row |
+| `tv_select`, `tv_back`, submitted text, other keys | 300 ms | 3 s | next page came: an emptied page is not settled |
+| media key / `tv_media` | 300 ms | 3 s / 2 s | |
+| `tv_volume` | 200 ms | 1.2 s | |
+| typed text | 150 ms | 1 s | |
+| HOME, `tv_home` | 500 ms | 5 s | launcher in front first |
+| `tv_launch`, `tv_open_link` | 500 ms | 8 s | app in front first; opaque app: then up to 6 s for still pixels |
 
 ## 9. Safety floor (enforced by the server)
 

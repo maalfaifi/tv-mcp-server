@@ -57,8 +57,7 @@ public final class LinkTool implements Tool {
         private final boolean confirmed;
 
         Opening(TvState tv, String uri, String pkg, String handler, boolean confirmed) {
-            super(tv, "Opened link in " + handler, new Settle(AppTools.LAUNCH_QUIET_MS, AppTools.LAUNCH_MAX_MS, handler)
-                    .acceptHandover().watchScreen());
+            super(tv, "Opened link in " + handler, Settle.app(handler));
             this.uri = uri;
             this.pkg = pkg;
             this.handler = handler;

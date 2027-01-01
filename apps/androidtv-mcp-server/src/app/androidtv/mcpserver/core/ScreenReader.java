@@ -39,47 +39,57 @@ public final class ScreenReader {
     }
 
     /** Waits for the policy; true if it settled before its deadline. */
-    public boolean settle(Settle s) throws InterruptedException {
+    boolean settle(Settle s) throws InterruptedException {
         return settle(s, device.uptimeMs(), null);
     }
 
-    /** {@link #settle(Settle)} from startedAt on; awayFrom: the package in front before the action, for {@link Settle#acceptHandover()}. */
+    /** {@link #settle(Settle)} from startedAt on; awayFrom: the package in front before the action, or null. */
     boolean settle(Settle s, long startedAt, String awayFrom) throws InterruptedException {
         long deadline = startedAt + s.maxMs;
-        String target = s.untilPackage;
-        boolean arrived = target == null;
-        long arrivedAt = startedAt;
+        if (s.untilPackage == null) return quiet(s, startedAt, deadline, null);
+        String arrived = arrival(s, startedAt, deadline, awayFrom);
+        return arrived != null && quiet(s, device.uptimeMs(), deadline, arrived);
+    }
+
+    /** Waits for the policy's package, or the one it handed over to; the one that came, null if none did. */
+    private String arrival(Settle s, long startedAt, long deadline, String awayFrom) throws InterruptedException {
         long lastTopCheck = startedAt; // first window check after TOP_CHECK_MS: give the action time to start
-        while (true) {
+        do {
+            String fg = device.foregroundPackage();
+            if (s.untilPackage.equals(fg)) return fg;
+            boolean handedOver = s.expects == Settle.Expects.APP && awayFrom != null && fg != null
+                    && !fg.equals(awayFrom) && device.lastChangeMs() >= startedAt;
+            if (handedOver) return fg;
+            // Events name the new activity; the window check covers screens that send none (HOME on the home screen, or
+            // right after the service reconnected).
             long now = device.uptimeMs();
-            if (!arrived) {
-                String fg = device.foregroundPackage();
-                if (target.equals(fg)) {
-                    arrived = true;
-                } else if (s.handover && awayFrom != null && fg != null && !fg.equals(awayFrom)
-                        && device.lastChangeMs() >= startedAt) {
-                    target = fg; // a trampoline handed over to another package
-                    arrived = true;
-                } else if (now - lastTopCheck >= TOP_CHECK_MS) {
-                    // Events name the new activity; the window check covers screens that send none (HOME on
-                    // the home screen, or right after the service reconnected).
-                    lastTopCheck = now;
-                    arrived = onTop(target);
-                }
-                if (arrived) arrivedAt = now;
+            if (now - lastTopCheck >= TOP_CHECK_MS) {
+                lastTopCheck = now;
+                if (onTop(s.untilPackage)) return s.untilPackage;
             }
-            if (arrived) {
-                long quietSince = Math.max(device.lastChangeMs(), arrivedAt);
-                if (now - quietSince >= s.quietMs) {
-                    // Events can announce the activity while another window (a screensaver, the previous app
-                    // animating out) still covers the screen: only settle once the target is on top.
-                    if (target == null || onTop(target)) return true;
-                    arrivedAt = device.uptimeMs();
-                }
+        } while (pollAgain(deadline));
+        return null;
+    }
+
+    /** Waits for the quiet period, from since at the earliest, with pkg (unless null) on top; false at the deadline. */
+    private boolean quiet(Settle s, long since, long deadline, String pkg) throws InterruptedException {
+        do {
+            if (device.uptimeMs() - Math.max(device.lastChangeMs(), since) >= s.quietMs) {
+                // Events can announce the activity while another window (a screensaver, the previous app animating out)
+                // still covers the screen.
+                if (pkg == null || onTop(pkg)) return true;
+                since = device.uptimeMs();
             }
-            if (now >= deadline) return false;
-            device.sleep(Math.min(POLL_MS, Math.max(1, deadline - now)));
-        }
+        } while (pollAgain(deadline));
+        return false;
+    }
+
+    /** Sleeps until the next poll; false at the deadline. */
+    private boolean pollAgain(long deadline) throws InterruptedException {
+        long left = deadline - device.uptimeMs();
+        if (left <= 0) return false;
+        device.sleep(Math.min(POLL_MS, left));
+        return true;
     }
 
     /**
