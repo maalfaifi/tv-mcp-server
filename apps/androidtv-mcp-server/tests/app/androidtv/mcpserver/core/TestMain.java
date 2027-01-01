@@ -44,6 +44,7 @@ public final class TestMain {
             NavigatorTest.class,
             SearchNavigationTest.class,
             FocusToolsTest.class,
+            PageChangeTest.class,
             MediaDumpTest.class,
             PlaybackTest.class,
             MediaToolTest.class,

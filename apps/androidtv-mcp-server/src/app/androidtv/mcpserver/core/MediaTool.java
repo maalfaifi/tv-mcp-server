@@ -52,7 +52,7 @@ public final class MediaTool implements Tool {
 
         Command(TvState tv, String cmd, Integer seconds) {
             super(tv, "Media " + cmd + (seconds != null ? " " + seconds + " s" : ""),
-                    new Settle(300, 2000, null).freshPlayback());
+                    Settle.MEDIA);
             media = tv.platform.media();
             this.cmd = cmd;
             this.seconds = seconds;

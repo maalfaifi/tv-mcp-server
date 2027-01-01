@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.4.4
+# tv-mcp-server tool contract (`tv_*`), contract 0.4.5
 
 Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client**. Server and client
 written only from this directory must interoperate.
@@ -98,7 +98,7 @@ mid-call → `permission-missing`, no path switch. Per tool, key and Android ver
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.4"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.5"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools one page (no `nextCursor`), exactly `bundle.py` output |
@@ -123,7 +123,7 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.4.4` | Contract version |
+| `cv` | `0.4.5` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |
@@ -343,10 +343,19 @@ shown/hidden, playback change.
   apps to save a round trip.
 - `tv_wait_for` also returns `change` (from when it started waiting), though it sends nothing to TV.
 
-Settle policy (server-internal, informative): arrow key: no window-content-changed events for 120 ms (max 800 ms);
-select/CENTER: 300 ms quiet (max 3 s, plus window/app events); launch/deep link: until target package in front, then
-500 ms quiet (max 8 s); typing: 150 ms quiet (max 1 s). Between keys of a `tv_key` `keys` sequence: 100 ms quiet
-(max 300 ms); last key settles as above.
+Settle policy (server-internal, informative): the screen has settled after a quiet period without accessibility events.
+Still changing at the maximum → `settled: false`.
+
+| After | Quiet | Max | Also |
+| --- | --- | --- | --- |
+| arrow key | 120 ms | 0.8 s | |
+| between keys of a `tv_key` `keys` sequence | 100 ms | 0.3 s | last key settles by its own row |
+| `tv_select`, `tv_back`, submitted text, other keys | 300 ms | 3 s | page emptied: also waits for the next one |
+| media key / `tv_media` | 300 ms | 3 s / 2 s | |
+| `tv_volume` | 200 ms | 1.2 s | |
+| typed text | 150 ms | 1 s | |
+| HOME, `tv_home` | 500 ms | 5 s | launcher in front first |
+| `tv_launch`, `tv_open_link` | 500 ms | 8 s | app in front first; opaque app: then up to 6 s for still pixels |
 
 ## 9. Safety floor (enforced by the server)
 

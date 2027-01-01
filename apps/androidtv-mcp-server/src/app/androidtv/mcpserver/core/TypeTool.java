@@ -107,8 +107,7 @@ public final class TypeTool implements Tool {
         private String typed;
 
         Typing(TvState tv, String text, int ref, Long epoch, boolean append, boolean submit, boolean confirmed) {
-            super(tv, asked(text, append) + " text field", submit ? new Settle(300, 3000, null)
-                    : new Settle(150, 1000, null));
+            super(tv, asked(text, append) + " text field", submit ? Settle.PAGE : Settle.TEXT);
             kb = tv.platform.keyboard();
             keys = tv.platform.keys();
             this.text = text;
@@ -166,7 +165,7 @@ public final class TypeTool implements Tool {
                     if (imeAvailable && debugSkip.contains("set_text")) continue;
                     if (!tv.device.setText(field.windowId, field.nodeId, want)) continue;
                     sent = true;
-                    tv.screen.settle(new Settle(150, 1000, null));
+                    tv.screen.settle(Settle.TEXT);
                     String now = valueOf(tv.look(true), field);
                     if (now == null || !now.equals(want) && now.equals(field.value)) continue;
                     typed = now;
@@ -282,7 +281,7 @@ public final class TypeTool implements Tool {
             Snapshot s = tv.look(true);
             if (!hasFocus(s, field)) {
                 tv.device.nodeAction(field.windowId, field.nodeId, UiNode.ACT_FOCUS);
-                tv.screen.settle(new Settle(100, 600, null));
+                tv.screen.settle(Settle.FIELD_FOCUS);
                 s = tv.look(true);
                 if (!hasFocus(s, field)) {
                     // The enter key goes to whatever has focus: never press it on something else.
@@ -338,7 +337,7 @@ public final class TypeTool implements Tool {
                         + "] closed its input before the text arrived. Nothing was typed. Call tv_snapshot.",
                         false, false));
             }
-            tv.screen.settle(new Settle(150, 1000, null));
+            tv.screen.settle(Settle.TEXT);
             Snapshot now = tv.look(true);
             if (submit) {
                 refuseRiskyFocus(now);

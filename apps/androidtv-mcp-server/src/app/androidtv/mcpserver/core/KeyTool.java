@@ -61,9 +61,9 @@ public final class KeyTool implements Tool {
             case "DOWN":
             case "LEFT":
             case "RIGHT":
-                return new Settle(120, 800, null);
+                return Settle.ARROW;
             case "HOME":
-                return new Settle(500, 5000, launcher);
+                return Settle.home(launcher);
             case "PLAY_PAUSE":
             case "PLAY":
             case "PAUSE":
@@ -72,17 +72,14 @@ public final class KeyTool implements Tool {
             case "PREVIOUS":
             case "FAST_FORWARD":
             case "REWIND":
-                return new Settle(300, 3000, null).freshPlayback();
+                return Settle.MEDIA_KEY;
             default:
-                return new Settle(300, 3000, null);
+                return Settle.PAGE;
         }
     }
 
     /** At most this many keys in one keys sequence. */
     static final int SEQUENCE_MAX = 10;
-    /** Between the keys of a sequence: a short settle, not the full one (transient overlays hide in ~3 s). */
-    static final long SEQUENCE_QUIET_MS = 100;
-    static final long SEQUENCE_MAX_MS = 300;
 
     @Override
     public ToolResult call(Map<String, Object> arguments) throws Exception {
@@ -217,7 +214,7 @@ public final class KeyTool implements Tool {
             for (String k : keys) {
                 description = done.isEmpty() ? "Tried to press " + k // until k went through
                         : "Pressed " + Navigator.runs(done) + ", then stopped at " + k;
-                if (!done.isEmpty()) tv.screen.settle(new Settle(SEQUENCE_QUIET_MS, SEQUENCE_MAX_MS, null));
+                if (!done.isEmpty()) tv.screen.settle(Settle.BETWEEN_KEYS);
                 if ("CENTER".equals(k)) checkCenter();
                 send(tv, sender, k, 1, false, "the key", !done.isEmpty());
                 done.add(k);

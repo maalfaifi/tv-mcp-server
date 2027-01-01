@@ -95,6 +95,14 @@ public final class TvState {
         return snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, -1);
     }
 
+    /**
+     * {@link #look()} that leaves refs and epochs alone: a new epoch stays new for the next snapshot. Its own refs and
+     * epoch mean nothing.
+     */
+    Snapshot peek() throws ToolFailure {
+        return new ScreenReader(device, new RefRegistry()).read("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, this::sight);
+    }
+
     /** {@link #look()} in the middle of an action; committed: earlier steps of the call went through. */
     Snapshot look(boolean committed) throws ToolFailure {
         try {
@@ -143,8 +151,7 @@ public final class TvState {
     boolean settledOnScreen() throws InterruptedException {
         Snapshot s;
         try {
-            // A throwaway registry: this look must not take the new epoch from the after-snapshot.
-            s = new ScreenReader(device, new RefRegistry()).read("all", InfoTool.MAX_ELEMENTS_DEFAULT, null, this::sight);
+            s = peek();
         } catch (ToolFailure f) {
             return true; // the after-snapshot reports it
         }

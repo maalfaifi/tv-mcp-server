@@ -37,7 +37,7 @@ public final class VolumeTool implements Tool {
         private AudioDump.Music now;
 
         Change(TvState tv, String cmd, int level) {
-            super(tv, cmd.equals("set") ? "Volume set to " + level : "Volume " + cmd, new Settle(200, 1200, null));
+            super(tv, cmd.equals("set") ? "Volume set to " + level : "Volume " + cmd, Settle.VOLUME);
             volume = tv.platform.volume();
             this.cmd = cmd;
             this.level = level;

@@ -38,6 +38,21 @@ perception and for floor; rendering adds position hint.
   `SnapshotJson` + `ElementJson` (what is sent, other caps) and `Perception`; `SnapshotFacts` adds the untruncated facts
   for navigation, floor and waits.
 
+### Settling
+
+Times per action: [protocol section 8](../../protocol/README.md#8-change-summaries).
+
+- `core/Settle`: every policy by name, and what the action `Expects` (page, app, playback).
+- `core/ScreenReader.settle`: waits. Target package in front, if the policy has one, then quiet with it on top.
+- `core/Action.done`: after an app opened, also [still screen](#still-screen); then looks and, between
+  two pages, settles again within the same maximum. That look is the after-snapshot, so it costs nothing extra; with
+  `screenshot: true` it only peeks, and one screenshot and the after-snapshot follow.
+- Between pages (`Settle.betweenPages`) = same activity, old page readable, now no elements, no keyboard; and nothing
+  plays, by a fresh reading (an older one may be of the video just left). Slow TVs send no events
+  for >300 ms between two pages of one activity.
+- Cannot tell: paused player that hid its controls, page with text only (both wait the full 3 s, `settled: false`);
+  press whose effect has not begun, e.g. another app starting (may answer "Same screen").
+
 ### Simple tools
 
 - `tv_guide`.
@@ -56,13 +71,12 @@ perception and for floor; rendering adds position hint.
 - ADB path: keys go to `KeyServer` (`shell/legacy/`), helper started once from own APK via `app_process` in shell user's
   context, one line per key (arrows and CENTER: input source D-pad like a remote; other keys: keyboard). Helper can't
   start → `input keyevent` (one command per call, `times` batched, `--longpress`).
-- Settle: arrows 120 ms quiet (max 0.8 s), HOME until launcher, others 300 ms (max 3 s).
 - `committed` = key may have been sent.
 - CENTER: one press per call (`times` 1); focused element passes safety floor check on a fresh look right before the
   press (`needs-confirmation`, nothing pressed).
-- `keys`: ≤10 keys per call for transient overlays; one helper command per key, 100 ms quiet (max 300 ms) between; last
-  key's usual settle; one change summary (`Pressed DOWN, RIGHT x2, CENTER`). CENTER only last, classified on fresh look
-  right before it; refusal stops there: `needs-confirmation`, `committed: true`, change of earlier keys.
+- `keys`: ≤10 keys per call for transient overlays; one helper command per key, short settle between, last
+  key's usual one at the end; one change summary (`Pressed DOWN, RIGHT x2, CENTER`). CENTER only last, classified on
+  fresh look right before it; refusal stops there: `needs-confirmation`, `committed: true`, change of earlier keys.
 
 ### Screenshots
 

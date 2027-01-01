@@ -19,7 +19,7 @@ public final class NavTools {
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
             boolean screenshot = new Args("back", arguments, "screenshot").bool("screenshot", false);
-            return new Global(tv, "back", new Settle(300, 3000, null)).screenshot(screenshot).allowOnOwnScreen().run();
+            return new Global(tv, "back", Settle.PAGE).screenshot(screenshot).allowOnOwnScreen().run();
         }
     }
 
@@ -33,7 +33,7 @@ public final class NavTools {
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
             boolean screenshot = new Args("home", arguments, "screenshot").bool("screenshot", false);
-            return new Global(tv, "home", new Settle(500, 5000, tv.device.launcherPackage())).screenshot(screenshot)
+            return new Global(tv, "home", Settle.home(tv.device.launcherPackage())).screenshot(screenshot)
                     .allowOnOwnScreen().run();
         }
     }

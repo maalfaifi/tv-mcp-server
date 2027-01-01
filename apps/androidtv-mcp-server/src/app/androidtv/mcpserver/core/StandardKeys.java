@@ -141,7 +141,7 @@ final class StandardKeys implements Keys {
     /** Between repeated arrows: let focus land before the next look. */
     private void pause() throws IOException {
         try {
-            screen.settle(new Settle(Navigator.ARROW_QUIET_MS, Navigator.ARROW_MAX_MS, null));
+            screen.settle(Settle.ARROW);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted");

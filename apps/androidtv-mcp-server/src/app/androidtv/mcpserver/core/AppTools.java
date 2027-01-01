@@ -8,9 +8,6 @@ import java.util.Map;
 
 /** tv_list_apps and tv_launch. */
 public final class AppTools {
-    static final long LAUNCH_QUIET_MS = 500;
-    static final long LAUNCH_MAX_MS = 8000;
-
     private AppTools() {}
 
     static List<Device.App> sorted(Device device) {
@@ -94,7 +91,7 @@ public final class AppTools {
         private final String pkg;
 
         Launching(TvState tv, String pkg) {
-            super(tv, "Launched " + pkg, new Settle(LAUNCH_QUIET_MS, LAUNCH_MAX_MS, pkg).acceptHandover().watchScreen());
+            super(tv, "Launched " + pkg, Settle.app(pkg));
             this.pkg = pkg;
         }
 

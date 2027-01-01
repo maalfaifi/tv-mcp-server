@@ -34,13 +34,6 @@ public final class Navigator {
     public static final int MAX_PRESSES = 25;
     /** {@link Result#failure}: accessibility focus did not get there and there are no arrow keys. */
     static final String NO_KEYS = "no-keys";
-    /** Accessibility focus is judged after this long. */
-    static final long A11Y_VERIFY_MS = 150;
-    static final long ARROW_QUIET_MS = 120;
-    static final long ARROW_MAX_MS = 800;
-    /** After BACK closed the on-screen keyboard. */
-    static final long IME_QUIET_MS = 150;
-    static final long IME_MAX_MS = 1000;
     /**
      * Debug only (set through DumpReceiver's nav_skip extra, guarded by android.permission.DUMP): rungs
      * to skip, e.g. "accessibility" or "accessibility,predicted", to measure the lower rungs on a real TV.
@@ -61,8 +54,8 @@ public final class Navigator {
         /** Sends these keys (UP/DOWN/LEFT/RIGHT, BACK) in order, as fast as the TV takes them. */
         void press(List<String> keys) throws ToolFailure;
 
-        /** Waits until the screen is quiet for quietMs (at most maxMs). */
-        void settle(long quietMs, long maxMs) throws InterruptedException;
+        /** Waits until the screen settled. */
+        void settle(Settle s) throws InterruptedException;
 
         long now();
     }
@@ -114,7 +107,7 @@ public final class Navigator {
             // first. BACK closes only the keyboard and leaves focus where it is.
             send("BACK");
             res.closedIme = true;
-            tv.settle(IME_QUIET_MS, IME_MAX_MS);
+            tv.settle(Settle.TEXT);
             Snapshot s = look();
             if (s.epochId != start.epochId) return fail("stepped", "screen-changed", null);
             if (s.imeVisible) return fail("stepped", "keyboard", relocate(s, target, t));
@@ -152,7 +145,7 @@ public final class Navigator {
             if (path == null || path.isEmpty() || res.presses + path.size() > MAX_PRESSES) break;
             String before = state(s.focused());
             sendAll(path);
-            tv.settle(ARROW_QUIET_MS + 30, ARROW_MAX_MS + 120L * path.size());
+            tv.settle(Settle.arrows(path.size()));
             s = look();
             if (s.epochId != start.epochId) return fail("predicted", "screen-changed", null);
             Snapshot.Item tt = track(start, first, s, t);
@@ -220,7 +213,7 @@ public final class Navigator {
                 return null;
             }
             res.committed = true;
-            tv.settle(40, A11Y_VERIFY_MS);
+            tv.settle(Settle.NODE_FOCUS);
             Snapshot s = look();
             if (s.epochId != start.epochId) return fail("accessibility", "screen-changed", null);
             ask = SameElement.find(start, s, t);
@@ -255,7 +248,7 @@ public final class Navigator {
     }
 
     private Snapshot stepLook() throws ToolFailure, InterruptedException {
-        tv.settle(ARROW_QUIET_MS, ARROW_MAX_MS);
+        tv.settle(Settle.ARROW);
         return look();
     }
 
