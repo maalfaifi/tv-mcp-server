@@ -1,0 +1,127 @@
+package app.androidtv.mcpserver.core;
+
+import static app.androidtv.mcpserver.core.Fixtures.map;
+
+import java.util.Map;
+
+/**
+ * A slow TV's Settings (one activity for all pages): the old page leaves, nothing happens for a while, then the new one
+ * comes. An action that may open a page must not take that gap for the result.
+ */
+public class PageChangeTest {
+    private static final String PKG = "com.android.tv.settings";
+    private static final String ACTIVITY = PKG + ".MainSettings";
+    /** Longer than the quiet period, as on the Skyworth. */
+    private static final long GAP_MS = 900;
+
+    private final FakeTv tv = new FakeTv();
+    private final FakeInput input = new FakeInput();
+    private long start;
+
+    public PageChangeTest() {
+        page("old", "Apps", "Device Preferences");
+        page("new", "See all apps");
+        page("empty");
+        page("old, other focus", "Device Preferences", "Apps");
+        tv.show("old");
+        tv.stack.clear();
+        tv.acceptNodeActions = true;
+    }
+
+    /** A screen of rows with focus on the first. */
+    private void page(String name, String... labels) {
+        UiNode[] rows = new UiNode[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            rows[i] = SnapshotTest.button(labels[i], labels[i], 100, 100 + i * 100, 600, 160 + i * 100);
+            rows[i].focused = i == 0;
+        }
+        tv.cache.put(name, SnapshotTest.screen(PKG, ACTIVITY, rows));
+    }
+
+    /** The app shows `now` at once and, unless null, `later` after the gap. */
+    private void goesTo(String now, String later) {
+        tv.show(now);
+        tv.stack.clear();
+        long at = tv.now + GAP_MS;
+        tv.onSleep = () -> {
+            if (later == null || tv.now < at) return;
+            tv.onSleep = null;
+            tv.show(later);
+        };
+    }
+
+    /** The change of a tool call without ADB; the app reacts to a click or a global action. */
+    private Map<String, Object> change(String tool, String args, Runnable reaction) throws Exception {
+        tv.onNodeAction = done -> {
+            if (done.startsWith("click")) reaction.run();
+        };
+        tv.duringGlobalAction = reaction;
+        return change(RealContract.server(tv, Platforms.standard(input)), tool, args);
+    }
+
+    private Map<String, Object> change(McpServer server, String tool, String args) {
+        start = tv.now;
+        Map<String, Object> r = FocusToolsTest.call(server, tool, args);
+        T.check(!r.containsKey("isError"), tool + ": " + r);
+        return map(FocusToolsTest.sc(r).get("change"));
+    }
+
+    private void arrived(Map<String, Object> change) {
+        T.check(change.get("focus_after") != null, "answered between the pages: " + change);
+        T.eq("See all apps", map(change.get("focus_after")).get("label"));
+        T.eq(true, change.get("settled"));
+        T.check(((Number) change.get("elapsed_ms")).longValue() >= GAP_MS, "counts the wait: " + change);
+        T.check(tv.now - start < GAP_MS + 700, "done soon after the page came: " + (tv.now - start));
+    }
+
+    private void fast(Map<String, Object> change) {
+        T.eq(true, change.get("settled"));
+        T.check(tv.now - start <= 400, "no extra wait: " + (tv.now - start));
+    }
+
+    public void testSelectWaitsForTheNewPage() throws Exception {
+        arrived(change("select", "{}", () -> goesTo("empty", "new")));
+    }
+
+    public void testBackWaitsForTheNewPage() throws Exception {
+        arrived(change("back", "{}", () -> goesTo("empty", "new")));
+    }
+
+    public void testKeyCenterWaitsForTheNewPage() throws Exception {
+        tv.adb.output = service -> {
+            if (service.contains("keyevent 23")) goesTo("empty", "new");
+            return new byte[0];
+        };
+        arrived(change(RealContract.server(tv), "key", "{\"key\":\"CENTER\"}"));
+    }
+
+    public void testPageThatNeverComesIsNotSettled() throws Exception {
+        Map<String, Object> change = change("select", "{}", () -> goesTo("empty", null));
+        T.eq(false, change.get("settled"));
+        T.eq(2, ((Number) change.get("removed")).intValue());
+        T.check(tv.now - start >= 3000 && tv.now - start < 3200, "the usual maximum: " + (tv.now - start));
+    }
+
+    public void testNoChangeAndMovedFocusStayFast() throws Exception {
+        fast(change("select", "{}", () -> { }));
+        fast(change("select", "{}", () -> goesTo("old, other focus", null)));
+    }
+
+    /** A player hides its controls: an empty tree is its normal state. */
+    public void testPlayingVideoStaysFast() throws Exception {
+        input.audioPlaying = true;
+        fast(change("back", "{}", () -> goesTo("empty", null)));
+    }
+
+    /** An app that shows nothing readable when it opens, such as Netflix. */
+    public void testBlindAppStaysFast() throws Exception {
+        tv.cache.put("blind", SnapshotTest.screen("com.netflix.ninja", "com.netflix.ninja.MainActivity"));
+        fast(change("select", "{}", () -> goesTo("blind", null)));
+    }
+
+    /** From a screen without readable elements, an empty one says nothing. */
+    public void testBlindScreenStaysFast() throws Exception {
+        goesTo("empty", null);
+        fast(change("back", "{}", () -> tv.lastChange = tv.now));
+    }
+}

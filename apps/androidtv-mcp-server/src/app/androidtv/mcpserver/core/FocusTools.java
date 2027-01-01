@@ -219,8 +219,6 @@ public final class FocusTools {
     private static final class Selecting extends OnElement {
         /** Between moving focus and an accessibility click: the app may still be loading what focus asked for. */
         private static final Settle FOCUS_SETTLE = new Settle(300, 1500, null);
-        /** After the press: like tv_key CENTER, and accept another app taking over. */
-        private static final Settle SELECT_SETTLE = new Settle(300, 3000, null);
         /** Labels of the launcher card menu's "Open" item (English and Arabic UIs). */
         static final Set<String> OPEN_LABELS = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList("open", "فتح")));
 
@@ -228,7 +226,7 @@ public final class FocusTools {
         private String via = "center";
 
         Selecting(TvState tv, int ref, Long epoch, boolean confirmed) {
-            super(tv, ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER", SELECT_SETTLE, ref, epoch);
+            super(tv, ref != 0 ? "Select [" + ref + "]" : "Pressed CENTER", Settle.page(), ref, epoch);
             this.confirmed = confirmed;
         }
 

@@ -15,11 +15,20 @@ public final class Settle {
     boolean freshPlayback;
     /** On an opaque or tree-less screen, also wait for the pixels to stop changing ({@link ScreenStill}). */
     boolean watchScreen;
+    /** Quiet on an emptied page is not the end: the next page is still to come ({@link Action}). */
+    boolean awaitPage;
 
     public Settle(long quietMs, long maxMs, String untilPackage) {
         this.quietMs = quietMs;
         this.maxMs = maxMs;
         this.untilPackage = untilPackage;
+    }
+
+    /** After a press that may open another page: select, CENTER, BACK. */
+    static Settle page() {
+        Settle s = new Settle(300, 3000, null);
+        s.awaitPage = true;
+        return s;
     }
 
     public Settle acceptHandover() {

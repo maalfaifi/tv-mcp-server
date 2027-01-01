@@ -74,7 +74,7 @@ public final class KeyTool implements Tool {
             case "REWIND":
                 return new Settle(300, 3000, null).freshPlayback();
             default:
-                return new Settle(300, 3000, null);
+                return Settle.page();
         }
     }
 

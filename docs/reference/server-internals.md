@@ -57,6 +57,12 @@ perception and for floor; rendering adds position hint.
   context, one line per key (arrows and CENTER: input source D-pad like a remote; other keys: keyboard). Helper can't
   start → `input keyevent` (one command per call, `times` batched, `--longpress`).
 - Settle: arrows 120 ms quiet (max 0.8 s), HOME until launcher, others 300 ms (max 3 s).
+- Pages (`Settle.page()`: `tv_select`, `tv_back`, CENTER, BACK and other non-arrow, non-media keys): quiet on an emptied
+  page (`Action.betweenPages`: same epoch, no elements, no keyboard, nothing playing) → settle again within the same 3 s,
+  then `settled: false`. Slow TVs send no events for >300 ms between two pages of an activity. Checked on the
+  after-snapshot, so other calls cost nothing more. Cannot tell: a paused player that hid its controls or a page with
+  text only (waits the full 3 s); a press whose effect has not begun (e.g. another app starting: may still answer
+  "Same screen").
 - `committed` = key may have been sent.
 - CENTER: one press per call (`times` 1); focused element passes safety floor check on a fresh look right before the
   press (`needs-confirmation`, nothing pressed).

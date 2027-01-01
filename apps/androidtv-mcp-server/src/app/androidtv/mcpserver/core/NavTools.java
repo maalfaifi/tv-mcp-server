@@ -19,7 +19,7 @@ public final class NavTools {
         @Override
         public ToolResult call(Map<String, Object> arguments) throws Exception {
             boolean screenshot = new Args("back", arguments, "screenshot").bool("screenshot", false);
-            return new Global(tv, "back", new Settle(300, 3000, null)).screenshot(screenshot).allowOnOwnScreen().run();
+            return new Global(tv, "back", Settle.page()).screenshot(screenshot).allowOnOwnScreen().run();
         }
     }
 

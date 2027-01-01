@@ -344,9 +344,10 @@ shown/hidden, playback change.
 - `tv_wait_for` also returns `change` (from when it started waiting), though it sends nothing to TV.
 
 Settle policy (server-internal, informative): arrow key: no window-content-changed events for 120 ms (max 800 ms);
-select/CENTER: 300 ms quiet (max 3 s, plus window/app events); launch/deep link: until target package in front, then
-500 ms quiet (max 8 s); typing: 150 ms quiet (max 1 s). Between keys of a `tv_key` `keys` sequence: 100 ms quiet
-(max 300 ms); last key settles as above.
+select/CENTER/BACK: 300 ms quiet (max 3 s, plus window/app events), and while the old page is gone with nothing in its
+place (same epoch, no elements, no keyboard, nothing playing) wait on, `settled: false` at the max; launch/deep link:
+until target package in front, then 500 ms quiet (max 8 s); typing: 150 ms quiet (max 1 s). Between keys of a `tv_key`
+`keys` sequence: 100 ms quiet (max 300 ms); last key settles as above.
 
 ## 9. Safety floor (enforced by the server)
 

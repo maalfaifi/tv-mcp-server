@@ -81,6 +81,11 @@ abstract class Action {
     private ToolResult done(long started) throws InterruptedException {
         boolean settled = tv.screen.settle(settle, started, before.packageName);
         if (settled && settle.watchScreen) settled = tv.settledOnScreen();
+        return result(started, settled);
+    }
+
+    /** The result with the screen as it is now, or, while that is {@link #betweenPages}, as it is a little later. */
+    private ToolResult result(long started, boolean settled) throws InterruptedException {
         long elapsed = tv.device.uptimeMs() - started;
         // The screenshot is taken first, so the after-snapshot records its status for the right epoch.
         ScreenCapture.Shot shot = screenshot ? tv.shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
@@ -92,12 +97,26 @@ abstract class Action {
             return ToolResult.error(ErrorCode.PERMISSION_MISSING, TvState.ACCESSIBILITY_OFF + " The action was sent; "
                     + "look before retrying.", false, true);
         }
+        if (settled && settle.awaitPage && betweenPages(after)) {
+            long left = started + settle.maxMs - tv.device.uptimeMs();
+            return result(started, tv.screen.settle(new Settle(settle.quietMs, left, null)));
+        }
         Map<String, Object> change = ChangeSummary.diff(description, before, after, elapsed, settled);
         Map<String, Object> sc = Json.obj("change", change);
         if (after.epochId != before.epochId) sc.put("snapshot", after.json);
         if (shot != null) sc.put("capture", shot.json());
         addTo(sc);
         return TvState.attach(ToolResult.ok(Render.change(sc, after, shot), sc), shot);
+    }
+
+    /**
+     * The old page is gone and the next one of the same activity has not come: on a slow TV no events come for longer
+     * than the quiet period in between. Not so for an app that opens without readable elements (a new epoch), nor
+     * while something plays: a player that hid its controls looks the same.
+     */
+    private boolean betweenPages(Snapshot after) {
+        return before.tree.readable() && after.epochId == before.epochId && after.items.isEmpty() && !after.imeVisible
+                && !Playback.isPlaying(after.playback);
     }
 
     /** A committed error with the change summary of what the action did (ErrorResult.change). */
