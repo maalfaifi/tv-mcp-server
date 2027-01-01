@@ -1,4 +1,4 @@
-# tv-mcp-server tool contract (`tv_*`), contract 0.4.5
+# tv-mcp-server tool contract (`tv_*`), contract 0.4.6
 
 Language-neutral contract between **Android TV MCP server** (Java, on TV) and any **MCP client**. Server and client
 written only from this directory must interoperate.
@@ -98,7 +98,7 @@ mid-call → `permission-missing`, no path switch. Per tool, key and Android ver
 
   | Method | Server behavior |
   |---|---|
-  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.5"}` |
+  | `initialize` | Result: `protocolVersion`, `capabilities: {"tools": {"listChanged": false}}`, `serverInfo: {"name": "androidtv-mcp-server", "title": "Android TV MCP server", "version": "<build>"}`, `instructions` = text of [`guide.md`](guide.md), `_meta: {"tvmcp/contract_version": "0.4.6"}` |
   | `notifications/initialized` | HTTP 202, nothing else |
   | `ping` | Result `{}` |
   | `tools/list` | All tools one page (no `nextCursor`), exactly `bundle.py` output |
@@ -123,7 +123,7 @@ carries port. TXT keys:
 
 | Key | Example | Meaning |
 |---|---|---|
-| `cv` | `0.4.5` | Contract version |
+| `cv` | `0.4.6` | Contract version |
 | `name` | `Living Room TV` | User-visible device name (`Settings.Global.DEVICE_NAME`) |
 | `model` | `MiTV-MOOQ0` | `Build.MODEL` |
 | `id` | `5f0c9a1e-...` | Random UUID made at server install; stable across IP changes. Hosts key tokens by it |
@@ -501,9 +501,10 @@ Definitions: [`tools/`](tools/).
 
 **Descriptions are the system prompt.** No prompt of ours exists, so a model that never saw these docs must operate
 the TV from three things only: `initialize` `instructions`, tool descriptions, results. Therefore:
-- [`guide.md`](guide.md) = canonical operating guide. At most 3,500 characters, safety first: Claude Code cuts
-  instructions at 4,096 (a claude.ai connector's at 2,048), and the relay adds its own lines. Server sends it verbatim as `instructions` and returns it from
-  `tv_guide` (for clients dropping `instructions`). `bundle.py` emits it next to tools: server ships one generated
+- [`guide.md`](guide.md) = canonical operating guide, at most 3,500 characters: Claude Code cuts instructions at 4,096.
+  Essentials first (Safety, Each step), details from "Seeing" on: a claude.ai connector's instructions are cut at 2,048,
+  and the essentials with the relay's sections must fit in that. Server sends it verbatim as `instructions` and returns it
+  from `tv_guide` (for clients dropping `instructions`). `bundle.py` emits it next to tools: server ships one generated
   asset. Never names a relay-only tool: the relay serves its own guide for both calls, even when the TV is offline
   ([relay.md](relay.md#3-what-the-relay-serves-to-mcp-clients)).
 - Every tool description self-sufficient: what it does, when to use it over alternatives, traps (stale refs, opaque

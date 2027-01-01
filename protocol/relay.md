@@ -10,7 +10,7 @@ Bodies JSON, UTF-8. HTTP endpoint errors: `{"error": "<code>", "error_descriptio
 
 ### `POST <relay>/tv/init`
 
-Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.5", "server": "0.4.5"}`
+Request: `{"model": "MiTV-MOOQ0", "contract": "0.4.6", "server": "0.4.6"}`
 
 Response 200:
 ```json
@@ -62,7 +62,7 @@ WebSocket with 4401. TV deletes stored credentials either way.
 
 TV → relay, first frame after upgrade:
 ```json
-{"type": "hello", "relay_version": 1, "contract": "0.4.5", "server": "0.4.5", "model": "MiTV-MOOQ0"}
+{"type": "hello", "relay_version": 1, "contract": "0.4.6", "server": "0.4.6", "model": "MiTV-MOOQ0"}
 ```
 
 Relay → TV, tool call or other MCP request:
@@ -98,8 +98,8 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
 contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs` and
 [`run_script`](#run_script). `guide` is answered by the relay itself, even when the TV is offline: the text of its
-`instructions`, which is [`guide.md`](guide.md) with the relay's sections right after Safety, all within the first 2,048
-characters (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
+`instructions`, which is [`guide.md`](guide.md) with the relay's sections between its essentials and its details
+(`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
 version understands.
 
 Tool errors, besides the TV's own:
