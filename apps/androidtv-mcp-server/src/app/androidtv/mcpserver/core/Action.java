@@ -81,38 +81,47 @@ abstract class Action {
     private ToolResult done(long started) throws Exception {
         boolean settled = tv.screen.settle(settle, started, before.packageName);
         if (settled && settle.expects == Settle.Expects.APP) settled = tv.settledOnScreen();
-        After after = new After(started);
-        while (settled && settle.betweenPages(before, after.snapshot)) {
+        long elapsed = tv.device.uptimeMs() - started;
+        Snapshot after = look(null);
+        while (settled && nextPageToCome(after)) {
             settled = tv.screen.settle(settle.remaining(tv.device.uptimeMs() - started));
-            after = new After(started);
+            elapsed = tv.device.uptimeMs() - started;
+            after = look(null);
         }
-        Map<String, Object> change = ChangeSummary.diff(description, before, after.snapshot, after.elapsedMs, settled);
+        ScreenCapture.Shot shot = null;
+        if (screenshot) {
+            shot = tv.shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false);
+            after = look(shot);
+        }
+        Map<String, Object> change = ChangeSummary.diff(description, before, after, elapsed, settled);
         Map<String, Object> sc = Json.obj("change", change);
-        if (after.snapshot.epochId != before.epochId) sc.put("snapshot", after.snapshot.json);
-        if (after.shot != null) sc.put("capture", after.shot.json());
+        if (after.epochId != before.epochId) sc.put("snapshot", after.json);
+        if (shot != null) sc.put("capture", shot.json());
         addTo(sc);
-        return TvState.attach(ToolResult.ok(Render.change(sc, after.snapshot, after.shot), sc), after.shot);
+        return TvState.attach(ToolResult.ok(Render.change(sc, after, shot), sc), shot);
     }
 
-    /** The screen after the action, as it is now. */
-    private final class After {
-        final long elapsedMs;
-        /** Null if not asked for. */
-        final ScreenCapture.Shot shot;
-        final Snapshot snapshot;
-
-        After(long started) throws ToolFailure {
-            elapsedMs = tv.device.uptimeMs() - started;
-            // The screenshot is taken first, so the snapshot records its status for the right epoch.
-            shot = screenshot ? tv.shoot(ScreenshotTool.MAX_SIDE_DEFAULT, false) : null;
-            try {
-                snapshot = tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status,
-                        settle.expects == Settle.Expects.PLAYBACK ? 0 : TvState.PLAYBACK_TTL_MS);
-            } catch (ToolFailure f) {
-                throw new ToolFailure(ToolResult.error(ErrorCode.PERMISSION_MISSING, TvState.ACCESSIBILITY_OFF
-                        + " The action was sent; look before retrying.", false, true));
-            }
+    /**
+     * The screen after the action. With a screenshot asked for, the snapshot that counts is the one after it, which
+     * records its status: a look before that (shot null) only peeks.
+     */
+    private Snapshot look(ScreenCapture.Shot shot) throws ToolFailure {
+        try {
+            if (screenshot && shot == null) return tv.peek();
+            return tv.snapshot("all", InfoTool.MAX_ELEMENTS_DEFAULT, shot == null ? null : shot.status,
+                    settle.expects == Settle.Expects.PLAYBACK ? 0 : TvState.PLAYBACK_TTL_MS);
+        } catch (ToolFailure f) {
+            throw new ToolFailure(ToolResult.error(ErrorCode.PERMISSION_MISSING, TvState.ACCESSIBILITY_OFF
+                    + " The action was sent; look before retrying.", false, true));
         }
+    }
+
+    /**
+     * Between two pages, unless something plays: a player that hid its controls looks the same. Playback is read now, as
+     * a reading from before the action may be of the video it left.
+     */
+    private boolean nextPageToCome(Snapshot after) {
+        return settle.betweenPages(before, after) && !Playback.isPlaying(tv.platform.media().playback(0));
     }
 
     /** A committed error with the change summary of what the action did (ErrorResult.change). */

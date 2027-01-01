@@ -44,9 +44,11 @@ Times per action: [protocol section 8](../../protocol/README.md#8-change-summari
 
 - `core/Settle`: every policy by name, and what the action `Expects` (page, app, playback).
 - `core/ScreenReader.settle`: waits. Target package in front, if the policy has one, then quiet with it on top.
-- `core/Action.done`: after an app opened, also [still screen](#still-screen); then reads the after-snapshot and, while it
-  is `Settle.betweenPages`, settles again within the same maximum. No extra read unless the page is empty.
-- Between pages = same epoch, old page readable, now no elements, no keyboard, nothing playing. Slow TVs send no events
+- `core/Action.done`: after an app opened, also [still screen](#still-screen); then looks and, between
+  two pages, settles again within the same maximum. That look is the after-snapshot, so it costs nothing extra; with
+  `screenshot: true` it only peeks, and one screenshot and the after-snapshot follow.
+- Between pages (`Settle.betweenPages`) = same activity, old page readable, now no elements, no keyboard; and nothing
+  plays, by a fresh reading (an older one may be of the video just left). Slow TVs send no events
   for >300 ms between two pages of one activity.
 - Cannot tell: paused player that hid its controls, page with text only (both wait the full 3 s, `settled: false`);
   press whose effect has not begun, e.g. another app starting (may answer "Same screen").

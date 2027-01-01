@@ -350,7 +350,7 @@ Still changing at the maximum → `settled: false`.
 | --- | --- | --- | --- |
 | arrow key | 120 ms | 0.8 s | |
 | between keys of a `tv_key` `keys` sequence | 100 ms | 0.3 s | last key settles by its own row |
-| `tv_select`, `tv_back`, submitted text, other keys | 300 ms | 3 s | next page came: an emptied page is not settled |
+| `tv_select`, `tv_back`, submitted text, other keys | 300 ms | 3 s | page emptied: also waits for the next one |
 | media key / `tv_media` | 300 ms | 3 s / 2 s | |
 | `tv_volume` | 200 ms | 1.2 s | |
 | typed text | 150 ms | 1 s | |

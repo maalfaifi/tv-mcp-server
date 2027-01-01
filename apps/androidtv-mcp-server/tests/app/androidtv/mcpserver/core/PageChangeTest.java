@@ -4,6 +4,8 @@ import static app.androidtv.mcpserver.core.Fixtures.map;
 
 import java.util.Map;
 
+import app.androidtv.mcpserver.core.legacy.MediaDumpTest;
+
 /**
  * A slow TV's Settings (one activity for all pages): the old page leaves, nothing happens for a while, then the new one
  * comes. An action that may open a page must not take that gap for the result.
@@ -62,10 +64,14 @@ public class PageChangeTest {
     }
 
     private Map<String, Object> change(McpServer server, String tool, String args) {
+        return map(result(server, tool, args).get("change"));
+    }
+
+    private Map<String, Object> result(McpServer server, String tool, String args) {
         start = tv.now;
         Map<String, Object> r = FocusToolsTest.call(server, tool, args);
         T.check(!r.containsKey("isError"), tool + ": " + r);
-        return map(FocusToolsTest.sc(r).get("change"));
+        return FocusToolsTest.sc(r);
     }
 
     private void arrived(Map<String, Object> change) {
@@ -109,6 +115,47 @@ public class PageChangeTest {
         arrived(change("type", "{\"text\":\"dune\",\"submit\":true}", () -> goesTo("empty", "new")));
     }
 
+    public void testKeySequenceWaitsForTheNewPage() throws Exception {
+        tv.adb.output = service -> {
+            if (service.contains("keyevent 23")) goesTo("empty", "new");
+            return new byte[0];
+        };
+        arrived(change(RealContract.server(tv), "key", "{\"keys\":[\"DOWN\",\"CENTER\"]}"));
+    }
+
+    /** One screenshot, of the page that came. */
+    public void testScreenshotWaitsForTheNewPage() throws Exception {
+        input.sdk = 31;
+        String[] shown = new String[1];
+        input.screen = () -> {
+            shown[0] = tv.current;
+            return FakeInput.shows(false);
+        };
+        arrived(change("back", "{\"screenshot\":true}", () -> goesTo("empty", "new")));
+        T.eq(1, input.screenshots);
+        T.eq("new", shown[0]);
+    }
+
+    /** The look before the screenshot must not use up what the result says about a new screen. */
+    public void testScreenshotOfANewAppKeepsItsEpochNew() throws Exception {
+        input.sdk = 31;
+        tv.duringGlobalAction = () -> goesTo("youtube", null);
+        Map<String, Object> r = result(RealContract.server(tv, Platforms.standard(input)), "back",
+                "{\"screenshot\":true}");
+        T.eq(true, map(map(r.get("snapshot")).get("epoch")).get("is_new"));
+        T.eq(1, input.screenshots);
+    }
+
+    /** A reading from just before the press still says the video plays. */
+    public void testLeavingAVideoWaitsForTheNewPage() throws Exception {
+        tv.mediaDump = MediaDumpTest.dump("media_session.playing");
+        tv.duringGlobalAction = () -> {
+            tv.mediaDump = MediaDumpTest.dump("media_session.idle");
+            goesTo("empty", "new");
+        };
+        arrived(change(RealContract.server(tv), "back", "{}"));
+    }
+
     public void testPageThatNeverComesIsNotSettled() throws Exception {
         Map<String, Object> change = change("select", "{}", () -> goesTo("empty", null));
         T.eq(false, change.get("settled"));
@@ -125,6 +172,21 @@ public class PageChangeTest {
     public void testPlayingVideoStaysFast() throws Exception {
         input.audioPlaying = true;
         fast(change("back", "{}", () -> goesTo("empty", null)));
+    }
+
+    /** The keyboard came up over the page. */
+    public void testKeyboardStaysFast() throws Exception {
+        UiScreen s = SnapshotTest.screen(PKG, ACTIVITY);
+        UiScreen.Window ime = new UiScreen.Window();
+        ime.id = 50;
+        ime.type = "ime";
+        ime.layer = 1;
+        ime.bounds = new int[] {0, 700, 1920, 1080};
+        ime.packageName = s.imePackage;
+        ime.root = SnapshotTest.node("keys", "android.widget.FrameLayout", 0, 700, 1920, 1080);
+        s.windows.add(ime);
+        tv.cache.put("keyboard", s);
+        fast(change("select", "{}", () -> goesTo("keyboard", null)));
     }
 
     /** An app that shows nothing readable when it opens, such as Netflix. */

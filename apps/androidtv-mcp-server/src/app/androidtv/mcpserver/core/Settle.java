@@ -1,5 +1,7 @@
 package app.androidtv.mcpserver.core;
 
+import java.util.Objects;
+
 /**
  * When the screen counts as settled (protocol/README.md section 8): every policy, by what was done.
  * {@link ScreenReader} waits for one, {@link Action} also for what it {@link Expects}.
@@ -82,11 +84,10 @@ final class Settle {
 
     /**
      * Quiet, but the old page is gone and the next one of the same activity has not come: on a slow TV no events come
-     * for longer than the quiet period in between. Not so for an app that opens without readable elements (a new epoch),
-     * nor while something plays: a player that hid its controls looks the same.
+     * for longer than the quiet period in between. Not so for an app that opens without readable elements.
      */
     boolean betweenPages(Snapshot before, Snapshot after) {
-        return expects == Expects.PAGE && before.tree.readable() && after.epochId == before.epochId
-                && after.items.isEmpty() && !after.imeVisible && !Playback.isPlaying(after.playback);
+        return expects == Expects.PAGE && before.tree.readable() && after.items.isEmpty() && !after.imeVisible
+                && after.packageName.equals(before.packageName) && Objects.equals(after.activity, before.activity);
     }
 }
