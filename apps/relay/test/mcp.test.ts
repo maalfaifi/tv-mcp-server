@@ -51,14 +51,14 @@ describe("/mcp protocol", () => {
     expect(b.result.capabilities).toEqual({ tools: { listChanged: false } });
     expect(b.result.serverInfo.name).toBe("tvmcp-relay");
     expect(b.result._meta["tvmcp/contract_version"]).toBe(bundle.contract_version);
-    // The TV's guide, whole, with the relay's sections between Safety and the rest.
+    // The TV's guide, whole, with the relay's sections between its essentials and its details.
     const instructions = b.result.instructions as string;
     const relay = instructions.slice(instructions.indexOf("## Scripts"), instructions.indexOf("## Seeing"));
     expect(instructions.replace(relay, "")).toBe(bundle.instructions);
     for (const topic of ["tv_run_script", "tv_guide", "tv_list_tvs", "tv-offline", "plan-limit"]) expect(relay).toContain(topic);
     expect(bundle.instructions).not.toContain("run_script");
-    // Claude Code cuts a claude.ai connector's instructions at 2,048 characters: safety and the relay's part must survive.
-    expect(instructions.indexOf("## Safety")).toBeLessThan(instructions.indexOf(relay));
+    // Claude Code cuts a claude.ai connector's instructions at 2,048 characters: the essentials must survive.
+    for (const heading of ["## Safety", "## Each step"]) expect(instructions.slice(0, instructions.indexOf(relay))).toContain(heading);
     expect(instructions.indexOf("## Seeing")).toBeLessThanOrEqual(2048);
   });
 
