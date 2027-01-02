@@ -96,8 +96,9 @@ Frame max 8 MiB. Screenshots (MCP image content, JPEG) stay well under.
 ## 3. What the relay serves to MCP clients
 
 `<relay>/mcp`: MCP Streamable HTTP (stateless, JSON responses), OAuth 2.1 bearer tokens. `tools/list` = bundled
-contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs` and
-[`run_script`](#run_script). `guide` is answered by the relay itself, even when the TV is offline: the text of its
+contract (`protocol/bundle.py`) with optional `tv` string property added to every tool, plus relay tools `list_tvs`,
+[`run_script`](#run_script) and [`show_details`](#show_details), which comes with the only
+resource (`resources/list`, `resources/read`). `guide` is answered by the relay itself, even when the TV is offline: the text of its
 `instructions`, which is [`guide.md`](guide.md) with the relay's sections between its essentials and its details
 (`apps/relay/src/guide.ts`). `media` and `volume`: `action` is sent on to the TV as `cmd`, which every TV
 version understands.
@@ -171,6 +172,27 @@ busy) are ordinary tool errors. Content blocks:
 2. The TV's state after the run, success or failure: a fresh `snapshot` as the TV renders it. `perception.tree`
    `opaque` or `none`: taken again with `screenshot: true`, so an image comes along. TV offline: says so. No state in
    time: says it is unknown and to call `snapshot`.
+
+### `show_details`
+
+Shows the user a card about a title: what plays on the TV, or one they ask about. The AI app supplies the details (from
+`snapshot`, its own knowledge, web search); the relay checks and returns them, the AI app draws the card
+([MCP Apps](https://github.com/modelcontextprotocol/ext-apps), spec 2026-01-26). Never contacts a TV, so works while it is
+off; no `tv` argument. Relay only: not in the TV contract.
+
+Input: `kind` (`movie`, `series`, `music`, `video`, `live`, `other`) and `title` required; `subtitle`, `year`, `app`,
+`image_url`, `summary`, `rating`, `cast` (max 12), `facts` (max 8) optional. Shapes and lengths: `inputSchema`
+(`apps/relay/src/details-tool.ts`), enforced: anything else is `bad-args`. Blank optional fields count as absent.
+
+**Picture.** `image_url` must be `https` on a host from the tool's list (`IMAGE_ORIGINS`), which the card's content policy
+also names. Any other is dropped: the card shows a placeholder, the text says so. The AI app loads the picture, not the
+relay.
+
+**Result.** `structuredContent` = the checked details, always sent: the card draws from it. Text: the same in words, for
+the model and for AI apps without cards, then a note to the model.
+
+**Card.** `_meta.ui.resourceUri` of the tool names `ui://askremote/details.html`, `text/html;profile=mcp-app`: one
+self-contained page, the same for every call. AI apps may cache it by that address.
 
 ## 4. App updates: `HEAD <relay>/askremote.apk`
 

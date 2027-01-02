@@ -1,11 +1,14 @@
 // The relay's MCP endpoint: stateless Streamable HTTP with JSON responses (protocol/README.md section 3),
-// serving the TV contract's tools plus `list_tvs` and `run_script`; accounts with a linked Tuya IR hub also get the IR
-// tools. Calls run in tool-call.ts, scripts from script-tool.ts.
+// serving the TV contract's tools plus `list_tvs`, `run_script` and `show_details`; accounts with a linked Tuya IR hub
+// also get the IR tools. Calls run in tool-call.ts, scripts from script-tool.ts, cards from details-tool.ts and
+// resources.ts.
 import { bundle, CONTRACT_VERSION } from "./contract";
 import { listUserTvs } from "./db";
+import { SHOW_DETAILS_TOOL, showDetails } from "./details-tool";
 import type { AuthProps, Env } from "./env";
 import { INSTRUCTIONS } from "./guide";
 import { IR_TOOLS } from "./ir";
+import { readResource, RESOURCES } from "./resources";
 import { cancelScript, runScript, RUN_SCRIPT_TOOL } from "./script-tool";
 import { callTool, isTool, toolRequest, tvLink } from "./tool-call";
 import { toolError, type Json } from "./tool-result";
@@ -40,7 +43,7 @@ const withTv = (tool: Json & { inputSchema: Json }): Json => {
 };
 
 /** The bundled tools and the relay's own; those that act on a TV take the optional `tv` property. */
-export const TOOLS: Json[] = [...bundle.tools.map(withTv), LIST_TVS_TOOL, withTv(RUN_SCRIPT_TOOL)];
+export const TOOLS: Json[] = [...bundle.tools.map(withTv), LIST_TVS_TOOL, withTv(RUN_SCRIPT_TOOL), SHOW_DETAILS_TOOL];
 
 /** TOOLS, plus the IR tools when this relay offers them and the account linked a Tuya project. */
 export async function toolsFor(env: Env, userId: string): Promise<Json[]> {
@@ -96,6 +99,7 @@ async function toolsCall(env: Env, userId: string, origin: string, msg: Json, id
       content: [{ type: "text", text: INSTRUCTIONS }],
     });
   }
+  if (name === SHOW_DETAILS_TOOL.name) return rpcResult(id, showDetails(params.arguments));
   if (name === RUN_SCRIPT_TOOL.name) return rpcResult(id, await runScript(env, userId, origin, id, params.arguments));
   if (!isTool(env, name)) return rpcError(id, -32602, `Unknown tool: ${name.slice(0, 60)}`);
   const answer = await callTool(env, userId, origin, msg);
@@ -145,7 +149,7 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
       const asked = ((msg.params ?? {}) as Json).protocolVersion;
       return rpcResult(id, {
         protocolVersion: typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "tvmcp-relay", title: "Android TV MCP relay", version: RELAY_VERSION },
         instructions: INSTRUCTIONS,
         _meta: { "tvmcp/contract_version": CONTRACT_VERSION },
@@ -157,6 +161,14 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
       return rpcResult(id, { tools: await toolsFor(env, props.userId) });
     case "tools/call":
       return toolsCall(env, props.userId, new URL(request.url).origin, msg, id);
+    case "resources/list":
+      return rpcResult(id, { resources: RESOURCES });
+    case "resources/templates/list":
+      return rpcResult(id, { resourceTemplates: [] });
+    case "resources/read": {
+      const contents = readResource(((msg.params ?? {}) as Json).uri);
+      return contents ? rpcResult(id, { contents }) : rpcError(id, -32002, "Resource not found");
+    }
     default:
       return rpcError(id, -32601, `Method not found: ${String(msg.method).slice(0, 60)}`);
   }

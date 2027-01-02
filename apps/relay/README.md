@@ -36,6 +36,8 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 | `src/contract.ts`, `src/tool-result.ts` | Bundled TV contract; the relay's own tool errors |
 | `src/script-tool.ts` | `run_script`: what the model reads, arguments, which instance runs it |
 | `src/script-run.ts`, `src/script-result.ts` | One run: what a script may call, when it ends, limits; its answer |
+| `src/details-tool.ts` | `show_details`: input, checks, allowed picture hosts, result |
+| `src/resources.ts` | MCP resources: the details card |
 | `src/tvlink.ts` | `TvLink` Durable Object: a TV's socket; a second instance runs its scripts |
 | `src/sandbox.ts` | QuickJS sandbox for AI-written JavaScript ([scripts](../../docs/architecture/remote-relay.md#scripts)) |
 | `src/pairing.ts` | `/tv/*` endpoints, pairing approval |
@@ -51,6 +53,7 @@ Daily Cron Trigger: deletes expired pairings, challenges, sessions, rate-limit c
 | `src/pages/` | Server-rendered pages, one file each (`legal.ts`: privacy, terms); `brand.ts`: name, tagline, description, prices, support, refund rule |
 | `src/pages/shell.ts`, `components.ts`, `icons.ts` | Page frame + message page; shared pieces; our mark + icons |
 | `src/pages/hero.ts` | Landing page's animated scene: SVG + its Web Animations part of `/app.js` |
+| `src/pages/details-card.ts` | The [details card](../../docs/architecture/remote-relay.md#details-card) AI apps show: a page of its own, inline styles and script |
 | `src/pages/styles.ts`, `script.ts`, `assets.ts` | Stylesheet ([frosted glass](../../docs/reference/design-language.md); one `GLASS` list of panes), script, versioned URLs |
 | `src/pages/security.ts` | Security headers (CSP: nothing inline, SVG included; Cloudflare visit counting on public pages only) |
 | `src/generated/tools.json` | `protocol/bundle.py` output (committed; `npm run gen` refreshes) |

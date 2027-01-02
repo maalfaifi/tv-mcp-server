@@ -71,6 +71,12 @@ docs use plain words. Never reuse an id. Retired: A7, A8, A10, A17.
   on the TV (engine in the APK, app update), a fixed list of steps (no branching), an interpreter written in JavaScript
   (sval: shares the Worker's heap and globals). [Behaviour](../../protocol/relay.md#run_script),
   [where it runs](remote-relay.md#scripts). (A32)
+- `show_details`: the AI app supplies a title's details, the relay checks them and serves one fixed card (MCP Apps). Why:
+  works for any TV app and in every AI app that supports the standard; TV app and contract untouched. AskRemote's own
+  look, for one look everywhere. Free of the daily limit: it reaches no TV. The page speaks the protocol itself:
+  the official client library is far larger than the card. Rejected: the relay looking titles up (API key, licence,
+  another service to keep), an open image proxy (abuse), A2UI (not needed for one card). [Behaviour](../../protocol/relay.md#show_details),
+  [how it works](remote-relay.md#details-card). (A33)
 
 ## Deferred
 

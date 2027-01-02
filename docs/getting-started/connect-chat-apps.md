@@ -28,6 +28,7 @@ Claude, ChatGPT: add on web, shows up in iPhone app.
 ## 3. Use it
 
 "Which TVs do I have?" (`list_tvs`), "open YouTube on the TV". Several TVs: tools take `tv` argument.
+"Who's in this movie?": details card in the chat (`show_details`), where the app supports cards; text elsewhere.
 
 ## Reconnect after a relay reset
 

@@ -14,7 +14,7 @@ const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join(
 const contact = () => (SALES.supportEmail ? section("Contact", `<p>${escapeHtml(SALES.supportEmail)}</p>`) : "");
 const refunds = () => (SALES.refundRule ? `<p>${escapeHtml(SALES.refundRule)}</p>` : "");
 
-const privacy = () => `<h1>Privacy</h1>${updated("15 December 2026")}
+const privacy = () => `<h1>Privacy</h1>${updated("2 January 2027")}
 ${section(
   "Not stored",
   `<p>What goes through the relay: screen text, screenshots, text your AI types, links and results. It passes through memory to connect your AI app and your TV.</p>
@@ -34,7 +34,7 @@ ${section(
     "<strong>Visits to the public pages:</strong> Cloudflare Web Analytics counts them, with page address, referring site, browser, country and loading times. It sets no cookies. It does not run on account, pairing or AI app approval pages.",
   ]),
 )}
-${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
+${section("Shared with", `<p>Cloudflare, which hosts the relay worldwide, and the AI apps you connect. PayPal, if you subscribe: it gets your account id with the order. Tuya, if you link an IR hub: the relay sends your IR commands to Tuya's cloud with your project's keys. Picture hosts, if your AI app shows a details card with a picture: TMDB, YouTube, Wikimedia, Amazon (IMDb), Apple Music or Spotify. The picture loads straight from the host, which can see your IP address. Authorities only when the law requires it. No ads, no selling data, no AI training on it.</p>`)}
 ${section("On the TV", `<p>The app reads the screen only when your AI asks, through Android's accessibility service. It keeps its access keys on the TV.</p>`)}
 ${section("Your control", `<p>Unlink TVs, disconnect AI apps or delete your account on the <a href="/">account page</a>. Deleting is immediate; copies in caches can last about a minute.</p>`)}
 ${contact()}`;
