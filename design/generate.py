@@ -36,21 +36,28 @@ def argb(value):
 
 
 def css(tokens):
-    def block(theme, indent):
-        return "\n".join(f"{indent}--{k}: {css_colour(v)};" for k, v in tokens[theme].items())
+    def block(theme):
+        return "\n".join(f"  --{k}: {css_colour(v)};" for k, v in tokens[theme].items())
 
     sizes = "\n".join(f"  --{k}: {v}px;" for k, v in tokens["size"].items())
     return f"""// {NOTE}
-export const TOKENS_CSS = `:root {{
-  color-scheme: light dark;
-{block("light", "  ")}
+const LIGHT = `
+{block("light")}
+`;
+const DARK = `
+{block("dark")}
+`;
+const SIZES = `
 {sizes}
-}}
-@media (prefers-color-scheme: dark) {{
-  :root {{
-{block("dark", "    ")}
-  }}
-}}`;
+`;
+
+/** Follows the system's theme: the website. */
+export const TOKENS_CSS = `:root {{ color-scheme: light dark;${{LIGHT}}${{SIZES}}}}
+@media (prefers-color-scheme: dark) {{ :root {{${{DARK}}}} }}`;
+
+/** Follows `data-theme` on the root element: a page inside another app, which tells it the theme. */
+export const HOSTED_TOKENS_CSS = `:root {{ color-scheme: light;${{LIGHT}}${{SIZES}}}}
+:root[data-theme="dark"] {{ color-scheme: dark;${{DARK}}}}`;
 
 /** For what cannot read the page's variables (the favicon): the light theme's. */
 export const MARK_COLOURS = {{ body: "{tokens["light"]["primary"]}", dots: "{tokens["light"]["on-primary"]}" }} as const;

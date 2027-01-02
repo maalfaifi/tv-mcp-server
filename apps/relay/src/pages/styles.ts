@@ -1,6 +1,7 @@
 // The pages' only stylesheet (/app.css). Colours and glass come from design/tokens.json (generated); what each layer
 // means: docs/reference/design-language.md. Spacing steps are 8px. Mobile first; `wide` pages gain columns.
 import { TOKENS_CSS } from "../generated/tokens";
+import { ICON_CSS } from "./icons";
 
 /** Every frosted pane. Never put one inside another: what sits on a pane is tinted `--glass-raised`. */
 const GLASS = ".bar, .card, .rail";
@@ -25,7 +26,7 @@ code { font: .925em/1.4 ui-monospace, Menlo, Consolas, monospace; }
 svg { display: block; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 [id] { scroll-margin-top: 24px; }
-.icon { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+${ICON_CSS}
 .muted { color: var(--muted); font-size: .9375rem; }
 .lead { color: var(--muted); font-size: 1.125rem; }
 
