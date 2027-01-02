@@ -8,7 +8,7 @@ Relay only; LAN use never touches it: free, unlimited. Owner commands: [relay RE
 
 - No limit on TVs, users, AI apps.
 - Call = tool call sent on to a TV (failed ones included) or an IR command, made by the AI app or by its script
-  ([`run_script`](../../protocol/relay.md#run_script)). Free: `list_tvs`, `guide`, `run_script` itself and the snapshots
+  ([`run_script`](../../protocol/relay.md#run_script)). Free: `list_tvs`, `guide`, `show_details`, `run_script` itself and the snapshots
   the relay takes for it (blind-press check, final state).
 - Day = 24 h from first call (no time zones).
 - At the limit: tool error `plan-limit`, not retryable, says when it resets and where to get Pro.

@@ -10,6 +10,7 @@ Frosted glass over soft green glow: relay website and TV app look like one produ
 | Writes each app's copy (committed) | `python3 design/generate.py` |
 | Contrast + up-to-date checks | `design/tests/`, part of `scripts/test.sh` |
 | Website | `apps/relay/src/pages/styles.ts` on `src/generated/tokens.ts` |
+| Details card in AI apps | `apps/relay/src/pages/details-card.ts` on the same tokens |
 | TV app | `TvUi`, `Glass` on generated `Tokens`; drawables on generated `res/values/colors.xml` |
 | Name and prices | `apps/relay/src/pages/brand.ts` |
 | Logo files (mark, app icons; SVG generated, PNG by `design/icons/render.sh`) | [`design/icons/`](../../design/icons/) |
@@ -50,5 +51,7 @@ round (`r-card`, `r-field`). Pills and circles stay round.
 
 - **Website**: `backdrop-filter` on bars and cards only, never rows inside one. Without support, or with
   `prefers-reduced-transparency`, panes are `surface`. Follows system light/dark theme.
+- **Details card**: one solid `surface` with an `outline` edge, no glass: there is no backdrop of ours in an AI app.
+  Follows the light/dark theme that app reports.
 - **TV app**: dark only. Backdrop drawn once into small bitmap, window's background. Panes: plain translucent tints
   with sheen + edge; glows so soft blurring them wouldn't show.

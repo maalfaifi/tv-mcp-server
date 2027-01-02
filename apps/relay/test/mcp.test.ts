@@ -48,7 +48,7 @@ describe("/mcp protocol", () => {
     expect(a.result.protocolVersion).toBe("2025-03-26");
     const b = await rpc(await mcp(access_token, "initialize", { protocolVersion: "2099-01-01" }));
     expect(b.result.protocolVersion).toBe("2025-06-18");
-    expect(b.result.capabilities).toEqual({ tools: { listChanged: false } });
+    expect(b.result.capabilities).toEqual({ tools: { listChanged: false }, resources: { listChanged: false } });
     expect(b.result.serverInfo.name).toBe("tvmcp-relay");
     expect(b.result._meta["tvmcp/contract_version"]).toBe(bundle.contract_version);
     // The TV's guide, whole, with the relay's sections between its essentials and its details.
@@ -73,7 +73,7 @@ describe("/mcp protocol", () => {
     expect(await bad.json()).toMatchObject({ id: null, error: { code: -32700 } });
     const batch = await fetchRelay("/mcp", { method: "POST", headers: auth, body: "[]" });
     expect(batch.status).toBe(400);
-    expect((await rpc(await mcp(access_token, "resources/list"))).error?.code).toBe(-32601);
+    expect((await rpc(await mcp(access_token, "prompts/list"))).error?.code).toBe(-32601);
     const pv = await fetchRelay("/mcp", { method: "POST", headers: { ...auth, "MCP-Protocol-Version": "1999-01-01" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) });
     expect(pv.status).toBe(400);
   });
@@ -89,13 +89,13 @@ describe("/mcp protocol", () => {
     expect(((await res.json()) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-06-18");
   });
 
-  it("tools/list = the bundled tools with an optional tv property, plus list_tvs and run_script", async () => {
+  it("tools/list = the bundled tools with an optional tv property, plus the relay's own", async () => {
     const { access_token } = await getAccessToken(await createUser());
     const { result } = await rpc(await mcp(access_token, "tools/list"));
     const names = result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs", "run_script"]);
+    expect(names).toEqual([...bundle.tools.map((t) => t.name), "list_tvs", "run_script", "show_details"]);
     for (const tool of result.tools) {
-      if (tool.name === "list_tvs" || tool.name === "run_script") continue;
+      if (["list_tvs", "run_script", "show_details"].includes(tool.name)) continue;
       expect(tool.inputSchema.properties.tv).toMatchObject({ type: "string" });
       expect(tool.inputSchema.required ?? []).not.toContain("tv");
       const original = bundle.tools.find((t) => t.name === tool.name)!;

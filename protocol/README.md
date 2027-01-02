@@ -293,7 +293,7 @@ only.
 Plain fields, for programs (host, plugins). A success carries it only when the call's `params._meta` has
 `"tvmcp/structured": true`; errors always do. Reason: some clients (Claude Code, Codex) show the model it *instead of*
 the text block, so the model pays for 2-4 times the tokens and misses the untrusted wrapper. `examples/` and output
-schemas show results with it. The relay passes `_meta` on; its own tools (`list_tvs`, IR) always send theirs.
+schemas show results with it. The relay passes `_meta` on; its own tools (`list_tvs`, `show_details`, IR) always send theirs.
 
 Client building its own prompt from them MUST NOT paste screen-derived
 fields outside an untrusted wrapper.

@@ -76,11 +76,12 @@ name is honest.
 3. TvLink forwards the JSON-RPC message without `tv` and waits: `tv_wait_for` its `timeout_s` + 5 s, all else 30 s.
 4. TV runs it, answers; Worker returns the result as is, images included.
 
-Tools = TV contract's (bundled at build) with optional `tv`, plus `list_tvs`. `tv` is a free string, not an enum: clients
+Tools = TV contract's (bundled at build) with optional `tv`, plus the relay's own. `tv` is a free string, not an enum: clients
 cache `tools/list`, so a newly paired TV would not appear. Instructions = `protocol/guide.md` with the
 [relay's lines](../../protocol/relay.md#3-what-the-relay-serves-to-mcp-clients).
 
-The relay runs two kinds of tools itself: `run_script`, and the IR tools for an account that linked a Tuya cloud project.
+The relay runs these itself: `list_tvs`, `guide`, `run_script`, `show_details`, and the IR tools for an account that
+linked a Tuya cloud project.
 
 ## Scripts
 
@@ -96,6 +97,15 @@ functions passed in; no network, bindings or anything of the Worker.
   A slow built-in counts as one step, so the hard stop is the Durable Object's 30 s CPU limit.
 - **Bundling:** wrangler bundles `.wasm` only from a specifier ending in `.wasm`; vitest accepts more, so passing tests
   do not prove a deployable bundle.
+
+## Details card
+
+[`show_details`](../../protocol/relay.md#show_details) is a template the AI app fetches once (`src/pages/details-card.ts`) plus data per call
+(`src/details-tool.ts`). The AI app shows it in a sandboxed frame and passes it the result and its light or dark theme.
+
+- Everything shown is untrusted, perhaps read off the TV: set as `textContent` only, never HTML.
+- The frame loads nothing but pictures from the listed hosts. Those hosts see the user's IP address, with no referrer.
+- Hidden until a result arrives; parts without data take no space.
 
 ## Safety and privacy
 
