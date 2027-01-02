@@ -8,7 +8,8 @@ export const DETAILS_CARD_URI = "ui://askremote/details.html";
 export const KINDS = ["movie", "series", "music", "video", "live", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** Where posters may come from (`*.` = any subdomain). The card's content policy blocks every other host. */
+/** Where posters may come from (`*.` = any subdomain). The card's content policy blocks every other host.
+ *  The privacy page names them: pages/legal.ts. */
 export const IMAGE_ORIGINS = [
   "https://image.tmdb.org",
   "https://i.ytimg.com",
